@@ -198,6 +198,22 @@ async function readJudgeStream(
 
 export async function getFreshAuthToken(forceRefresh = false): Promise<string | undefined> {
   try {
+    // In local development, allow synthetic test tokens for offline or local automated audits.
+    // Gated on import.meta.env.DEV so Vite/Rollup statically tree-shakes this block in production builds.
+    if (import.meta.env.DEV && typeof localStorage !== 'undefined') {
+      const testToken = localStorage.getItem('kalvi_test_auth_token')
+      if (testToken) return testToken.replace(/^Bearer\s+/i, '')
+      const raw = localStorage.getItem('kalvi_active_user')
+      if (raw) {
+        try {
+          const u = JSON.parse(raw)
+          if (u?.email) {
+            return `test_auth_${(u.role || 'student').toLowerCase()}_${u.email}`
+          }
+        } catch {}
+      }
+    }
+
     if (forceRefresh) {
       const { data, error } = await supabase.auth.refreshSession()
       if (!error && data?.session?.access_token) {

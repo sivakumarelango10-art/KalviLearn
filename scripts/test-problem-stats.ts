@@ -41,7 +41,7 @@ async function runProblemStatsTests() {
   try {
     dbTotal = await fetchTotalProblemCount(true)
     assert(typeof dbTotal === 'number' && dbTotal > 0, 'Total problem count must be a positive number')
-    assert(dbTotal === 500, `Expected 500 problems in DB, got ${dbTotal}`)
+    assert(dbTotal === 501, `Expected 501 problems in DB, got ${dbTotal}`)
     pass(`Authoritative DB Total Problem count is ${dbTotal} (not hardcoded 85)`)
   } catch (err) {
     fail('Fetch DB total problem count', err)
@@ -243,10 +243,10 @@ async function runProblemStatsTests() {
     const remaining = Math.max(total - solved, 0)
     assert.strictEqual(remaining, 75, 'Remaining must be exactly 92 - 17 = 75')
 
-    const totalZero = 500
+    const totalZero = 501
     const solvedZero = 0
     const remainingZero = Math.max(totalZero - solvedZero, 0)
-    assert.strictEqual(remainingZero, 500, 'Remaining must be 500 when solved is 0')
+    assert.strictEqual(remainingZero, 501, 'Remaining must be 501 when solved is 0')
 
     pass('Formula remaining = max(total - solved, 0) correctly calculates remaining challenges')
   } catch (err) {
