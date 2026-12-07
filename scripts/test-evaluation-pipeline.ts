@@ -1,4 +1,5 @@
 import { executeQuestion } from '../src/server/executeService.js'
+import { resetWorkerForTesting } from '../src/server/sandboxHost.js'
 
 async function runFullPipelineTests() {
   console.log('========================================================================')
@@ -545,7 +546,13 @@ if len(parts) >= 2:
   }
 }
 
-runFullPipelineTests().catch((err) => {
-  console.error('Fatal error in pipeline test runner:', err)
-  process.exit(1)
-})
+runFullPipelineTests()
+  .catch((err) => {
+    console.error('Fatal error in pipeline test runner:', err)
+    process.exit(1)
+  })
+  .finally(() => {
+    // The warm Python worker keeps its IPC channel open, which keeps Node running after the
+    // last test. Stop it so `npm test` exits with the suite's result instead of hanging.
+    resetWorkerForTesting()
+  })
