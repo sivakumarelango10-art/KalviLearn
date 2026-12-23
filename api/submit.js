@@ -158624,6 +158624,13 @@ function resetSubmitStateForTesting() {
   idempotencyCache.clear();
   problemIdCache.clear();
 }
+function isFinalOutcome({ payload }) {
+  if (payload.status === "SYSTEM_ERROR") return false;
+  const persistence = payload.persistence;
+  if (!persistence) return true;
+  if (persistence.reason === "storage_error") return false;
+  return !(persistence.saved && payload.isSolved && !persistence.progressUpdated);
+}
 function pruneIdempotencyCache() {
   if (idempotencyCache.size < 2e3) return;
   const now = Date.now();
@@ -158675,24 +158682,33 @@ async function persistSubmission(params) {
     const retry = await supabaseServer.from("Submission").insert(insertPayload);
     subError = retry.error;
   }
-  if (subError && subError.code === "23505") {
-    const { data: existingSub } = await supabaseServer.from("Submission").select("id").eq("userId", userId).eq("problemId", problemId).eq("language", language).order("createdAt", { ascending: false }).limit(1).maybeSingle();
+  let isDuplicate = false;
+  if (subError && subError.code === "23505" && idempotencyKey) {
+    const { data: existingSub } = await supabaseServer.from("Submission").select("id, status").eq("idempotencyKey", idempotencyKey).maybeSingle();
     if (existingSub) {
+      isDuplicate = true;
+      subError = null;
       result.submissionId = existingSub.id;
-      result.saved = true;
-      return result;
+      if (allPassed && existingSub.status !== "PASSED") {
+        const { error: verdictError } = await supabaseServer.from("Submission").update({ status: "PASSED", passedTests: passed, totalTests: total, executionTimeMs }).eq("id", existingSub.id);
+        if (verdictError) console.error("[api/submit] submission verdict update failed:", verdictError.code);
+      }
     }
   }
   if (subError) {
     console.error("[api/submit] submission insert failed:", subError.code);
     return result;
   }
-  result.submissionId = submissionId;
+  if (!isDuplicate) result.submissionId = submissionId;
   result.saved = true;
   if (!allPassed) return result;
   const { data: existing, error: lookupError } = await supabaseServer.from("UserProgress").select("id, status, attempts, xpEarned").eq("userId", userId).eq("problemId", problemId).eq("language", language).maybeSingle();
   if (lookupError) {
     console.error("[api/submit] progress lookup failed:", lookupError.code);
+    return result;
+  }
+  if (isDuplicate && existing?.status === "SOLVED") {
+    result.progressUpdated = true;
     return result;
   }
   if (!existing) {
@@ -158935,6 +158951,7 @@ async function handler(req, res) {
   }
   try {
     const outcome = await work;
+    if (idempotencyKey && !isFinalOutcome(outcome)) idempotencyCache.delete(idempotencyKey);
     return deliver(outcome);
   } catch (err) {
     if (idempotencyKey) idempotencyCache.delete(idempotencyKey);
