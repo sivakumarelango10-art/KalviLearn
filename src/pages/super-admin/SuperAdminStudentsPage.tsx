@@ -206,7 +206,10 @@ export const SuperAdminStudentsPage: React.FC = () => {
             <span>Refresh</span>
           </button>
           <button
-            onClick={() => setShowEnrollModal(true)}
+            onClick={() => {
+              setError(null)
+              setShowEnrollModal(true)
+            }}
             className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#ED2A2B] hover:bg-[#d02425] text-white text-xs font-semibold transition-all shadow-xs"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -569,6 +572,12 @@ export const SuperAdminStudentsPage: React.FC = () => {
                   className="w-full px-3 py-2 bg-black border border-white/10 rounded-lg text-sm text-white font-mono focus:outline-hidden focus:border-[#FF6266]"
                 />
               </div>
+
+              {error && (
+                <p role="alert" className="p-3 rounded-lg bg-red-950/30 border border-red-500/20 text-red-400 text-xs">
+                  {error}
+                </p>
+              )}
 
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-white/10">
                 <button

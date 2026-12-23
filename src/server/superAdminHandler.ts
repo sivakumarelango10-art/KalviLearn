@@ -935,6 +935,54 @@ async function handleAssignCampusManager(
   })
 }
 
+// ─── Adding people by email (managers, mentors and students) ─────────────────
+
+const ROLE_LABELS: Record<string, string> = {
+  STUDENT: 'student',
+  MENTOR: 'mentor',
+  CAMPUS_MANAGER: 'campus manager',
+  CONTENT_MANAGER: 'content manager',
+  ADMIN: 'admin',
+}
+
+/**
+ * Finds the account that an "add" form would update. An account in use must already have that role: "Roles & Access"
+ * is the place to change a role, because it also releases campuses and content access. A deleted account no longer has
+ * any access, so it may be added again in any role.
+ */
+async function findAccountToProvision(
+  email: string,
+  role: 'STUDENT' | 'MENTOR' | 'CAMPUS_MANAGER'
+): Promise<{ account: { id: string; campus_id: string | null } | null; refusal?: ApiResponse }> {
+  const { data: account, error } = await supabaseServer
+    .from('users')
+    .select('id, role, campus_id, deleted_at')
+    .eq('email', email)
+    .maybeSingle()
+  if (error) throw error
+  if (!account) return { account: null }
+
+  const currentRole = (account.role || '').toUpperCase().trim()
+  const isProtected = email === SUPER_ADMIN_EMAIL || currentRole === SUPER_ADMIN_ROLE
+  if (isProtected || (currentRole !== role && !account.deleted_at)) {
+    const current = ROLE_LABELS[currentRole]
+    return {
+      account,
+      refusal: {
+        success: false,
+        error: 'Account Has Another Role',
+        message: isProtected
+          ? 'This email belongs to a Super Administrator, whose role cannot be changed.'
+          : `This email already belongs to ${current ? `an existing ${current}` : 'an account with another role'}, so nothing was changed. To make them a ${ROLE_LABELS[role]}, use Roles & Access.`,
+      },
+    }
+  }
+  return { account }
+}
+
+/** Columns that make an account usable again when it is added, including one that was deleted earlier. */
+const REACTIVATED_ACCOUNT = { status: 'ACTIVE', deleted_at: null, deleted_by: null, deletion_reason: null }
+
 // ─── 3. Campus Managers Management ───────────────────────────────────────────
 
 function normalizeOptionalProfileField(raw: unknown, maxLen: number): string | null {
@@ -1103,7 +1151,7 @@ async function handleProvisionManager(
 ) {
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''
   const name = typeof body.name === 'string' ? body.name.trim() : ''
-  const campusId = typeof body.campusId === 'string' && body.campusId !== 'NONE' ? body.campusId.trim() : null
+  const requestedCampusId = typeof body.campusId === 'string' && body.campusId !== 'NONE' ? body.campusId.trim() : null
 
   if (!email || !EMAIL_REGEX.test(email)) {
     return sendJson(res, 400, {
@@ -1130,8 +1178,11 @@ async function handleProvisionManager(
   }
 
   // Check if user already exists
-  const { data: existingUser } = await supabaseServer.from('users').select('id, role').eq('email', email).maybeSingle()
+  const { account: existingUser, refusal } = await findAccountToProvision(email, 'CAMPUS_MANAGER')
+  if (refusal) return sendJson(res, 409, refusal)
 
+  // No campus chosen in the form: keep the one this person already has
+  const campusId = requestedCampusId || existingUser?.campus_id || null
   let userId: string
   if (existingUser) {
     userId = existingUser.id
@@ -1140,7 +1191,7 @@ async function handleProvisionManager(
       .update({
         name,
         role: 'CAMPUS_MANAGER',
-        status: 'ACTIVE',
+        ...REACTIVATED_ACCOUNT,
         campus_id: campusId,
         "updatedAt": new Date().toISOString(),
       })
@@ -1585,7 +1636,7 @@ async function handleProvisionMentor(
 ) {
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''
   const name = typeof body.name === 'string' ? body.name.trim() : ''
-  const campusId = typeof body.campusId === 'string' && body.campusId !== 'NONE' ? body.campusId.trim() : null
+  const requestedCampusId = typeof body.campusId === 'string' && body.campusId !== 'NONE' ? body.campusId.trim() : null
   const maxStudents = typeof body.maxStudents === 'number' && body.maxStudents > 0 ? body.maxStudents : 30
 
   if (!email || !EMAIL_REGEX.test(email)) {
@@ -1605,20 +1656,26 @@ async function handleProvisionMentor(
   }
 
   // 1. Check or upsert `users`
+  const { account: existingUser, refusal } = await findAccountToProvision(email, 'MENTOR')
+  if (refusal) return sendJson(res, 409, refusal)
+
+  // No campus chosen in the form: keep the one this person already has
+  const campusId = requestedCampusId || existingUser?.campus_id || null
   let userId: string
-  const { data: existingUser } = await supabaseServer.from('users').select('id').eq('email', email).maybeSingle()
   if (existingUser) {
     userId = existingUser.id
-    await supabaseServer
+    const { error: updErr } = await supabaseServer
       .from('users')
       .update({
         name,
         role: 'MENTOR',
-        status: 'ACTIVE',
+        ...REACTIVATED_ACCOUNT,
         campus_id: campusId,
         "updatedAt": new Date().toISOString(),
       })
       .eq('id', userId)
+
+    if (updErr) throw updErr
   } else {
     const { data: created, error: crtErr } = await supabaseServer
       .from('users')
@@ -1651,7 +1708,7 @@ async function handleProvisionMentor(
         name,
         email,
         max_students: maxStudents,
-        campus_id: campusId,
+        ...(campusId ? { campus_id: campusId } : {}),
         status: 'ACTIVE',
         updated_at: new Date().toISOString(),
       })
@@ -1928,7 +1985,7 @@ async function handleEnrollStudent(
 ) {
   const name = typeof body.name === 'string' ? body.name.trim() : ''
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''
-  const campusId = typeof body.campusId === 'string' && body.campusId !== 'NONE' ? body.campusId.trim() : null
+  const requestedCampusId = typeof body.campusId === 'string' && body.campusId !== 'NONE' ? body.campusId.trim() : null
   const mentorId = typeof body.mentorId === 'string' && body.mentorId !== 'NONE' ? body.mentorId.trim() : null
   const explicitCode = typeof body.studentCode === 'string' ? body.studentCode.trim().toUpperCase() : ''
 
@@ -1949,20 +2006,26 @@ async function handleEnrollStudent(
   }
 
   // 1. Check or upsert `users`
+  const { account: existingUser, refusal } = await findAccountToProvision(email, 'STUDENT')
+  if (refusal) return sendJson(res, 409, refusal)
+
+  // No campus chosen in the form: keep the one this person already has
+  const campusId = requestedCampusId || existingUser?.campus_id || null
   let userId: string
-  const { data: existingUser } = await supabaseServer.from('users').select('id, role').eq('email', email).maybeSingle()
   if (existingUser) {
     userId = existingUser.id
-    await supabaseServer
+    const { error: updErr } = await supabaseServer
       .from('users')
       .update({
         name,
         role: 'STUDENT',
-        status: 'ACTIVE',
+        ...REACTIVATED_ACCOUNT,
         campus_id: campusId,
         "updatedAt": new Date().toISOString(),
       })
       .eq('id', userId)
+
+    if (updErr) throw updErr
   } else {
     const { data: created, error: crtErr } = await supabaseServer
       .from('users')
@@ -1994,7 +2057,7 @@ async function handleEnrollStudent(
       .update({
         name,
         email,
-        campus_id: campusId,
+        ...(campusId ? { campus_id: campusId } : {}),
         status: 'ACTIVE',
         updated_at: new Date().toISOString(),
       })
