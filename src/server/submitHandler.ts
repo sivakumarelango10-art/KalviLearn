@@ -32,6 +32,14 @@ interface SubmitOutcome {
   payload: Record<string, unknown>
 }
 
+function isFinalOutcome({ payload }: SubmitOutcome): boolean {
+  if (payload.status === 'SYSTEM_ERROR') return false
+  const persistence = payload.persistence as PersistenceResult | undefined
+  if (!persistence) return true
+  if (persistence.reason === 'storage_error') return false
+  return !(persistence.saved && payload.isSolved && !persistence.progressUpdated)
+}
+
 function pruneIdempotencyCache() {
   if (idempotencyCache.size < 2000) return
   const now = Date.now()
@@ -116,21 +124,27 @@ async function persistSubmission(params: {
   }
 
   // DB-level uniqueness constraint handling (code 23505):
-  // A concurrent serverless instance or duplicate request already inserted this submission!
-  if (subError && subError.code === '23505') {
+  // This exact code was stored before (double-click, another instance, or the student submitting it again). The row is
+  // not duplicated, but the progress step below still runs: the earlier attempt may have failed to record the solve.
+  let isDuplicate = false
+  if (subError && subError.code === '23505' && idempotencyKey) {
     const { data: existingSub } = await supabaseServer
       .from('Submission')
-      .select('id')
-      .eq('userId', userId)
-      .eq('problemId', problemId)
-      .eq('language', language)
-      .order('createdAt', { ascending: false })
-      .limit(1)
+      .select('id, status')
+      .eq('idempotencyKey', idempotencyKey)
       .maybeSingle()
     if (existingSub) {
+      isDuplicate = true
+      subError = null
       result.submissionId = existingSub.id
-      result.saved = true
-      return result
+      // Same code, but it passes now (e.g. a wrong test case was corrected): the stored verdict is out of date.
+      if (allPassed && existingSub.status !== 'PASSED') {
+        const { error: verdictError } = await supabaseServer
+          .from('Submission')
+          .update({ status: 'PASSED', passedTests: passed, totalTests: total, executionTimeMs })
+          .eq('id', existingSub.id)
+        if (verdictError) console.error('[api/submit] submission verdict update failed:', verdictError.code)
+      }
     }
   }
 
@@ -138,7 +152,7 @@ async function persistSubmission(params: {
     console.error('[api/submit] submission insert failed:', subError.code)
     return result
   }
-  result.submissionId = submissionId
+  if (!isDuplicate) result.submissionId = submissionId
   result.saved = true
 
   if (!allPassed) return result
@@ -152,6 +166,12 @@ async function persistSubmission(params: {
     .maybeSingle()
   if (lookupError) {
     console.error('[api/submit] progress lookup failed:', lookupError.code)
+    return result
+  }
+
+  // Already credited: a repeat of the same submission changes nothing.
+  if (isDuplicate && existing?.status === 'SOLVED') {
+    result.progressUpdated = true
     return result
   }
 
@@ -468,6 +488,8 @@ export default async function handler(
 
   try {
     const outcome = await work
+    // Only finished results are replayed. After a judge or storage failure the next attempt must really run again.
+    if (idempotencyKey && !isFinalOutcome(outcome)) idempotencyCache.delete(idempotencyKey)
     return deliver(outcome)
   } catch (err: unknown) {
     if (idempotencyKey) idempotencyCache.delete(idempotencyKey)

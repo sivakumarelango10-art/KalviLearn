@@ -36,6 +36,106 @@ function sendJson(
   res.end(JSON.stringify(payload))
 }
 
+type CampusCaller = { id: string; role?: string }
+
+/** Which campuses the caller may act on. `campusIds: null` = unrestricted (ADMIN). */
+interface CampusScope {
+  campusIds: string[] | null
+  /** Campus that newly added people are linked to. */
+  homeCampusId: string | null
+}
+
+/** An expected refusal; the main handler turns it into a JSON response. */
+class CampusRequestError extends Error {
+  constructor(readonly statusCode: number, readonly title: string, message: string) {
+    super(message)
+  }
+}
+
+/**
+ * Every query in this file runs with the service role, so RLS and the users guard trigger do not apply: the campus and
+ * role checks below are the only thing limiting a Campus Manager. campuses.manager_id is authoritative; the manager's
+ * own users.campus_id is the fallback. Lookup errors throw, so an unknown scope is never treated as unrestricted.
+ */
+async function resolveCampusScope(caller: CampusCaller, requestedCampusId?: unknown): Promise<CampusScope> {
+  const requested = typeof requestedCampusId === 'string' ? requestedCampusId.trim() : ''
+  if ((caller.role || '').toUpperCase() !== 'CAMPUS_MANAGER') {
+    return { campusIds: null, homeCampusId: requested && requested !== 'ALL' ? requested : null }
+  }
+
+  const [managedRes, selfRes] = await Promise.all([
+    supabaseServer.from('campuses').select('id').eq('manager_id', caller.id),
+    supabaseServer.from('users').select('id, campus_id').eq('id', caller.id).maybeSingle(),
+  ])
+  if (managedRes.error) throw managedRes.error
+  if (selfRes.error) throw selfRes.error
+
+  const ownCampusId: string | null = selfRes.data?.campus_id || null
+  const managedIds = (managedRes.data || []).map((c: { id: string }) => c.id)
+  const campusIds = managedIds.length > 0 ? managedIds : ownCampusId ? [ownCampusId] : []
+
+  if (campusIds.length === 0) {
+    throw new CampusRequestError(
+      403,
+      'No Campus Assigned',
+      'Your account is not linked to a campus yet. Ask a Super Admin to assign you to one.'
+    )
+  }
+
+  const homeCampusId =
+    [requested, ownCampusId].find((id): id is string => !!id && campusIds.includes(id)) || campusIds[0]
+  return { campusIds, homeCampusId }
+}
+
+function isInScope(scope: CampusScope, campusId: string | null | undefined): boolean {
+  return scope.campusIds === null || (!!campusId && scope.campusIds.includes(campusId))
+}
+
+/**
+ * Adding a person by email may only refresh an account that already has that role, is active, and is not in another
+ * campus. Changing someone's role or reactivating them stays a Super Admin action. Returns the campus to keep them in.
+ */
+async function checkExistingPerson(
+  scope: CampusScope,
+  existing: { id: string; role: string | null; status: string | null; campus_id: string | null },
+  role: 'STUDENT' | 'MENTOR'
+): Promise<string | null> {
+  const label = role === 'STUDENT' ? 'student' : 'mentor'
+  if ((existing.role || '').toUpperCase() !== role) {
+    throw new CampusRequestError(
+      409,
+      'Account Has Another Role',
+      `This email already belongs to an account that is not a ${label}. Ask a Super Admin to change its role.`
+    )
+  }
+  if (existing.status && existing.status.toUpperCase() !== 'ACTIVE') {
+    throw new CampusRequestError(
+      409,
+      'Account Inactive',
+      'This account has been deactivated. Ask a Super Admin to reactivate it.'
+    )
+  }
+  // The campus is stored on both the user and the profile row, and older rows may have only one of them filled in
+  const { data: profile, error } = await supabaseServer
+    .from(role === 'STUDENT' ? 'students' : 'mentors')
+    .select('id, campus_id')
+    .eq('user_id', existing.id)
+    .maybeSingle()
+  if (error) throw error
+  const linkedCampusIds = [existing.campus_id, profile?.campus_id].filter((id): id is string => !!id)
+  if (linkedCampusIds.some((id) => !isInScope(scope, id))) {
+    throw new CampusRequestError(409, 'Belongs To Another Campus', `This ${label} already belongs to another campus.`)
+  }
+  return linkedCampusIds[0] || scope.homeCampusId
+}
+
+/** People added before campuses were recorded have no campus, so they may still be used in mentor assignments. */
+function assertAssignable(scope: CampusScope, campusId: string | null | undefined, label: 'student' | 'mentor') {
+  if (campusId && !isInScope(scope, campusId)) {
+    throw new CampusRequestError(403, 'Outside Your Campus', `This ${label} belongs to another campus.`)
+  }
+}
+
 export default async function handler(
   req: IncomingMessage & { body?: unknown; query?: unknown },
   res: ServerResponse & { status?: (code: number) => { json: (data: unknown) => void }; json?: (data: unknown) => void }
@@ -159,22 +259,22 @@ export default async function handler(
 
   try {
     if (action === 'delete_student' || route.method === 'DELETE') {
-      return await handleDeleteStudent(body, req, res)
+      return await handleDeleteStudent(body, req, auth.user, res)
     }
     if (action === 'list_students' || (route.method === 'GET' && route.subpath.includes('student'))) {
       return await handleListCampusStudents(req, auth.user, res)
     }
     if (action === 'enroll_student' || action === 'add_student') {
-      return await handleAddStudent(body, res)
+      return await handleAddStudent(body, auth.user, res)
     }
     if (action === 'list_mentors' || (route.method === 'GET' && route.subpath.includes('mentor'))) {
       return await handleListCampusMentors(req, auth.user, res)
     }
     if (action === 'add_mentor') {
-      return await handleAddMentor(body, res)
+      return await handleAddMentor(body, auth.user, res)
     }
     if (action === 'assign_mentor') {
-      return await handleAssignMentor(body, res)
+      return await handleAssignMentor(body, auth.user, res)
     }
 
     return sendJson(res, 400, {
@@ -183,6 +283,9 @@ export default async function handler(
       message: 'Unknown or missing action in campus management request. Supported actions: enroll_student, add_mentor, assign_mentor, delete_student, list_students, list_mentors.',
     })
   } catch (err: unknown) {
+    if (err instanceof CampusRequestError) {
+      return sendJson(res, err.statusCode, { success: false, error: err.title, message: err.message })
+    }
     const errorMsg = formatErrorMessage(err, 'Failed to process campus management request.')
     return sendJson(res, 500, {
       success: false,
@@ -197,6 +300,7 @@ export default async function handler(
  */
 async function handleAddStudent(
   body: Record<string, unknown>,
+  caller: CampusCaller,
   res: ServerResponse
 ) {
   const name = typeof body.name === 'string' ? body.name.trim() : ''
@@ -220,11 +324,36 @@ async function handleAddStudent(
     })
   }
 
+  const scope = await resolveCampusScope(caller, body.campusId)
+
+  // Check the chosen mentor before writing anything, so a refusal never leaves a half-enrolled student behind
+  let mentorRecord: { id: string; name: string | null; user_id: string | null; campus_id: string | null } | null = null
+  if (mentorId) {
+    const { data, error: mentorLookupErr } = await supabaseServer
+      .from('mentors')
+      .select('id, name, user_id, campus_id')
+      .eq('id', mentorId)
+      .maybeSingle()
+
+    if (mentorLookupErr) throw mentorLookupErr
+    if (!data) {
+      return sendJson(res, 400, {
+        success: false,
+        error: 'Mentor Not Found',
+        message: 'The selected mentor could not be found.',
+      })
+    }
+    assertAssignable(scope, data.campus_id, 'mentor')
+    mentorRecord = data
+  }
+  const assignedMentorName = mentorRecord?.name || null
+
   // 1. Authoritative check/upsert in `users` table via server service role
   let userId: string
+  let campusId = scope.homeCampusId
   const { data: existingUser, error: findUserErr } = await supabaseServer
     .from('users')
-    .select('id, email, name, role, status')
+    .select('id, email, name, role, status, campus_id')
     .eq('email', email)
     .maybeSingle()
 
@@ -233,14 +362,11 @@ async function handleAddStudent(
   }
 
   if (existingUser?.id) {
+    campusId = await checkExistingPerson(scope, existingUser, 'STUDENT')
     userId = existingUser.id
     const { error: updateErr } = await supabaseServer
       .from('users')
-      .update({
-        name,
-        role: 'STUDENT',
-        status: 'ACTIVE',
-      })
+      .update({ name, ...(campusId ? { campus_id: campusId } : {}) })
       .eq('id', userId)
 
     if (updateErr) throw updateErr
@@ -252,6 +378,7 @@ async function handleAddStudent(
         name,
         role: 'STUDENT',
         status: 'ACTIVE',
+        campus_id: campusId,
       })
       .select('id')
       .single()
@@ -288,6 +415,7 @@ async function handleAddStudent(
         email,
         student_code: finalStudentCode,
         status: 'ACTIVE',
+        ...(campusId ? { campus_id: campusId } : {}),
       },
       { onConflict: 'user_id' }
     )
@@ -301,26 +429,7 @@ async function handleAddStudent(
   const studentId = studentRecord.id
 
   // 3. Optional Mentor Assignment
-  let assignedMentorName: string | null = null
-  if (mentorId) {
-    // Verify mentor exists
-    const { data: mentorRecord, error: mentorLookupErr } = await supabaseServer
-      .from('mentors')
-      .select('id, name, user_id')
-      .eq('id', mentorId)
-      .maybeSingle()
-
-    if (mentorLookupErr) throw mentorLookupErr
-    if (!mentorRecord) {
-      return sendJson(res, 400, {
-        success: false,
-        error: 'Mentor Not Found',
-        message: 'The selected mentor could not be found.',
-      })
-    }
-
-    assignedMentorName = mentorRecord.name || null
-
+  if (mentorRecord) {
     // Deactivate prior mentor links for this student
     await supabaseServer
       .from('mentor_students')
@@ -374,6 +483,7 @@ async function handleAddStudent(
  */
 async function handleAddMentor(
   body: Record<string, unknown>,
+  caller: CampusCaller,
   res: ServerResponse
 ) {
   const name = typeof body.name === 'string' ? body.name.trim() : ''
@@ -398,11 +508,14 @@ async function handleAddMentor(
     })
   }
 
+  const scope = await resolveCampusScope(caller, body.campusId)
+
   // 1. Authoritative check/upsert in `users` table via server service role
   let userId: string
+  let campusId = scope.homeCampusId
   const { data: existingUser, error: findUserErr } = await supabaseServer
     .from('users')
-    .select('id, email, name, role, status')
+    .select('id, email, name, role, status, campus_id')
     .eq('email', email)
     .maybeSingle()
 
@@ -411,14 +524,11 @@ async function handleAddMentor(
   }
 
   if (existingUser?.id) {
+    campusId = await checkExistingPerson(scope, existingUser, 'MENTOR')
     userId = existingUser.id
     const { error: updateErr } = await supabaseServer
       .from('users')
-      .update({
-        name,
-        role: 'MENTOR',
-        status: 'ACTIVE',
-      })
+      .update({ name, ...(campusId ? { campus_id: campusId } : {}) })
       .eq('id', userId)
 
     if (updateErr) throw updateErr
@@ -430,6 +540,7 @@ async function handleAddMentor(
         name,
         role: 'MENTOR',
         status: 'ACTIVE',
+        campus_id: campusId,
       })
       .select('id')
       .single()
@@ -467,6 +578,7 @@ async function handleAddMentor(
         mentor_code: finalMentorCode,
         max_students: maxStudents,
         status: 'ACTIVE',
+        ...(campusId ? { campus_id: campusId } : {}),
       },
       { onConflict: 'user_id' }
     )
@@ -496,6 +608,7 @@ async function handleAddMentor(
  */
 async function handleAssignMentor(
   body: Record<string, unknown>,
+  caller: CampusCaller,
   res: ServerResponse
 ) {
   const studentId = typeof body.studentId === 'string' ? body.studentId.trim() : ''
@@ -509,11 +622,13 @@ async function handleAssignMentor(
     })
   }
 
+  const scope = await resolveCampusScope(caller)
+
   // 1. Authoritative Student Resolution (accepts students.id or users.id)
-  let studentRecord: { id: string; user_id: string; name: string | null } | null = null
+  let studentRecord: { id: string; user_id: string; name: string | null; campus_id: string | null } | null = null
   const byStudentId = await supabaseServer
     .from('students')
-    .select('id, user_id, name')
+    .select('id, user_id, name, campus_id')
     .eq('id', studentId)
     .maybeSingle()
 
@@ -522,7 +637,7 @@ async function handleAssignMentor(
   } else {
     const byUserId = await supabaseServer
       .from('students')
-      .select('id, user_id, name')
+      .select('id, user_id, name, campus_id')
       .eq('user_id', studentId)
       .maybeSingle()
     if (byUserId.data) {
@@ -537,6 +652,8 @@ async function handleAssignMentor(
       message: 'The specified student could not be found.',
     })
   }
+
+  assertAssignable(scope, studentRecord.campus_id, 'student')
 
   const canonicalStudentId = studentRecord.id
 
@@ -570,10 +687,10 @@ async function handleAssignMentor(
   }
 
   // 3. Authoritative Mentor Resolution (accepts mentors.id or users.id)
-  let mentorRecord: { id: string; name: string | null; user_id: string } | null = null
+  let mentorRecord: { id: string; name: string | null; user_id: string; campus_id: string | null } | null = null
   const byMentorId = await supabaseServer
     .from('mentors')
-    .select('id, name, user_id')
+    .select('id, name, user_id, campus_id')
     .eq('id', mentorId)
     .maybeSingle()
 
@@ -582,7 +699,7 @@ async function handleAssignMentor(
   } else {
     const byUserId = await supabaseServer
       .from('mentors')
-      .select('id, name, user_id')
+      .select('id, name, user_id, campus_id')
       .eq('user_id', mentorId)
       .maybeSingle()
     if (byUserId.data) {
@@ -597,6 +714,8 @@ async function handleAssignMentor(
       message: 'The specified mentor could not be found.',
     })
   }
+
+  assertAssignable(scope, mentorRecord.campus_id, 'mentor')
 
   const canonicalMentorId = mentorRecord.id
 
@@ -652,6 +771,7 @@ async function handleAssignMentor(
 async function handleDeleteStudent(
   body: Record<string, unknown>,
   req: IncomingMessage & { query?: unknown },
+  caller: CampusCaller,
   res: ServerResponse
 ) {
   const queryStudentId =
@@ -673,6 +793,8 @@ async function handleDeleteStudent(
     })
   }
 
+  const scope = await resolveCampusScope(caller)
+
   // 1. Authoritative Student Resolution (accepts students.id or users.id)
   let studentRecord: {
     id: string
@@ -680,11 +802,12 @@ async function handleDeleteStudent(
     name: string | null
     email: string | null
     student_code: string | null
+    campus_id: string | null
   } | null = null
 
   const byStudentId = await supabaseServer
     .from('students')
-    .select('id, user_id, name, email, student_code')
+    .select('id, user_id, name, email, student_code, campus_id')
     .eq('id', studentId)
     .maybeSingle()
 
@@ -693,7 +816,7 @@ async function handleDeleteStudent(
   } else {
     const byUserId = await supabaseServer
       .from('students')
-      .select('id, user_id, name, email, student_code')
+      .select('id, user_id, name, email, student_code, campus_id')
       .eq('user_id', studentId)
       .maybeSingle()
     if (byUserId.data) {
@@ -705,6 +828,7 @@ async function handleDeleteStudent(
   let canonicalStudentId: string | null = studentRecord?.id || null
   let studentName = studentRecord?.name || 'Student'
   let studentEmail = studentRecord?.email || ''
+  let studentCampusId: string | null = studentRecord?.campus_id || null
 
   // Fallback: check if student exists directly in `users` with role = 'STUDENT'
   if (!canonicalUserId) {
@@ -739,11 +863,12 @@ async function handleDeleteStudent(
   // 2. Prevent deleting privileged accounts if canonicalUserId is found
   let authUidToDelete: string | null = null
   if (canonicalUserId) {
-    const { data: userRow } = await supabaseServer
+    const { data: userRow, error: userRowErr } = await supabaseServer
       .from('users')
-      .select('id, name, role, email, "authUid"')
+      .select('id, name, role, email, "authUid", campus_id')
       .eq('id', canonicalUserId)
       .maybeSingle()
+    if (userRowErr) throw userRowErr
 
     if (userRow) {
       if (userRow.role && userRow.role !== 'STUDENT') {
@@ -756,7 +881,19 @@ async function handleDeleteStudent(
       authUidToDelete = (userRow as { authUid?: string }).authUid || null
       studentEmail = userRow.email || studentEmail
       studentName = userRow.name || studentName
+      studentCampusId = studentCampusId || userRow.campus_id || null
     }
+  }
+
+  // Deletion is permanent, so unlike mentor assignment it requires a confirmed campus match
+  if (!isInScope(scope, studentCampusId)) {
+    throw new CampusRequestError(
+      403,
+      'Outside Your Campus',
+      studentCampusId
+        ? 'This student belongs to another campus.'
+        : 'This student is not linked to a campus yet. Add them again with the same email to link them to your campus first.'
+    )
   }
 
   // 3. Execute authoritative deletion in dependency order:
@@ -847,22 +984,16 @@ async function handleListCampusStudents(
   const page = Math.max(1, parseInt(String(query.page || '1'), 10))
   const limit = Math.min(200, Math.max(10, parseInt(String(query.limit || '50'), 10)))
 
-  let campusId = String(query.campusId || '').trim()
-  if (callerUser.role === 'CAMPUS_MANAGER') {
-    const { data: campus } = await supabaseServer
-      .from('campuses')
-      .select('id')
-      .eq('manager_id', callerUser.id)
-      .maybeSingle()
-    if (campus?.id) {
-      campusId = campus.id
-    }
-  }
+  const campusId = String(query.campusId || '').trim()
+  const scope = await resolveCampusScope(callerUser)
 
   let q = supabaseServer
     .from('students')
     .select('id, user_id, name, email, student_code, status, campus_id, created_at, updated_at', { count: 'exact' })
 
+  if (scope.campusIds) {
+    q = q.in('campus_id', scope.campusIds)
+  }
   if (campusId && campusId !== 'ALL') {
     q = q.eq('campus_id', campusId)
   }
@@ -926,23 +1057,17 @@ async function handleListCampusMentors(
   res: ServerResponse
 ) {
   const query = (typeof req.query === 'object' && req.query ? (req.query as Record<string, unknown>) : {}) as Record<string, unknown>
-  let campusId = String(query.campusId || '').trim()
-  if (callerUser.role === 'CAMPUS_MANAGER') {
-    const { data: campus } = await supabaseServer
-      .from('campuses')
-      .select('id')
-      .eq('manager_id', callerUser.id)
-      .maybeSingle()
-    if (campus?.id) {
-      campusId = campus.id
-    }
-  }
+  const campusId = String(query.campusId || '').trim()
+  const scope = await resolveCampusScope(callerUser)
 
   let q = supabaseServer
     .from('mentors')
     .select('id, user_id, name, email, mentor_code, max_students, status, campus_id, created_at, updated_at')
     .order('name', { ascending: true })
 
+  if (scope.campusIds) {
+    q = q.in('campus_id', scope.campusIds)
+  }
   if (campusId && campusId !== 'ALL') {
     q = q.eq('campus_id', campusId)
   }

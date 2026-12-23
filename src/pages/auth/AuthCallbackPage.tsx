@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
 import { verifyUserInDatabase, signOutUser, type DbUser } from '@/lib/authService'
 import { fetchUserProgressFromCloud } from '@/lib/cloudSync'
-import { hydrateStateFromCloud, resetUserState } from '@/lib/progress'
+import { claimStateForUser, hydrateStateFromCloud, resetUserState } from '@/lib/progress'
 import { BrandLogo } from '@/components/common/BrandLogo'
 
 /**
@@ -121,7 +121,10 @@ export const AuthCallbackPage: React.FC = () => {
           setStatusMessage('Synchronizing your progress...')
           try {
             const cloudProgress = await fetchUserProgressFromCloud(resolvedUser.id)
-            if (cloudProgress && (cloudProgress.solvedSlugs.length > 0 || Object.keys(cloudProgress.progress).length > 0)) {
+            if (!cloudProgress) {
+              // Progress could not be read: drop another account's data, but keep this user's own
+              claimStateForUser(resolvedUser.id)
+            } else if (cloudProgress.solvedSlugs.length > 0 || Object.keys(cloudProgress.progress).length > 0) {
               hydrateStateFromCloud(cloudProgress)
             } else {
               resetUserState()
@@ -145,6 +148,10 @@ export const AuthCallbackPage: React.FC = () => {
           } else {
             navigate('/dashboard', { replace: true })
           }
+        } else if (result.reason === 'ERROR') {
+          // The database could not be reached: stay signed in to Google and let the login page offer a retry
+          setErrorMessage('We could not check your account right now. You are still signed in, so please try again in a moment.')
+          setTimeout(() => navigate('/login', { replace: true }), 2500)
         } else {
           // Access Denied: User is not authorized in KalviLearn
           console.warn(`User ${email} access denied: ${result.reason}`)
