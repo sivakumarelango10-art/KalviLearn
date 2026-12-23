@@ -444,7 +444,7 @@ export const router = createBrowserRouter([
             element: withSuspense(<SuperAdminLearnCodingPage />),
           },
           {
-            path: 'content/practice-coding',
+            path: 'content/practice-coding/:beltId?/:slug?',
             element: withSuspense(<SuperAdminPracticeCodingPage />),
           },
           {

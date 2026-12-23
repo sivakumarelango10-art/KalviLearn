@@ -6,21 +6,16 @@ import {
   ArrowRight,
   Search,
   BookOpen,
-  X,
-  Trophy,
-  AlertTriangle,
   Clock,
   Code2,
   FileText,
   Sparkles,
   Copy,
   Check,
-  Edit2,
-  CheckCircle2,
 } from 'lucide-react'
 import curriculumData from '@/data/curriculum.json'
 import { getAllLearnQuestions, getAllLearnTopics, getLearnTopic } from '@/data/learn/coding'
-import { AdminBelt, AdminCurriculumModule, fetchBelts, updateBelt, fetchCurriculumModules } from '@/lib/superAdminService'
+import { AdminCurriculumModule, fetchCurriculumModules } from '@/lib/superAdminService'
 import { cn } from '@/lib/utils'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { LearnCodingTopicDetail, LearnCodingTopicsGrid } from './LearnCodingTopics'
@@ -65,20 +60,6 @@ const LEARN_CODING_ROUTE = '/super-admin/content/learn-coding'
 
 const CURRICULUM_MODULES = curriculumData as unknown as CurriculumModule[]
 
-// Fallback belt definitions
-const FALLBACK_BELTS: AdminBelt[] = [
-  { id: 'belt-1', order: 1, name: 'Belt 1', title: 'Yellow Belt', color: '#EAB308', description: 'Variables, Operators, and Conditional Logic', problemCount: 20, publishedCount: 20, draftCount: 0 },
-  { id: 'belt-2', order: 2, name: 'Belt 2', title: 'Orange Belt', color: '#F97316', description: 'Loop Logic & Introductory Arrays', problemCount: 30, publishedCount: 30, draftCount: 0 },
-  { id: 'belt-3', order: 3, name: 'Belt 3', title: 'Green Belt', color: '#10B981', description: 'Structured Problem Solving', problemCount: 35, publishedCount: 35, draftCount: 0 },
-  { id: 'belt-4', order: 4, name: 'Belt 4', title: 'Purple Belt', color: '#8B5CF6', description: 'Structured Problem Solving & Techniques', problemCount: 40, publishedCount: 40, draftCount: 0 },
-  { id: 'belt-5', order: 5, name: 'Belt 5', title: 'Blue Belt', color: '#3B82F6', description: 'Structured Problem Solving & Data Structures', problemCount: 40, publishedCount: 40, draftCount: 0 },
-  { id: 'belt-6', order: 6, name: 'Belt 6', title: 'Brown Belt', color: '#92400E', description: 'Recursion and State', problemCount: 40, publishedCount: 40, draftCount: 0 },
-  { id: 'belt-7', order: 7, name: 'Belt 7', title: 'Sr. Brown Belt', color: '#78350F', description: 'Search, Optimization & Feasibility Models', problemCount: 60, publishedCount: 60, draftCount: 0 },
-  { id: 'belt-8', order: 8, name: 'Belt 8', title: 'Red Belt', color: '#EF4444', description: 'Trees & Hierarchical Structures', problemCount: 65, publishedCount: 65, draftCount: 0 },
-  { id: 'belt-9', order: 9, name: 'Belt 9', title: 'Sr. Red Belt', color: '#B91C1C', description: 'Graph Algorithms & Network Traversal', problemCount: 80, publishedCount: 80, draftCount: 0 },
-  { id: 'belt-10', order: 10, name: 'Belt 10', title: 'Black Belt', color: '#171717', description: 'Advanced DP, Sequences & Bitwise Reasoning', problemCount: 90, publishedCount: 90, draftCount: 0 },
-]
-
 /**
  * Rich text parser for inline markdown formatting
  */
@@ -116,21 +97,14 @@ function parseRichText(text?: string): React.ReactNode {
 
 export const SuperAdminLearnCodingPage: React.FC = () => {
   useDocumentTitle('Learn Coding Curriculum')
-  const { topicId: urlTopicId, slug: urlQuestionSlug, beltId: urlBeltId } = useParams<{
-    topicId?: string
-    slug?: string
-    beltId?: string
-  }>()
+  const { topicId: urlTopicId, slug: urlQuestionSlug } = useParams<{ topicId?: string; slug?: string }>()
   const navigate = useNavigate()
 
   // The open topic/problem live in the URL so refresh, Back and shared links work.
   const selectedTopic = getLearnTopic(urlTopicId)
 
-  const [activeGroup, setActiveGroup] = useState<'topics' | 'curriculum' | 'belts'>('topics')
-  const [belts, setBelts] = useState<AdminBelt[]>(FALLBACK_BELTS)
+  const [activeGroup, setActiveGroup] = useState<'topics' | 'curriculum'>('topics')
   const [searchQuery, setSearchQuery] = useState('')
-  const [successMessage, setSuccessMessage] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
 
   const [dbModules, setDbModules] = useState<AdminCurriculumModule[]>([])
 
@@ -166,53 +140,10 @@ export const SuperAdminLearnCodingPage: React.FC = () => {
   const [activeSnippetLang, setActiveSnippetLang] = useState<'python' | 'cpp' | 'java' | 'javascript'>('python')
   const [copiedSnippet, setCopiedSnippet] = useState(false)
 
-  // Belt selection state
-  const [activeScopedBelt, setActiveScopedBelt] = useState<AdminBelt | null>(null)
-
-  // Belt edit modal state
-  const [isBeltModalOpen, setIsBeltModalOpen] = useState(false)
-  const [editingBelt, setEditingBelt] = useState<AdminBelt | null>(null)
-  const [beltForm, setBeltForm] = useState({ title: '', description: '', color: '#EAB308' })
-
-  // Load Belts
-  useEffect(() => {
-    async function loadBelts() {
-      try {
-        const res = await fetchBelts()
-        if (res.success && res.data?.belts && res.data.belts.length > 0) {
-          setBelts(res.data.belts)
-        }
-      } catch (err: any) {
-        console.warn('Using fallback belt metadata:', err?.message)
-      }
-    }
-    loadBelts()
-  }, [])
-
-  // Resolve selected belt from URL or state
-  const selectedBelt = useMemo(() => {
-    if (activeScopedBelt) return activeScopedBelt
-    const identifier = urlBeltId || (urlTopicId && urlTopicId.startsWith('belt') ? urlTopicId : null)
-    if (!identifier) return null
-    const orderNum = parseInt(identifier.replace(/[^0-9]/g, ''), 10)
-    return (
-      belts.find(
-        (b) =>
-          b.id === identifier ||
-          b.order === orderNum ||
-          b.title.toLowerCase() === identifier.toLowerCase()
-      ) || null
-    )
-  }, [urlBeltId, urlTopicId, activeScopedBelt, belts])
-
   // Total curriculum units count
   const totalCurriculumUnits = useMemo(() => {
     return activeModules.reduce((sum, m) => sum + (m.learningUnits?.length || 0), 0)
   }, [activeModules])
-
-  const totalBeltProblems = useMemo(() => {
-    return belts.reduce((sum, b) => sum + (b.problemCount || 0), 0)
-  }, [belts])
 
   // Filtered curriculum modules
   const filteredModules = useMemo(() => {
@@ -225,18 +156,6 @@ export const SuperAdminLearnCodingPage: React.FC = () => {
         m.learningUnits.some((u) => u.title.toLowerCase().includes(q) || (u.concept || '').toLowerCase().includes(q))
     )
   }, [searchQuery, activeModules])
-
-  // Filtered Belts
-  const filteredBelts = useMemo(() => {
-    if (!searchQuery.trim()) return belts
-    const q = searchQuery.toLowerCase().trim()
-    return belts.filter(
-      (b) =>
-        b.title.toLowerCase().includes(q) ||
-        b.name.toLowerCase().includes(q) ||
-        b.description.toLowerCase().includes(q)
-    )
-  }, [belts, searchQuery])
 
   // Active module & unit derived state when a module is opened
   const currentModule = useMemo(() => {
@@ -272,47 +191,6 @@ export const SuperAdminLearnCodingPage: React.FC = () => {
   const handleNextUnit = () => {
     if (hasNextUnit && currentModule) {
       setSelectedUnitOrder(currentModule.learningUnits[currentUnitIndex + 1].order)
-    }
-  }
-
-  // Handlers for Belts
-  const handleOpenEditBelt = (b: AdminBelt) => {
-    setEditingBelt(b)
-    setBeltForm({
-      title: b.title,
-      description: b.description,
-      color: b.color,
-    })
-    setIsBeltModalOpen(true)
-  }
-
-  const handleSaveBelt = async () => {
-    if (!editingBelt) return
-    try {
-      const res = await updateBelt({
-        id: editingBelt.id,
-        title: beltForm.title.trim(),
-        description: beltForm.description.trim(),
-        color: beltForm.color,
-      })
-      if (!res.success) throw new Error(res.error)
-
-      setBelts((prev) =>
-        prev.map((b) =>
-          b.id === editingBelt.id
-            ? {
-                ...b,
-                title: beltForm.title.trim(),
-                description: beltForm.description.trim(),
-                color: beltForm.color,
-              }
-            : b
-        )
-      )
-      setSuccessMessage(`Belt ${editingBelt.name} updated.`)
-      setIsBeltModalOpen(false)
-    } catch (err: any) {
-      setError(err?.message || 'Failed to update belt.')
     }
   }
 
@@ -647,72 +525,7 @@ export const SuperAdminLearnCodingPage: React.FC = () => {
     )
   }
 
-  // --- SUB-VIEW 2: SCOPED BELT QUESTION MANAGER ---
-  if (selectedBelt) {
-    return (
-      <div className="min-h-screen bg-[#0a0a0a] text-white p-6 sm:p-8 space-y-6 select-none">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-neutral-400 pb-2 border-b border-neutral-800">
-          <Link to="/super-admin/content" className="hover:text-white transition-colors">
-            Content
-          </Link>
-          <span className="text-neutral-600">/</span>
-          <button
-            onClick={() => setActiveScopedBelt(null)}
-            className="hover:text-white transition-colors text-neutral-400"
-          >
-            Learn Coding
-          </button>
-          <span className="text-neutral-600">/</span>
-          <span className="text-amber-400 font-semibold truncate">
-            {selectedBelt.name}: {selectedBelt.title}
-          </span>
-        </nav>
-
-        <div className="flex items-center justify-between pb-3 border-b border-neutral-800">
-          <button
-            onClick={() => {
-              setActiveScopedBelt(null)
-              window.history.pushState({}, '', '/super-admin/content/learn-coding')
-            }}
-            className="hover:text-white transition-colors flex items-center gap-1.5 text-xs text-neutral-400 font-semibold"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to Learn Coding</span>
-          </button>
-
-          <div className="flex items-center gap-2">
-            <span
-              className="w-3 h-3 rounded-full"
-              style={{ backgroundColor: selectedBelt.color }}
-            />
-            <span className="text-xs font-bold text-neutral-300">
-              {selectedBelt.name} — {selectedBelt.title} ({selectedBelt.problemCount} Problems)
-            </span>
-          </div>
-        </div>
-
-        <React.Suspense
-          fallback={
-            <div className="flex flex-col items-center justify-center p-16 space-y-3">
-              <div className="w-5 h-5 border-2 border-red-500 border-t-transparent rounded-full animate-spin" />
-              <span className="text-xs text-neutral-400">Loading belt questions studio...</span>
-            </div>
-          }
-        >
-          <SuperAdminQuestionsPage
-            initialBelt={selectedBelt.order}
-            availableBelts={belts}
-            backRoute="/super-admin/content/learn-coding"
-            backLabel="Back to Learn Coding"
-            customTitle={`Practice Belt: ${selectedBelt.name} (${selectedBelt.title})`}
-            customDescription={`Manage challenges, hidden test cases, and difficulty for ${selectedBelt.name}: ${selectedBelt.description}`}
-          />
-        </React.Suspense>
-      </div>
-    )
-  }
-
-  // --- MAIN VIEW: Coding Topics (what students see), plus Course Modules and Practice Belts ---
+  // --- MAIN VIEW: Coding Topics (what students see), plus Course Modules ---
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-white p-6 sm:p-8 space-y-8 select-none">
       {/* Top Header & Breadcrumbs */}
@@ -735,7 +548,7 @@ export const SuperAdminLearnCodingPage: React.FC = () => {
                 Learn Coding Management
               </h1>
               <p className="text-xs sm:text-sm text-neutral-400 mt-0.5">
-                The coding topics students see in Learn → Coding, plus question tools for course modules and practice belts.
+                The coding topics students see in Learn → Coding, plus question tools for course modules.
               </p>
             </div>
           </div>
@@ -753,31 +566,6 @@ export const SuperAdminLearnCodingPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Alerts */}
-      {error && (
-        <div className="p-3.5 bg-red-950/60 border border-red-800/80 rounded-xl text-red-200 text-xs flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
-            <span>{error}</span>
-          </div>
-          <button onClick={() => setError(null)} className="text-neutral-400 hover:text-white">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-
-      {successMessage && (
-        <div className="p-3.5 bg-emerald-950/60 border border-emerald-800/80 rounded-xl text-emerald-200 text-xs flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span>{successMessage}</span>
-          </div>
-          <button onClick={() => setSuccessMessage(null)} className="text-neutral-400 hover:text-white">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-
       {/* KPI Stats Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="bg-neutral-900/80 border border-neutral-800 rounded-xl p-4">
@@ -793,12 +581,12 @@ export const SuperAdminLearnCodingPage: React.FC = () => {
         <div className="bg-neutral-900/80 border border-neutral-800 rounded-xl p-4">
           <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">Course Modules</span>
           <div className="text-2xl font-black text-blue-400 mt-1">{activeModules.length} Modules</div>
-          <span className="text-[11px] text-neutral-400">{totalCurriculumUnits} units in Learn → Courses</span>
+          <span className="text-[11px] text-neutral-400">Learn → Courses</span>
         </div>
         <div className="bg-neutral-900/80 border border-neutral-800 rounded-xl p-4">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">Practice Belts</span>
-          <div className="text-2xl font-black text-amber-400 mt-1">{belts.length} Belts</div>
-          <span className="text-[11px] text-neutral-400">{totalBeltProblems} problems in Practice</span>
+          <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">Learning Units</span>
+          <div className="text-2xl font-black text-amber-400 mt-1">{totalCurriculumUnits} Units</div>
+          <span className="text-[11px] text-neutral-400">Learn → Courses</span>
         </div>
       </div>
 
@@ -831,19 +619,6 @@ export const SuperAdminLearnCodingPage: React.FC = () => {
           >
             Course Modules ({activeModules.length})
           </button>
-          <button
-            type="button"
-            aria-pressed={activeGroup === 'belts'}
-            onClick={() => setActiveGroup('belts')}
-            className={cn(
-              'px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors',
-              activeGroup === 'belts'
-                ? 'bg-amber-600/30 text-amber-300 border border-amber-500/40'
-                : 'text-neutral-400 hover:text-white'
-            )}
-          >
-            Practice Belts ({belts.length})
-          </button>
         </div>
 
         <div className="relative w-full sm:w-80">
@@ -852,8 +627,8 @@ export const SuperAdminLearnCodingPage: React.FC = () => {
             id="learn-coding-search"
             name="learn-coding-search"
             type="search"
-            aria-label="Search topics, modules, or belts"
-            placeholder="Search topics, modules, or belts..."
+            aria-label="Search topics or modules"
+            placeholder="Search topics or modules..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-9 pr-4 py-2 bg-neutral-950 border border-neutral-800 rounded-lg text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-emerald-500"
@@ -959,163 +734,6 @@ export const SuperAdminLearnCodingPage: React.FC = () => {
                 </div>
               )
             })}
-          </div>
-        </div>
-      )}
-
-      {/* ─── PRACTICE BELTS ─── */}
-      {activeGroup === 'belts' && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between pt-2">
-            <div className="flex items-center gap-2">
-              <div>
-                <h2 className="text-lg font-bold text-white">Practice Belts</h2>
-                <span className="text-xs text-neutral-400">
-                  Shown to students in Practice. Edit belt details or manage each belt's questions.
-                </span>
-              </div>
-            </div>
-            <span className="text-xs text-neutral-500 bg-neutral-900 px-2.5 py-1 rounded-full border border-neutral-800 hidden sm:inline">
-              {belts.length} Belts • {totalBeltProblems} Practice Problems
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {filteredBelts.map((belt) => {
-              return (
-                <div
-                  key={belt.id}
-                  className="bg-neutral-900/90 border border-neutral-800 hover:border-amber-500/40 rounded-2xl p-5 flex flex-col justify-between transition-all duration-200 shadow-md group"
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2.5">
-                        <span
-                          className="w-4 h-4 rounded-full border border-white/20 shadow-sm"
-                          style={{ backgroundColor: belt.color }}
-                        />
-                        <span className="text-xs font-bold font-mono text-neutral-400 uppercase tracking-wider">
-                          {belt.name}
-                        </span>
-                        <span className="text-[11px] font-bold text-white bg-neutral-800 px-2 py-0.5 rounded-full border border-neutral-700">
-                          {belt.title}
-                        </span>
-                      </div>
-
-                      <button
-                        onClick={() => handleOpenEditBelt(belt)}
-                        className="p-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-400 hover:text-white transition-colors text-xs flex items-center gap-1"
-                        title="Edit Belt Details"
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
-                        <span className="text-[11px]">Edit</span>
-                      </button>
-                    </div>
-
-                    <div>
-                      <p className="text-xs text-neutral-300 leading-relaxed">
-                        {belt.description}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="pt-4 mt-4 border-t border-neutral-800/80 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-amber-400 font-mono">
-                        {belt.problemCount} Problems
-                      </span>
-                      <span className="text-[10px] text-neutral-500">
-                        • {belt.publishedCount} Published
-                      </span>
-                    </div>
-
-                    <button
-                      onClick={() => setActiveScopedBelt(belt)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30 text-xs font-semibold transition-colors"
-                    >
-                      <span>Manage Belt Questions</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* ─── EDIT BELT MODAL ─── */}
-      {isBeltModalOpen && editingBelt && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#121212] border border-neutral-800 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-neutral-800">
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <Trophy className="w-5 h-5 text-amber-400" />
-                <span>Edit {editingBelt.name} Details</span>
-              </h3>
-              <button
-                onClick={() => setIsBeltModalOpen(false)}
-                className="text-neutral-400 hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="space-y-3 text-xs">
-              <div>
-                <label className="block text-neutral-300 font-semibold mb-1">Belt Title *</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Yellow Belt"
-                  value={beltForm.title}
-                  onChange={(e) => setBeltForm({ ...beltForm, title: e.target.value })}
-                  className="w-full px-3 py-2 bg-neutral-950 border border-neutral-800 rounded-lg text-white focus:outline-none focus:border-amber-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-neutral-300 font-semibold mb-1">Accent Color Hex</label>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="color"
-                    value={beltForm.color}
-                    onChange={(e) => setBeltForm({ ...beltForm, color: e.target.value })}
-                    className="w-8 h-8 rounded border border-neutral-700 bg-neutral-900 cursor-pointer"
-                  />
-                  <input
-                    type="text"
-                    value={beltForm.color}
-                    onChange={(e) => setBeltForm({ ...beltForm, color: e.target.value })}
-                    className="flex-1 px-3 py-2 bg-neutral-950 border border-neutral-800 rounded-lg text-white font-mono uppercase focus:outline-none focus:border-amber-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-neutral-300 font-semibold mb-1">Description</label>
-                <textarea
-                  rows={3}
-                  value={beltForm.description}
-                  onChange={(e) => setBeltForm({ ...beltForm, description: e.target.value })}
-                  className="w-full px-3 py-2 bg-neutral-950 border border-neutral-800 rounded-lg text-white focus:outline-none focus:border-amber-500"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-neutral-800">
-              <button
-                onClick={() => setIsBeltModalOpen(false)}
-                className="px-4 py-2 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-xs font-semibold text-neutral-300"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSaveBelt}
-                className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-xs font-semibold text-white shadow-md shadow-amber-900/30"
-              >
-                Save Belt Details
-              </button>
-            </div>
           </div>
         </div>
       )}
