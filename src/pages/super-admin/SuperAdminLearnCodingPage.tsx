@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   Code,
   ArrowLeft,
@@ -19,9 +19,11 @@ import {
   CheckCircle2,
 } from 'lucide-react'
 import curriculumData from '@/data/curriculum.json'
+import { getAllLearnQuestions, getAllLearnTopics, getLearnTopic } from '@/data/learn/coding'
 import { AdminBelt, AdminCurriculumModule, fetchBelts, updateBelt, fetchCurriculumModules } from '@/lib/superAdminService'
 import { cn } from '@/lib/utils'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { LearnCodingTopicDetail, LearnCodingTopicsGrid } from './LearnCodingTopics'
 
 const SuperAdminQuestionsPage = React.lazy(() =>
   import('./SuperAdminQuestionsPage').then((m) => ({ default: m.SuperAdminQuestionsPage }))
@@ -58,6 +60,8 @@ interface CurriculumModule {
   description?: string
   learningUnits: CurriculumUnit[]
 }
+
+const LEARN_CODING_ROUTE = '/super-admin/content/learn-coding'
 
 const CURRICULUM_MODULES = curriculumData as unknown as CurriculumModule[]
 
@@ -112,9 +116,17 @@ function parseRichText(text?: string): React.ReactNode {
 
 export const SuperAdminLearnCodingPage: React.FC = () => {
   useDocumentTitle('Learn Coding Curriculum')
-  const { topicId: urlTopicId, beltId: urlBeltId } = useParams<{ topicId?: string; beltId?: string }>()
+  const { topicId: urlTopicId, slug: urlQuestionSlug, beltId: urlBeltId } = useParams<{
+    topicId?: string
+    slug?: string
+    beltId?: string
+  }>()
+  const navigate = useNavigate()
 
-  const [activeGroup, setActiveGroup] = useState<'all' | 'curriculum' | 'belts'>('all')
+  // The open topic/problem live in the URL so refresh, Back and shared links work.
+  const selectedTopic = getLearnTopic(urlTopicId)
+
+  const [activeGroup, setActiveGroup] = useState<'topics' | 'curriculum' | 'belts'>('topics')
   const [belts, setBelts] = useState<AdminBelt[]>(FALLBACK_BELTS)
   const [searchQuery, setSearchQuery] = useState('')
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
@@ -197,6 +209,10 @@ export const SuperAdminLearnCodingPage: React.FC = () => {
   const totalCurriculumUnits = useMemo(() => {
     return activeModules.reduce((sum, m) => sum + (m.learningUnits?.length || 0), 0)
   }, [activeModules])
+
+  const totalBeltProblems = useMemo(() => {
+    return belts.reduce((sum, b) => sum + (b.problemCount || 0), 0)
+  }, [belts])
 
   // Filtered curriculum modules
   const filteredModules = useMemo(() => {
@@ -300,6 +316,19 @@ export const SuperAdminLearnCodingPage: React.FC = () => {
     }
   }
 
+  // --- SUB-VIEW: CODING TOPIC AND ITS PROBLEMS (same content as the student page) ---
+  if (selectedTopic) {
+    return (
+      <LearnCodingTopicDetail
+        key={selectedTopic.id}
+        topic={selectedTopic}
+        questionSlug={urlQuestionSlug}
+        onSelectQuestion={(slug) => navigate(`${LEARN_CODING_ROUTE}/${selectedTopic.slug}/${slug}`, { replace: true })}
+        onBack={() => navigate(LEARN_CODING_ROUTE)}
+      />
+    )
+  }
+
   // --- SUB-VIEW 1: DETAILED MODULE LEARNING UNITS WORKSPACE ---
   if (currentModule && currentUnit) {
     return (
@@ -329,7 +358,7 @@ export const SuperAdminLearnCodingPage: React.FC = () => {
             className="hover:text-white transition-colors flex items-center gap-1.5 text-xs text-neutral-400 font-semibold self-start"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to All Modules & Belts</span>
+            <span>Back to Course Modules</span>
           </button>
 
           <div className="flex items-center gap-2">
@@ -683,7 +712,7 @@ export const SuperAdminLearnCodingPage: React.FC = () => {
     )
   }
 
-  // --- MAIN VIEW: TWO GROUPS (Group 1: Curriculum & Concepts, Group 2: Belt-Based Learning) ---
+  // --- MAIN VIEW: Coding Topics (what students see), plus Course Modules and Practice Belts ---
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-white p-6 sm:p-8 space-y-8 select-none">
       {/* Top Header & Breadcrumbs */}
@@ -706,7 +735,7 @@ export const SuperAdminLearnCodingPage: React.FC = () => {
                 Learn Coding Management
               </h1>
               <p className="text-xs sm:text-sm text-neutral-400 mt-0.5">
-                Manage structured programming lessons, concepts, explanations, and belt progression.
+                The coding topics students see in Learn → Coding, plus question tools for course modules and practice belts.
               </p>
             </div>
           </div>
@@ -752,56 +781,59 @@ export const SuperAdminLearnCodingPage: React.FC = () => {
       {/* KPI Stats Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="bg-neutral-900/80 border border-neutral-800 rounded-xl p-4">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">Curriculum Modules</span>
-          <div className="text-2xl font-black text-white mt-1">{CURRICULUM_MODULES.length} Modules</div>
-          <span className="text-[11px] text-neutral-500">Group 1 • Concepts</span>
+          <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">Coding Topics</span>
+          <div className="text-2xl font-black text-emerald-400 mt-1">{getAllLearnTopics().length} Topics</div>
+          <span className="text-[11px] text-neutral-400">Learn → Coding</span>
         </div>
         <div className="bg-neutral-900/80 border border-neutral-800 rounded-xl p-4">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">Total Learning Units</span>
-          <div className="text-2xl font-black text-emerald-400 mt-1">{totalCurriculumUnits} Units</div>
-          <span className="text-[11px] text-neutral-500">Multilingual Lessons</span>
+          <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">Topic Problems</span>
+          <div className="text-2xl font-black text-white mt-1">{getAllLearnQuestions().length} Problems</div>
+          <span className="text-[11px] text-neutral-400">Learn → Coding</span>
+        </div>
+        <div className="bg-neutral-900/80 border border-neutral-800 rounded-xl p-4">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">Course Modules</span>
+          <div className="text-2xl font-black text-blue-400 mt-1">{activeModules.length} Modules</div>
+          <span className="text-[11px] text-neutral-400">{totalCurriculumUnits} units in Learn → Courses</span>
         </div>
         <div className="bg-neutral-900/80 border border-neutral-800 rounded-xl p-4">
           <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">Practice Belts</span>
           <div className="text-2xl font-black text-amber-400 mt-1">{belts.length} Belts</div>
-          <span className="text-[11px] text-neutral-500">Group 2 (Yellow to Black)</span>
-        </div>
-        <div className="bg-neutral-900/80 border border-neutral-800 rounded-xl p-4">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">Belt Challenges</span>
-          <div className="text-2xl font-black text-white mt-1">500 Problems</div>
-          <span className="text-[11px] text-neutral-500">Progression Challenges</span>
+          <span className="text-[11px] text-neutral-400">{totalBeltProblems} problems in Practice</span>
         </div>
       </div>
 
       {/* Filter and Group Switcher Toolbar */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-neutral-900/60 p-3 rounded-xl border border-neutral-800">
-        <div className="flex items-center gap-1.5 w-full sm:w-auto">
+        <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
           <button
             type="button"
-            onClick={() => setActiveGroup('all')}
+            aria-pressed={activeGroup === 'topics'}
+            onClick={() => setActiveGroup('topics')}
             className={cn(
               'px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors',
-              activeGroup === 'all'
-                ? 'bg-neutral-800 text-white shadow-sm'
-                : 'text-neutral-400 hover:text-white'
-            )}
-          >
-            All Groups
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveGroup('curriculum')}
-            className={cn(
-              'px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors',
-              activeGroup === 'curriculum'
+              activeGroup === 'topics'
                 ? 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/40'
                 : 'text-neutral-400 hover:text-white'
             )}
           >
-            Group 1: Curriculum & Concepts ({CURRICULUM_MODULES.length})
+            Coding Topics ({getAllLearnTopics().length})
           </button>
           <button
             type="button"
+            aria-pressed={activeGroup === 'curriculum'}
+            onClick={() => setActiveGroup('curriculum')}
+            className={cn(
+              'px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors',
+              activeGroup === 'curriculum'
+                ? 'bg-blue-600/30 text-blue-300 border border-blue-500/40'
+                : 'text-neutral-400 hover:text-white'
+            )}
+          >
+            Course Modules ({activeModules.length})
+          </button>
+          <button
+            type="button"
+            aria-pressed={activeGroup === 'belts'}
             onClick={() => setActiveGroup('belts')}
             className={cn(
               'px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors',
@@ -810,7 +842,7 @@ export const SuperAdminLearnCodingPage: React.FC = () => {
                 : 'text-neutral-400 hover:text-white'
             )}
           >
-            Group 2: Belt-Based Learning ({belts.length})
+            Practice Belts ({belts.length})
           </button>
         </div>
 
@@ -820,8 +852,8 @@ export const SuperAdminLearnCodingPage: React.FC = () => {
             id="learn-coding-search"
             name="learn-coding-search"
             type="search"
-            aria-label="Search modules, concepts, or belts"
-            placeholder="Search modules, concepts, or belts..."
+            aria-label="Search topics, modules, or belts"
+            placeholder="Search topics, modules, or belts..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-9 pr-4 py-2 bg-neutral-950 border border-neutral-800 rounded-lg text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-emerald-500"
@@ -829,18 +861,23 @@ export const SuperAdminLearnCodingPage: React.FC = () => {
         </div>
       </div>
 
-      {/* ─── GROUP 1: CURRICULUM & CONCEPTS (10 Modules) ─── */}
-      {(activeGroup === 'all' || activeGroup === 'curriculum') && (
+      {/* ─── CODING TOPICS (same source as the student page) ─── */}
+      {activeGroup === 'topics' && (
+        <LearnCodingTopicsGrid
+          searchQuery={searchQuery}
+          onSelectTopic={(topicSlug) => navigate(`${LEARN_CODING_ROUTE}/${topicSlug}`)}
+        />
+      )}
+
+      {/* ─── COURSE MODULES ─── */}
+      {activeGroup === 'curriculum' && (
         <div className="space-y-4">
           <div className="flex items-center justify-between pt-2">
             <div className="flex items-center gap-2">
-              <span className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-bold text-xs">
-                1
-              </span>
               <div>
-                <h2 className="text-lg font-bold text-white">Group 1 — Curriculum & Concepts</h2>
+                <h2 className="text-lg font-bold text-white">Course Modules</h2>
                 <span className="text-xs text-neutral-400">
-                  10 comprehensive curriculum modules with multilingual code snippets
+                  Shown to students in Learn → Courses. Open a module to manage each unit's questions.
                 </span>
               </div>
             </div>
@@ -926,23 +963,20 @@ export const SuperAdminLearnCodingPage: React.FC = () => {
         </div>
       )}
 
-      {/* ─── GROUP 2: BELT-BASED LEARNING (10 Belts) ─── */}
-      {(activeGroup === 'all' || activeGroup === 'belts') && (
-        <div className="space-y-4 pt-4">
-          <div className="flex items-center justify-between border-t border-neutral-800 pt-6">
+      {/* ─── PRACTICE BELTS ─── */}
+      {activeGroup === 'belts' && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between pt-2">
             <div className="flex items-center gap-2">
-              <span className="p-1.5 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20 font-bold text-xs">
-                2
-              </span>
               <div>
-                <h2 className="text-lg font-bold text-white">Group 2 — Belt-Based Learning</h2>
+                <h2 className="text-lg font-bold text-white">Practice Belts</h2>
                 <span className="text-xs text-neutral-400">
-                  10 martial arts belt levels with problem progression and test cases
+                  Shown to students in Practice. Edit belt details or manage each belt's questions.
                 </span>
               </div>
             </div>
             <span className="text-xs text-neutral-500 bg-neutral-900 px-2.5 py-1 rounded-full border border-neutral-800 hidden sm:inline">
-              10 Belts • 500 Practice Problems
+              {belts.length} Belts • {totalBeltProblems} Practice Problems
             </span>
           </div>
 

@@ -12,7 +12,7 @@ import {
   Sparkles,
 } from 'lucide-react'
 import { fetchCurriculumModules, fetchBelts } from '@/lib/superAdminService'
-import { CODING_TOPICS } from '@/coding/topics'
+import { CODING_TOPICS, CODING_QUESTION_COUNT } from '@/coding/topics'
 import { cn } from '@/lib/utils'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 
@@ -22,7 +22,7 @@ export const SuperAdminContentLandingPage: React.FC = () => {
   const [, setLoading] = useState(true)
   const [stats, setStats] = useState({
     courses: { modules: 10, units: 85, published: 10 },
-    learn: { topics: 24, belts: 10, problems: 480, active: 24 },
+    learn: { topics: CODING_TOPICS.length, belts: 10, problems: CODING_QUESTION_COUNT },
     practice: { topics: 15, belts: 10, problems: 325, published: 325 },
   })
 
@@ -47,15 +47,13 @@ export const SuperAdminContentLandingPage: React.FC = () => {
         }
 
         let pBelts = 10
-        let pProbs = 500
         if (beltsRes.status === 'fulfilled' && beltsRes.value?.data?.stats) {
           pBelts = beltsRes.value.data.stats.totalBelts || 10
-          pProbs = beltsRes.value.data.stats.totalProblems || 500
         }
 
         setStats({
           courses: { modules: cModules, units: cUnits, published: cPub },
-          learn: { topics: CODING_TOPICS.length || 24, belts: pBelts, problems: pProbs, active: CODING_TOPICS.length || 24 },
+          learn: { topics: CODING_TOPICS.length, belts: pBelts, problems: CODING_QUESTION_COUNT },
           practice: { topics: 15, belts: pBelts, problems: 325, published: 325 },
         })
       } catch (err) {
@@ -96,7 +94,7 @@ export const SuperAdminContentLandingPage: React.FC = () => {
     {
       id: 'learn-coding',
       title: 'Learn Coding',
-      description: 'Manage coding topics, structured learning modules, and belt-based learning.',
+      description: 'View the coding topics students see, and manage course-unit and belt questions.',
       icon: Code,
       href: '/super-admin/content/learn-coding',
       accentColor: 'from-emerald-500/20 to-teal-500/10 border-emerald-500/30 text-emerald-400 group-hover:border-emerald-500/60',
@@ -105,13 +103,13 @@ export const SuperAdminContentLandingPage: React.FC = () => {
       metrics: [
         { label: 'Topic Modules', value: stats.learn.topics },
         { label: 'Practice Belts', value: stats.learn.belts },
-        { label: 'Exercises', value: `${stats.learn.problems}+` },
+        { label: 'Topic Problems', value: stats.learn.problems },
       ],
       highlights: [
-        'Section A: 24 Structured Topic Modules',
-        'Section B: 10 Martial Arts Practice Belts',
-        'In-Topic & Belt Question Management',
-        'Dedicated Student Workspace Previews',
+        `${CODING_TOPICS.length} Coding Topics, same as Learn → Coding`,
+        '10 Martial Arts Practice Belts',
+        'Course-Unit & Belt Question Management',
+        'Links to the Student View of Every Problem',
       ],
     },
     {
