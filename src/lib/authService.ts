@@ -108,6 +108,8 @@ export async function verifyUserInDatabase(
     )
 
     let dbUserRow: any = null
+    // A failed lookup is not the same as "no such user": it must never be reported as an unregistered account.
+    let lookupFailed = false
 
     // 2a. Primary Lookup by Supabase Auth UID if provided
     if (authUid) {
@@ -120,8 +122,11 @@ export async function verifyUserInDatabase(
         const byAuthRes = await Promise.race([byAuthPromise, timeoutPromise])
         if (byAuthRes && 'data' in byAuthRes && byAuthRes.data) {
           dbUserRow = byAuthRes.data
+        } else if (byAuthRes?.error) {
+          lookupFailed = true
         }
       } catch (err) {
+        lookupFailed = true
         // Fall through to lookup by email
       }
     }
@@ -136,6 +141,8 @@ export async function verifyUserInDatabase(
       const byEmailRes = await Promise.race([byEmailPromise, timeoutPromise])
       if (byEmailRes && 'data' in byEmailRes && byEmailRes.data) {
         dbUserRow = byEmailRes.data
+      } else if (byEmailRes?.error) {
+        lookupFailed = true
       }
     }
 
@@ -219,10 +226,10 @@ export async function verifyUserInDatabase(
       return { allowed: true, user: dbUser }
     }
 
-    return { allowed: false, reason: 'ACCOUNT_NOT_REGISTERED' }
+    return { allowed: false, reason: lookupFailed ? 'ERROR' : 'ACCOUNT_NOT_REGISTERED' }
   } catch (err) {
     console.warn('Database auth query error or timeout:', err)
-    return { allowed: false, reason: 'ACCOUNT_NOT_REGISTERED' }
+    return { allowed: false, reason: 'ERROR' }
   }
 }
 

@@ -104,6 +104,10 @@ function createMockReqRes(options: {
 async function runTests() {
   const { default: campusHandler, resetCampusRateLimitsForTesting } = await import('../src/server/campusHandler')
   const { supabaseServer } = await import('../src/server/feedbackAuth')
+  // In-memory database: the manager needs a campus, and the suite must not create or delete rows in the live one
+  const { installMockSupabaseServer } = await import('./mockDatabase')
+  const db = installMockSupabaseServer(supabaseServer)
+  const campusId = db.campuses[0].id
 
   console.log('=================================================================')
   console.log('KALVILEARN STUDENT DELETION SECURITY & INTEGRATION TEST SUITE')
@@ -122,7 +126,7 @@ async function runTests() {
     }
   }
 
-  const managerAuth = 'Bearer test_auth_campus_manager_synthetic.manager@kalvilearn.test'
+  const managerAuth = 'Bearer test_auth_campus_manager_synthetic.campus@kalvilearn.test'
   const mentorAuth = 'Bearer test_auth_mentor_synthetic.mentor@kalvilearn.test'
   const studentAuth = 'Bearer test_auth_student_synthetic.student@kalvilearn.test'
 
@@ -296,6 +300,7 @@ async function runTests() {
       email: studentEmail,
       student_code: studentCode,
       status: 'ACTIVE',
+      campus_id: campusId,
     })
     .select('id')
     .single()
@@ -496,6 +501,7 @@ async function runTests() {
   const { data: stu2Profile } = await supabaseServer
     .from('students')
     .insert({
+      campus_id: campusId,
       user_id: stu2User?.id,
       name: 'Student 2',
       email: email2,
@@ -533,6 +539,7 @@ async function runTests() {
   const { data: stu3Profile } = await supabaseServer
     .from('students')
     .insert({
+      campus_id: campusId,
       user_id: stu3User?.id,
       name: 'Student 3',
       email: email3,

@@ -14,7 +14,7 @@ import { useAuth } from '@/contexts/AuthContext'
  * - NOT EXISTS -> Show AccessDeniedCard ("Account not registered")
  */
 export const LoginPage: React.FC = () => {
-  const { user, accessDenied, deniedEmail, deniedReason, clearAccessDenied } = useAuth()
+  const { user, accessDenied, deniedEmail, deniedReason, clearAccessDenied, retryVerification, logout, isLoading } = useAuth()
   const location = useLocation()
   const defaultDestination =
     user?.role === 'SUPERADMIN'
@@ -57,7 +57,9 @@ export const LoginPage: React.FC = () => {
         <AccessDeniedCard
           deniedEmail={deniedEmail}
           reason={deniedReason}
-          onTryAgain={clearAccessDenied}
+          onTryAgain={deniedReason === 'ERROR' ? logout : clearAccessDenied}
+          onRetry={retryVerification}
+          isRetrying={isLoading}
         />
       ) : (
         <LoginCard />

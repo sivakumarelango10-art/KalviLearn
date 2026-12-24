@@ -22288,6 +22288,69 @@ function sendJson(res, statusCode, payload) {
   res.setHeader("Content-Type", "application/json");
   res.end(JSON.stringify(payload));
 }
+var CampusRequestError = class extends Error {
+  constructor(statusCode, title, message) {
+    super(message);
+    this.statusCode = statusCode;
+    this.title = title;
+  }
+};
+async function resolveCampusScope(caller, requestedCampusId) {
+  const requested = typeof requestedCampusId === "string" ? requestedCampusId.trim() : "";
+  if ((caller.role || "").toUpperCase() !== "CAMPUS_MANAGER") {
+    return { campusIds: null, homeCampusId: requested && requested !== "ALL" ? requested : null };
+  }
+  const [managedRes, selfRes] = await Promise.all([
+    supabaseServer.from("campuses").select("id").eq("manager_id", caller.id),
+    supabaseServer.from("users").select("id, campus_id").eq("id", caller.id).maybeSingle()
+  ]);
+  if (managedRes.error) throw managedRes.error;
+  if (selfRes.error) throw selfRes.error;
+  const ownCampusId = selfRes.data?.campus_id || null;
+  const managedIds = (managedRes.data || []).map((c) => c.id);
+  const campusIds = managedIds.length > 0 ? managedIds : ownCampusId ? [ownCampusId] : [];
+  if (campusIds.length === 0) {
+    throw new CampusRequestError(
+      403,
+      "No Campus Assigned",
+      "Your account is not linked to a campus yet. Ask a Super Admin to assign you to one."
+    );
+  }
+  const homeCampusId = [requested, ownCampusId].find((id) => !!id && campusIds.includes(id)) || campusIds[0];
+  return { campusIds, homeCampusId };
+}
+function isInScope(scope, campusId) {
+  return scope.campusIds === null || !!campusId && scope.campusIds.includes(campusId);
+}
+async function checkExistingPerson(scope, existing, role) {
+  const label = role === "STUDENT" ? "student" : "mentor";
+  if ((existing.role || "").toUpperCase() !== role) {
+    throw new CampusRequestError(
+      409,
+      "Account Has Another Role",
+      `This email already belongs to an account that is not a ${label}. Ask a Super Admin to change its role.`
+    );
+  }
+  if (existing.status && existing.status.toUpperCase() !== "ACTIVE") {
+    throw new CampusRequestError(
+      409,
+      "Account Inactive",
+      "This account has been deactivated. Ask a Super Admin to reactivate it."
+    );
+  }
+  const { data: profile, error } = await supabaseServer.from(role === "STUDENT" ? "students" : "mentors").select("id, campus_id").eq("user_id", existing.id).maybeSingle();
+  if (error) throw error;
+  const linkedCampusIds = [existing.campus_id, profile?.campus_id].filter((id) => !!id);
+  if (linkedCampusIds.some((id) => !isInScope(scope, id))) {
+    throw new CampusRequestError(409, "Belongs To Another Campus", `This ${label} already belongs to another campus.`);
+  }
+  return linkedCampusIds[0] || scope.homeCampusId;
+}
+function assertAssignable(scope, campusId, label) {
+  if (campusId && !isInScope(scope, campusId)) {
+    throw new CampusRequestError(403, "Outside Your Campus", `This ${label} belongs to another campus.`);
+  }
+}
 async function handler(req, res) {
   applyCors(req, res, {
     methods: "GET, POST, DELETE, OPTIONS",
@@ -22388,22 +22451,22 @@ async function handler(req, res) {
   }
   try {
     if (action === "delete_student" || route.method === "DELETE") {
-      return await handleDeleteStudent(body, req, res);
+      return await handleDeleteStudent(body, req, auth.user, res);
     }
     if (action === "list_students" || route.method === "GET" && route.subpath.includes("student")) {
       return await handleListCampusStudents(req, auth.user, res);
     }
     if (action === "enroll_student" || action === "add_student") {
-      return await handleAddStudent(body, res);
+      return await handleAddStudent(body, auth.user, res);
     }
     if (action === "list_mentors" || route.method === "GET" && route.subpath.includes("mentor")) {
       return await handleListCampusMentors(req, auth.user, res);
     }
     if (action === "add_mentor") {
-      return await handleAddMentor(body, res);
+      return await handleAddMentor(body, auth.user, res);
     }
     if (action === "assign_mentor") {
-      return await handleAssignMentor(body, res);
+      return await handleAssignMentor(body, auth.user, res);
     }
     return sendJson(res, 400, {
       success: false,
@@ -22411,6 +22474,9 @@ async function handler(req, res) {
       message: "Unknown or missing action in campus management request. Supported actions: enroll_student, add_mentor, assign_mentor, delete_student, list_students, list_mentors."
     });
   } catch (err) {
+    if (err instanceof CampusRequestError) {
+      return sendJson(res, err.statusCode, { success: false, error: err.title, message: err.message });
+    }
     const errorMsg = formatErrorMessage(err, "Failed to process campus management request.");
     return sendJson(res, 500, {
       success: false,
@@ -22419,7 +22485,7 @@ async function handler(req, res) {
     });
   }
 }
-async function handleAddStudent(body, res) {
+async function handleAddStudent(body, caller, res) {
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   const explicitCode = typeof body.studentCode === "string" ? body.studentCode.trim().toUpperCase() : "";
@@ -22438,25 +22504,40 @@ async function handleAddStudent(body, res) {
       message: "A valid email address is required."
     });
   }
+  const scope = await resolveCampusScope(caller, body.campusId);
+  let mentorRecord = null;
+  if (mentorId) {
+    const { data, error: mentorLookupErr } = await supabaseServer.from("mentors").select("id, name, user_id, campus_id").eq("id", mentorId).maybeSingle();
+    if (mentorLookupErr) throw mentorLookupErr;
+    if (!data) {
+      return sendJson(res, 400, {
+        success: false,
+        error: "Mentor Not Found",
+        message: "The selected mentor could not be found."
+      });
+    }
+    assertAssignable(scope, data.campus_id, "mentor");
+    mentorRecord = data;
+  }
+  const assignedMentorName = mentorRecord?.name || null;
   let userId;
-  const { data: existingUser, error: findUserErr } = await supabaseServer.from("users").select("id, email, name, role, status").eq("email", email).maybeSingle();
+  let campusId = scope.homeCampusId;
+  const { data: existingUser, error: findUserErr } = await supabaseServer.from("users").select("id, email, name, role, status, campus_id").eq("email", email).maybeSingle();
   if (findUserErr) {
     throw findUserErr;
   }
   if (existingUser?.id) {
+    campusId = await checkExistingPerson(scope, existingUser, "STUDENT");
     userId = existingUser.id;
-    const { error: updateErr } = await supabaseServer.from("users").update({
-      name,
-      role: "STUDENT",
-      status: "ACTIVE"
-    }).eq("id", userId);
+    const { error: updateErr } = await supabaseServer.from("users").update({ name, ...campusId ? { campus_id: campusId } : {} }).eq("id", userId);
     if (updateErr) throw updateErr;
   } else {
     const { data: newUser, error: insertErr } = await supabaseServer.from("users").insert({
       email,
       name,
       role: "STUDENT",
-      status: "ACTIVE"
+      status: "ACTIVE",
+      campus_id: campusId
     }).select("id").single();
     if (insertErr || !newUser) {
       throw insertErr || new Error("Failed to create student user record.");
@@ -22474,7 +22555,8 @@ async function handleAddStudent(body, res) {
       name,
       email,
       student_code: finalStudentCode,
-      status: "ACTIVE"
+      status: "ACTIVE",
+      ...campusId ? { campus_id: campusId } : {}
     },
     { onConflict: "user_id" }
   ).select("id, student_code").single();
@@ -22482,18 +22564,7 @@ async function handleAddStudent(body, res) {
     throw upsertStudentErr || new Error("Failed to create student profile record.");
   }
   const studentId = studentRecord.id;
-  let assignedMentorName = null;
-  if (mentorId) {
-    const { data: mentorRecord, error: mentorLookupErr } = await supabaseServer.from("mentors").select("id, name, user_id").eq("id", mentorId).maybeSingle();
-    if (mentorLookupErr) throw mentorLookupErr;
-    if (!mentorRecord) {
-      return sendJson(res, 400, {
-        success: false,
-        error: "Mentor Not Found",
-        message: "The selected mentor could not be found."
-      });
-    }
-    assignedMentorName = mentorRecord.name || null;
+  if (mentorRecord) {
     await supabaseServer.from("mentor_students").update({ status: "INACTIVE", unassigned_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("student_id", studentId).neq("mentor_id", mentorId).eq("status", "ACTIVE");
     const { error: linkErr } = await supabaseServer.from("mentor_students").upsert(
       {
@@ -22524,7 +22595,7 @@ async function handleAddStudent(body, res) {
     }
   });
 }
-async function handleAddMentor(body, res) {
+async function handleAddMentor(body, caller, res) {
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   const explicitCode = typeof body.mentorCode === "string" ? body.mentorCode.trim().toUpperCase() : "";
@@ -22544,25 +22615,25 @@ async function handleAddMentor(body, res) {
       message: "A valid email address is required."
     });
   }
+  const scope = await resolveCampusScope(caller, body.campusId);
   let userId;
-  const { data: existingUser, error: findUserErr } = await supabaseServer.from("users").select("id, email, name, role, status").eq("email", email).maybeSingle();
+  let campusId = scope.homeCampusId;
+  const { data: existingUser, error: findUserErr } = await supabaseServer.from("users").select("id, email, name, role, status, campus_id").eq("email", email).maybeSingle();
   if (findUserErr) {
     throw findUserErr;
   }
   if (existingUser?.id) {
+    campusId = await checkExistingPerson(scope, existingUser, "MENTOR");
     userId = existingUser.id;
-    const { error: updateErr } = await supabaseServer.from("users").update({
-      name,
-      role: "MENTOR",
-      status: "ACTIVE"
-    }).eq("id", userId);
+    const { error: updateErr } = await supabaseServer.from("users").update({ name, ...campusId ? { campus_id: campusId } : {} }).eq("id", userId);
     if (updateErr) throw updateErr;
   } else {
     const { data: newUser, error: insertErr } = await supabaseServer.from("users").insert({
       email,
       name,
       role: "MENTOR",
-      status: "ACTIVE"
+      status: "ACTIVE",
+      campus_id: campusId
     }).select("id").single();
     if (insertErr || !newUser) {
       throw insertErr || new Error("Failed to create mentor user record.");
@@ -22581,7 +22652,8 @@ async function handleAddMentor(body, res) {
       email,
       mentor_code: finalMentorCode,
       max_students: maxStudents,
-      status: "ACTIVE"
+      status: "ACTIVE",
+      ...campusId ? { campus_id: campusId } : {}
     },
     { onConflict: "user_id" }
   ).select("id, mentor_code").single();
@@ -22601,7 +22673,7 @@ async function handleAddMentor(body, res) {
     }
   });
 }
-async function handleAssignMentor(body, res) {
+async function handleAssignMentor(body, caller, res) {
   const studentId = typeof body.studentId === "string" ? body.studentId.trim() : "";
   const mentorId = typeof body.mentorId === "string" && body.mentorId !== "NONE" ? body.mentorId.trim() : null;
   if (!studentId) {
@@ -22611,12 +22683,13 @@ async function handleAssignMentor(body, res) {
       message: "Student ID is required for mentor assignment."
     });
   }
+  const scope = await resolveCampusScope(caller);
   let studentRecord = null;
-  const byStudentId = await supabaseServer.from("students").select("id, user_id, name").eq("id", studentId).maybeSingle();
+  const byStudentId = await supabaseServer.from("students").select("id, user_id, name, campus_id").eq("id", studentId).maybeSingle();
   if (byStudentId.data) {
     studentRecord = byStudentId.data;
   } else {
-    const byUserId = await supabaseServer.from("students").select("id, user_id, name").eq("user_id", studentId).maybeSingle();
+    const byUserId = await supabaseServer.from("students").select("id, user_id, name, campus_id").eq("user_id", studentId).maybeSingle();
     if (byUserId.data) {
       studentRecord = byUserId.data;
     }
@@ -22628,6 +22701,7 @@ async function handleAssignMentor(body, res) {
       message: "The specified student could not be found."
     });
   }
+  assertAssignable(scope, studentRecord.campus_id, "student");
   const canonicalStudentId = studentRecord.id;
   if (!mentorId) {
     const { error: unassignErr } = await supabaseServer.from("mentor_students").update({ status: "INACTIVE", unassigned_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("student_id", canonicalStudentId).eq("status", "ACTIVE");
@@ -22646,11 +22720,11 @@ async function handleAssignMentor(body, res) {
     });
   }
   let mentorRecord = null;
-  const byMentorId = await supabaseServer.from("mentors").select("id, name, user_id").eq("id", mentorId).maybeSingle();
+  const byMentorId = await supabaseServer.from("mentors").select("id, name, user_id, campus_id").eq("id", mentorId).maybeSingle();
   if (byMentorId.data) {
     mentorRecord = byMentorId.data;
   } else {
-    const byUserId = await supabaseServer.from("mentors").select("id, name, user_id").eq("user_id", mentorId).maybeSingle();
+    const byUserId = await supabaseServer.from("mentors").select("id, name, user_id, campus_id").eq("user_id", mentorId).maybeSingle();
     if (byUserId.data) {
       mentorRecord = byUserId.data;
     }
@@ -22662,6 +22736,7 @@ async function handleAssignMentor(body, res) {
       message: "The specified mentor could not be found."
     });
   }
+  assertAssignable(scope, mentorRecord.campus_id, "mentor");
   const canonicalMentorId = mentorRecord.id;
   await supabaseServer.from("mentor_students").update({ status: "INACTIVE", unassigned_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("student_id", canonicalStudentId).neq("mentor_id", canonicalMentorId).eq("status", "ACTIVE");
   const { error: linkErr } = await supabaseServer.from("mentor_students").upsert(
@@ -22688,7 +22763,7 @@ async function handleAssignMentor(body, res) {
     }
   });
 }
-async function handleDeleteStudent(body, req, res) {
+async function handleDeleteStudent(body, req, caller, res) {
   const queryStudentId = typeof req.query === "object" && req.query ? String(req.query.studentId || req.query.id || "") : "";
   const studentId = (typeof body.studentId === "string" ? body.studentId.trim() : typeof body.id === "string" ? body.id.trim() : "") || queryStudentId.trim();
   if (!studentId) {
@@ -22698,12 +22773,13 @@ async function handleDeleteStudent(body, req, res) {
       message: "Student ID is required for student deletion."
     });
   }
+  const scope = await resolveCampusScope(caller);
   let studentRecord = null;
-  const byStudentId = await supabaseServer.from("students").select("id, user_id, name, email, student_code").eq("id", studentId).maybeSingle();
+  const byStudentId = await supabaseServer.from("students").select("id, user_id, name, email, student_code, campus_id").eq("id", studentId).maybeSingle();
   if (byStudentId.data) {
     studentRecord = byStudentId.data;
   } else {
-    const byUserId = await supabaseServer.from("students").select("id, user_id, name, email, student_code").eq("user_id", studentId).maybeSingle();
+    const byUserId = await supabaseServer.from("students").select("id, user_id, name, email, student_code, campus_id").eq("user_id", studentId).maybeSingle();
     if (byUserId.data) {
       studentRecord = byUserId.data;
     }
@@ -22712,6 +22788,7 @@ async function handleDeleteStudent(body, req, res) {
   let canonicalStudentId = studentRecord?.id || null;
   let studentName = studentRecord?.name || "Student";
   let studentEmail = studentRecord?.email || "";
+  let studentCampusId = studentRecord?.campus_id || null;
   if (!canonicalUserId) {
     const byUser = await supabaseServer.from("users").select("id, name, email, role").eq("id", studentId).maybeSingle();
     if (byUser.data) {
@@ -22736,7 +22813,8 @@ async function handleDeleteStudent(body, req, res) {
   }
   let authUidToDelete = null;
   if (canonicalUserId) {
-    const { data: userRow } = await supabaseServer.from("users").select('id, name, role, email, "authUid"').eq("id", canonicalUserId).maybeSingle();
+    const { data: userRow, error: userRowErr } = await supabaseServer.from("users").select('id, name, role, email, "authUid", campus_id').eq("id", canonicalUserId).maybeSingle();
+    if (userRowErr) throw userRowErr;
     if (userRow) {
       if (userRow.role && userRow.role !== "STUDENT") {
         return sendJson(res, 403, {
@@ -22748,7 +22826,15 @@ async function handleDeleteStudent(body, req, res) {
       authUidToDelete = userRow.authUid || null;
       studentEmail = userRow.email || studentEmail;
       studentName = userRow.name || studentName;
+      studentCampusId = studentCampusId || userRow.campus_id || null;
     }
+  }
+  if (!isInScope(scope, studentCampusId)) {
+    throw new CampusRequestError(
+      403,
+      "Outside Your Campus",
+      studentCampusId ? "This student belongs to another campus." : "This student is not linked to a campus yet. Add them again with the same email to link them to your campus first."
+    );
   }
   if (canonicalStudentId) {
     const { error: msErr } = await supabaseServer.from("mentor_students").delete().eq("student_id", canonicalStudentId);
@@ -22798,14 +22884,12 @@ async function handleListCampusStudents(req, callerUser, res) {
   const mentorId = String(query.mentorId || "ALL").trim();
   const page = Math.max(1, parseInt(String(query.page || "1"), 10));
   const limit = Math.min(200, Math.max(10, parseInt(String(query.limit || "50"), 10)));
-  let campusId = String(query.campusId || "").trim();
-  if (callerUser.role === "CAMPUS_MANAGER") {
-    const { data: campus } = await supabaseServer.from("campuses").select("id").eq("manager_id", callerUser.id).maybeSingle();
-    if (campus?.id) {
-      campusId = campus.id;
-    }
-  }
+  const campusId = String(query.campusId || "").trim();
+  const scope = await resolveCampusScope(callerUser);
   let q = supabaseServer.from("students").select("id, user_id, name, email, student_code, status, campus_id, created_at, updated_at", { count: "exact" });
+  if (scope.campusIds) {
+    q = q.in("campus_id", scope.campusIds);
+  }
   if (campusId && campusId !== "ALL") {
     q = q.eq("campus_id", campusId);
   }
@@ -22849,14 +22933,12 @@ async function handleListCampusStudents(req, callerUser, res) {
 }
 async function handleListCampusMentors(req, callerUser, res) {
   const query = typeof req.query === "object" && req.query ? req.query : {};
-  let campusId = String(query.campusId || "").trim();
-  if (callerUser.role === "CAMPUS_MANAGER") {
-    const { data: campus } = await supabaseServer.from("campuses").select("id").eq("manager_id", callerUser.id).maybeSingle();
-    if (campus?.id) {
-      campusId = campus.id;
-    }
-  }
+  const campusId = String(query.campusId || "").trim();
+  const scope = await resolveCampusScope(callerUser);
   let q = supabaseServer.from("mentors").select("id, user_id, name, email, mentor_code, max_students, status, campus_id, created_at, updated_at").order("name", { ascending: true });
+  if (scope.campusIds) {
+    q = q.in("campus_id", scope.campusIds);
+  }
   if (campusId && campusId !== "ALL") {
     q = q.eq("campus_id", campusId);
   }
