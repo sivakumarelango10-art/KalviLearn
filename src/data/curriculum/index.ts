@@ -46,7 +46,7 @@ export const DEFAULT_STARTER_CODES: Record<ProgrammingLanguage, string> = {
   nodejs: 'const fs = require("fs");\n\nfunction solve() {\n    const input = fs.readFileSync(0, "utf-8").trim();\n    if (!input) return;\n}\n\nsolve();\n',
 }
 
-import problemsData from '../problems.json'
+import { getPracticeBank } from '../practiceBank'
 
 export function getProblemByLanguageAndSlug(
   lang: string | null | undefined,
@@ -65,12 +65,12 @@ export function getProblemByLanguageAndSlug(
   }
 
   // Fallback: If slug matches an archived duplicate, map to its canonical active problem
-  for (const rawBelt of problemsData) {
+  for (const rawBelt of getPracticeBank()) {
     const rawProblem = rawBelt.problems.find(
-      (p: any) => p.slug === slug || p.id === slug || (p as any).legacySlug === slug
+      (p) => p.slug === slug || p.id === slug || p.legacySlug === slug
     )
-    if (rawProblem && (rawProblem as any).canonicalProblemId) {
-      return getProblemByLanguageAndSlug(lang, (rawProblem as any).canonicalProblemId)
+    if (rawProblem?.canonicalProblemId) {
+      return getProblemByLanguageAndSlug(lang, rawProblem.canonicalProblemId)
     }
   }
 

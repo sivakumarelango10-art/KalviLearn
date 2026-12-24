@@ -12,7 +12,7 @@ import {
   Clock,
   Eye,
 } from 'lucide-react'
-import problemsData from '@/data/problems.json'
+import { getPracticeBank, usePracticeContentVersion } from '@/data/practiceBank'
 import curriculumData from '@/data/curriculum.json'
 import { getUserState, subscribeProgress, UserState } from '@/lib/progress'
 import { useAuth } from '@/contexts/AuthContext'
@@ -44,12 +44,14 @@ export const DashboardPage: React.FC = () => {
     return userState.solvedSlugs
   }, [problemStats?.solvedProblemSlugs, userState.solvedSlugs])
 
+  const contentVersion = usePracticeContentVersion()
+
   // Find next problem to solve based on authoritative database progress
   const nextProblem = useMemo(() => {
     const archiveEnabled = isPracticeArchiveEnabled()
-    for (const belt of problemsData) {
+    for (const belt of getPracticeBank()) {
       for (const p of belt.problems) {
-        if (archiveEnabled && (p as any).isActive === false) continue
+        if (archiveEnabled && p.isActive === false) continue
         if (!authoritativeSolvedSlugs.includes(p.slug)) {
           return {
             ...p,
@@ -60,7 +62,7 @@ export const DashboardPage: React.FC = () => {
       }
     }
     return null
-  }, [authoritativeSolvedSlugs])
+  }, [authoritativeSolvedSlugs, contentVersion])
 
   const totalProblems = problemStats?.totalProblems ?? null
   const totalSolved = problemStats?.solvedCount ?? null

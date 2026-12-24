@@ -1,7 +1,7 @@
 import { codingTestCases } from '../data/codingTestCases'
 import * as practiceModule from '../data/serverTestCases'
 import { resolveLearnServerSuite } from '../../../server/learn/coding/hidden/index'
-import { supabaseServer } from '../feedbackAuth'
+import { lookupDbQuestion, resetPracticeContentCache } from '../practiceContent'
 
 /**
  * Authoritative, server-only judge test repository for BOTH question banks:
@@ -34,6 +34,8 @@ export interface QuestionSuite {
   testCases: JudgeCase[]
   visibleCount: number
   hiddenCount: number
+  /** True when an admin's version from the database is used instead of the shipped tests. */
+  fromDatabase?: boolean
 }
 
 interface RawSuite {
@@ -49,10 +51,12 @@ const customBank: Record<string, RawSuite> = {}
 
 export function registerCustomSuite(slug: string, suite: RawSuite): void {
   customBank[slug] = suite
+  resetPracticeContentCache()
 }
 
 export function unregisterCustomSuite(slug: string): void {
   delete customBank[slug]
+  resetPracticeContentCache()
 }
 
 export function getCustomSuite(slug: string): RawSuite | undefined {
@@ -90,6 +94,11 @@ function toSuite(source: QuestionSource, key: string, raw: RawSuite): QuestionSu
 
 function has(source: QuestionSource, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(BANKS[source], key)
+}
+
+/** One of the practice problems that ship with the app. */
+export function isBuiltInPracticeSlug(slug: string): boolean {
+  return has('practice', slug)
 }
 
 export type ResolveFailure = 'not_found' | 'ambiguous'
@@ -187,90 +196,29 @@ export function getServerTests(identifier: string): QuestionSuite | null {
 }
 
 /**
- * Asynchronous resolution path that falls back to persistent database storage
- * (Problem + TestCase tables via supabaseServer) when a custom question is not
- * found in the in-memory cache (e.g. following a server restart or cold start).
+ * Resolution used by Run and Submit. Practice questions that an admin has edited, added or hidden in the database
+ * take precedence over the shipped tests; if the database cannot be read, the shipped tests are used.
  */
 export async function resolveQuestionAsync(
   identifier: string
 ): Promise<{ suite: QuestionSuite } | { error: ResolveFailure }> {
-  // 1. Try in-memory resolution first
   const memoryResult = resolveQuestion(identifier)
-  if ('suite' in memoryResult) {
+  // Learn > Coding questions only exist in the app.
+  if ('suite' in memoryResult && (memoryResult.suite.source === 'coding' || memoryResult.suite.source === 'learn')) {
     return memoryResult
   }
+  const slug = (identifier || '').trim().replace(/^(custom|practice):/, '')
+  if (!slug || slug.includes(':')) return memoryResult
 
-  // 2. Query persistent database
-  const id = (identifier || '').trim()
-  const targetSlug = id.startsWith('custom:') ? id.slice('custom:'.length) : id
-
-  try {
-    let problem: any = null
-    const { data: bySlug } = await supabaseServer
-      .from('Problem')
-      .select('id, slug, title, isActive, status')
-      .eq('slug', targetSlug)
-      .maybeSingle()
-
-    if (bySlug) {
-      problem = bySlug
-    } else {
-      const { data: byId } = await supabaseServer
-        .from('Problem')
-        .select('id, slug, title, isActive, status')
-        .eq('id', targetSlug)
-        .maybeSingle()
-      problem = byId
-    }
-
-    if (problem && problem.isActive !== false && (!problem.status || problem.status === 'PUBLISHED')) {
-      // Try normalized ProblemTestCase first, falling back to legacy TestCase
-      let testCases: any[] | null = null
-      const { data: ptcCases, error: ptcErr } = await supabaseServer
-        .from('ProblemTestCase')
-        .select('displayOrder, input, expectedOutput, isHidden')
-        .eq('problemId', problem.id)
-        .order('displayOrder', { ascending: true })
-
-      if (!ptcErr && ptcCases && ptcCases.length > 0) {
-        testCases = ptcCases.map((tc: any, i: number) => ({
-          testIndex: tc.displayOrder ?? i + 1,
-          input: tc.input,
-          expectedOutput: tc.expectedOutput,
-          isHidden: Boolean(tc.isHidden),
-        }))
-      } else {
-        const { data: legacyCases, error: tcErr } = await supabaseServer
-          .from('TestCase')
-          .select('testIndex, input, expectedOutput, isHidden')
-          .eq('problemId', problem.id)
-          .order('testIndex', { ascending: true })
-
-        if (!tcErr && legacyCases && legacyCases.length > 0) {
-          testCases = legacyCases.map((tc: any, i: number) => ({
-            testIndex: tc.testIndex ?? i + 1,
-            input: tc.input,
-            expectedOutput: tc.expectedOutput,
-            isHidden: Boolean(tc.isHidden),
-          }))
-        }
-      }
-
-      if (testCases && testCases.length > 0) {
-        const rawSuite: RawSuite = {
-          title: problem.title,
-          testCases,
-        }
-        // Cache in memory for subsequent rapid evaluation
-        customBank[problem.slug] = rawSuite
-        return { suite: toSuite('custom', problem.slug, rawSuite) }
-      }
-    }
-  } catch (err) {
-    console.warn(`[testRepository] Failed to query database for question "${identifier}":`, err)
+  const isBuiltIn = isBuiltInPracticeSlug(slug)
+  const found = await lookupDbQuestion(slug, isBuiltIn)
+  if (found.state === 'hidden') return { error: 'not_found' }
+  if (found.state === 'live') {
+    // Course-unit questions stay "custom": they never count towards Practice progress.
+    const source = found.isPractice ? 'practice' : 'custom'
+    return { suite: { ...toSuite(source, found.slug, found), fromDatabase: true } }
   }
-
-  return memoryResult
+  return isBuiltIn ? resolveQuestion(`practice:${slug}`) : memoryResult
 }
 
 export async function getServerTestsAsync(identifier: string): Promise<QuestionSuite | null> {

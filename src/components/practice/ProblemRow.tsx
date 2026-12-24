@@ -60,7 +60,7 @@ export const ProblemRow: React.FC<ProblemRowProps> = ({
       {/* Action Button */}
       <div className="flex items-center gap-3 self-end sm:self-center flex-shrink-0">
         <span className="text-[11px] text-neutral-400 hidden lg:inline">
-          10 Test Cases • 50 XP
+          {problem.testCases.length} Test Cases • {problem.xp} XP
         </span>
         <Link
           to={problemUrl}

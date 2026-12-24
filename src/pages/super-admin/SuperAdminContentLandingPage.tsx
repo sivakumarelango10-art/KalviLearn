@@ -21,11 +21,11 @@ export const SuperAdminContentLandingPage: React.FC = () => {
   useDocumentTitle('Content Studio')
   const navigate = useNavigate()
   const [courseStats, setCourseStats] = useState({ modules: 10, units: 85, published: 10 })
-  // Learn and Practice content ships with the app, so these are exact for students.
+  const [practiceProblems, setPracticeProblems] = useState(getPracticeProblemCount)
   const stats = {
     courses: courseStats,
     learn: { topics: CODING_TOPICS.length, problems: CODING_QUESTION_COUNT },
-    practice: { belts: PRACTICE_BELT_COUNT, problems: getPracticeProblemCount() },
+    practice: { belts: PRACTICE_BELT_COUNT, problems: practiceProblems },
   }
 
   useEffect(() => {
@@ -41,6 +41,11 @@ export const SuperAdminContentLandingPage: React.FC = () => {
         })
       })
       .catch((err) => console.error('Failed to load content stats:', err))
+    // The exact number, including questions admins added or archived. Loaded separately: it needs the whole bank.
+    import('@/lib/problemStatsService')
+      .then((m) => m.fetchTotalProblemCount())
+      .then((count) => mounted && setPracticeProblems(count))
+      .catch((err) => console.error('Failed to load the practice problem count:', err))
     return () => {
       mounted = false
     }
@@ -91,7 +96,7 @@ export const SuperAdminContentLandingPage: React.FC = () => {
     {
       id: 'practice-coding',
       title: 'Practice Coding',
-      description: 'View the practice belts students see, and manage question records in the database.',
+      description: 'View and edit the practice belts and problems students see.',
       icon: Terminal,
       href: '/super-admin/content/practice-coding',
       accentColor: 'from-red-500/20 to-rose-500/10 border-red-500/30 text-red-400 group-hover:border-red-500/60',

@@ -21,6 +21,11 @@ import assert from 'assert'
 import { EventEmitter } from 'events'
 import problemsData from '../src/data/problems.json'
 
+// The archived duplicates below are hidden from students only while the practice archive flag is on. With the flag off
+// students get all 500 built-in problems, and an untouched duplicate is listed as PUBLISHED
+// (scripts/test-practice-admin-edits.ts).
+process.env.PRACTICE_ARCHIVE_ENABLED = 'true'
+
 // Load environment variables synchronously
 const envPath = path.resolve(process.cwd(), '.env')
 if (fs.existsSync(envPath)) {

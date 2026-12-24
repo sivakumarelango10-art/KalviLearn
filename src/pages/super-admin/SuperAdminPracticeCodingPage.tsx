@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Search, Terminal } from 'lucide-react'
 import { SUPPORTED_LANGUAGES } from '@/data/curriculum/index'
+import { refreshPracticeContent, usePracticeContentVersion } from '@/data/practiceBank'
 import { cn } from '@/lib/utils'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { beltSlug, getStudentBelts, PracticeBeltDetail, PracticeBeltsGrid } from './PracticeBelts'
@@ -17,7 +18,14 @@ export const SuperAdminPracticeCodingPage: React.FC = () => {
   const navigate = useNavigate()
   const [searchQuery, setSearchQuery] = useState('')
 
-  const belts = useMemo(() => getStudentBelts(), [])
+  const showRecords = beltId === 'records'
+  const contentVersion = usePracticeContentVersion()
+  // Coming back from the question manager: show what was just saved.
+  useEffect(() => {
+    if (!showRecords) void refreshPracticeContent()
+  }, [showRecords])
+
+  const belts = useMemo(() => getStudentBelts(), [contentVersion])
   const problems = useMemo(() => belts.flatMap((b) => b.problems), [belts])
   const countOf = (difficulty: string) => problems.filter((p) => p.difficulty === difficulty).length
   const filteredBelts = useMemo(() => {
@@ -31,7 +39,6 @@ export const SuperAdminPracticeCodingPage: React.FC = () => {
     )
   }, [belts, searchQuery])
 
-  const showRecords = beltId === 'records'
   const selectedBelt = belts.find((b) => beltSlug(b) === beltId)
 
   if (selectedBelt) {
@@ -49,7 +56,7 @@ export const SuperAdminPracticeCodingPage: React.FC = () => {
             to={`${PRACTICE_RECORDS_ROUTE}/${beltSlug(selectedBelt)}`}
             className="text-xs font-semibold text-neutral-300 hover:text-white flex items-center gap-1.5 transition-colors"
           >
-            <span>Question records for this belt</span>
+            <span>Manage questions in this belt</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         }
@@ -83,7 +90,7 @@ export const SuperAdminPracticeCodingPage: React.FC = () => {
           <div>
             <h1 className="text-2xl font-extrabold text-white">Practice Coding Management</h1>
             <p className="text-xs sm:text-sm text-neutral-400 mt-0.5">
-              The belts and problems students see in Practice, plus the question records in the database.
+              The belts and problems students see in Practice, and the tools to edit them.
             </p>
           </div>
         </div>
@@ -116,7 +123,7 @@ export const SuperAdminPracticeCodingPage: React.FC = () => {
         <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
           {[
             { label: `Practice Belts (${belts.length})`, to: PRACTICE_CODING_ROUTE, active: !showRecords },
-            { label: 'Question Records', to: PRACTICE_RECORDS_ROUTE, active: showRecords },
+            { label: 'Manage Questions', to: PRACTICE_RECORDS_ROUTE, active: showRecords },
           ].map((tab) => (
             <Link
               key={tab.to}

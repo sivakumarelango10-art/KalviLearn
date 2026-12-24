@@ -10,6 +10,7 @@
 
 import { supabaseServer } from './feedbackAuth'
 import type { AuthenticatedUser } from './feedbackAuth'
+import { resetPracticeContentCache } from './practiceContent'
 import {
   ContentPermission,
   ContentScopeType,
@@ -326,6 +327,8 @@ export async function recordContentAudit(params: {
   changeSummary?: string | null
   ipAddress?: string | null
 }): Promise<void> {
+  // Called after every content change, so the judge does not keep using what it looked up before.
+  resetPracticeContentCache()
   try {
     const id = `caudit-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`
     await supabaseServer.from('content_audit_logs').insert({

@@ -3,11 +3,22 @@ import { authenticateFeedbackRequest, supabaseServer, getPrivilegedServerKeyErro
 import { applyCors, getClientIp, RateLimiter, readJsonBody, PayloadTooLargeError } from './httpSecurity'
 import { formatErrorMessage } from '../lib/errorUtils'
 import { resolveRoute } from './routeResolver'
-import { registerCustomSuite, unregisterCustomSuite } from './judge/testRepository'
+import { isBuiltInPracticeSlug, registerCustomSuite, unregisterCustomSuite } from './judge/testRepository'
 import { selectEngine } from './judge/engines'
 import { outputsMatch } from './judge/compare'
 import { normalizeLanguage } from './judge/questionId'
 import problemsData from '../data/problems.json'
+import { resetPracticeContentCache } from './practiceContent'
+import {
+  BUILT_IN_DELETE_ERROR,
+  getBuiltInVersion,
+  isShippedSlug,
+  keepLiveVersion,
+  loadTestCaseRows,
+  nextOrderInBelt,
+  prepareForEdit,
+  withLiveStatus,
+} from './practiceEditing'
 import {
   buildBeltOrderMap,
   compareProblemsHierarchically,
@@ -77,6 +88,8 @@ async function recordAdminAudit(
   errorMessage: string | null = null,
   ipAddress: string | null = null
 ) {
+  // Called after every admin change, so the judge does not keep using what it looked up before.
+  resetPracticeContentCache()
   try {
     await supabaseServer.from('admin_audit_logs').insert({
       admin_email: adminEmail,
@@ -3580,7 +3593,7 @@ async function handleListQuestions(
   const [problemsRes, beltsRes] = await Promise.all([
     supabaseServer
       .from('Problem')
-      .select('id, beltId, learningUnitId, order, title, slug, difficulty, subdivision, canonicalProblemId, isActive, status, approvalStatus, timeLimitMs, memoryLimitMb, examples, starterCodes, createdAt, updatedAt'),
+      .select('id, beltId, learningUnitId, order, title, slug, difficulty, subdivision, canonicalProblemId, isActive, status, approvalStatus, timeLimitMs, memoryLimitMb, examples, starterCodes, createdAt, updatedAt, updatedBy'),
     supabaseServer
       .from('Belt')
       .select('id, order, name, title'),
@@ -3589,7 +3602,7 @@ async function handleListQuestions(
   if (problemsRes.error) throw problemsRes.error
 
   const beltOrderMap = buildBeltOrderMap(beltsRes?.data)
-  const problems = problemsRes.data || []
+  const problems = (problemsRes.data || []).map(withLiveStatus)
   const statsSubset = learningUnitId ? problems.filter((p: any) => p.learningUnitId === learningUnitId) : problems
   let totalPublished = 0
   let totalDraft = 0
@@ -3792,14 +3805,16 @@ async function handleGetQuestion(
     })
   }
 
-  const question = await findQuestionByIdOrSlug(idOrSlug)
-  if (!question) {
+  const row = await findQuestionByIdOrSlug(idOrSlug)
+  if (!row) {
     return sendJson(res, 404, {
       success: false,
       error: 'Question Not Found',
       message: `Question with identifier "${idOrSlug}" was not found.`,
     })
   }
+  const builtIn = getBuiltInVersion(row)
+  const question = builtIn?.row ?? row
 
   // 1. Fetch Examples (try normalized ProblemExample first, fallback to JSON column)
   let examples: any[] = []
@@ -3809,7 +3824,7 @@ async function handleGetQuestion(
     .eq('problemId', question.id)
     .order('displayOrder', { ascending: true })
 
-  if (peRows && peRows.length > 0) {
+  if (!builtIn && peRows && peRows.length > 0) {
     examples = peRows.map((pe: any, idx: number) => ({
       id: pe.id,
       problemId: pe.problemId,
@@ -3834,11 +3849,13 @@ async function handleGetQuestion(
 
   // 2. Fetch Test Cases (try normalized ProblemTestCase first, fallback to TestCase)
   let testCases: any[] = []
-  const { data: ptcRows } = await supabaseServer
-    .from('ProblemTestCase')
-    .select('*')
-    .eq('problemId', question.id)
-    .order('displayOrder', { ascending: true })
+  const { data: ptcRows } = builtIn
+    ? { data: builtIn.testCases }
+    : await supabaseServer
+        .from('ProblemTestCase')
+        .select('*')
+        .eq('problemId', question.id)
+        .order('displayOrder', { ascending: true })
 
   if (ptcRows && ptcRows.length > 0) {
     testCases = ptcRows.map((tc: any, idx: number) => ({
@@ -3881,7 +3898,7 @@ async function handleGetQuestion(
     .select('*')
     .eq('problemId', question.id)
 
-  if (pscRows && pscRows.length > 0) {
+  if (!builtIn && pscRows && pscRows.length > 0) {
     for (const sc of pscRows) {
       if (sc.language) starterCodes[sc.language] = sc.code || ''
     }
@@ -3958,25 +3975,29 @@ async function handleGetQuestionPreview(
     })
   }
 
-  const question = await findQuestionByIdOrSlug(idOrSlug)
-  if (!question) {
+  const row = await findQuestionByIdOrSlug(idOrSlug)
+  if (!row) {
     return sendJson(res, 404, {
       success: false,
       error: 'Question Not Found',
       message: `Question with identifier "${idOrSlug}" was not found.`,
     })
   }
+  const builtIn = getBuiltInVersion(row)
+  const question = builtIn?.row ?? row
 
   // Fetch test cases (STRICT SECURITY GUARANTEE: isHidden === false only)
   let visibleCases: any[] = []
   let totalCount = 0
   let hiddenCount = 0
 
-  const { data: ptcCases } = await supabaseServer
-    .from('ProblemTestCase')
-    .select('id, displayOrder, input, expectedOutput, explanation, isHidden, points')
-    .eq('problemId', question.id)
-    .order('displayOrder', { ascending: true })
+  const { data: ptcCases } = builtIn
+    ? { data: builtIn.testCases }
+    : await supabaseServer
+        .from('ProblemTestCase')
+        .select('id, displayOrder, input, expectedOutput, explanation, isHidden, points')
+        .eq('problemId', question.id)
+        .order('displayOrder', { ascending: true })
 
   if (ptcCases && ptcCases.length > 0) {
     totalCount = ptcCases.length
@@ -4020,7 +4041,7 @@ async function handleGetQuestionPreview(
     .eq('problemId', question.id)
     .order('displayOrder', { ascending: true })
 
-  if (peList && peList.length > 0) {
+  if (!builtIn && peList && peList.length > 0) {
     examples = peList.map((pe: any, idx: number) => ({
       label: `Example ${pe.displayOrder || idx + 1}`,
       input: pe.input,
@@ -4037,7 +4058,7 @@ async function handleGetQuestionPreview(
     .select('language, code')
     .eq('problemId', question.id)
 
-  if (pscList && pscList.length > 0) {
+  if (!builtIn && pscList && pscList.length > 0) {
     for (const sc of pscList) {
       if (sc.language) starterCodes[sc.language] = sc.code
     }
@@ -4159,7 +4180,7 @@ async function handleCreateQuestion(
   }
 
   const { data: existingList } = await supabaseServer.from('Problem').select('id, slug')
-  const isSlugTaken = (existingList || []).some((p: any) => p.slug === slug)
+  const isSlugTaken = (existingList || []).some((p: any) => p.slug === slug) || (!body.learningUnitId && isShippedSlug(slug))
   if (isSlugTaken) {
     return sendJson(res, 409, {
       success: false,
@@ -4198,6 +4219,7 @@ async function handleCreateQuestion(
   }
 
   let beltId: string | null = null
+  let defaultOrder = 1
   if (learningUnitId) {
     beltId = null
   } else {
@@ -4224,9 +4246,10 @@ async function handleCreateQuestion(
       })
     }
     beltId = matchedBelt.id
+    defaultOrder = await nextOrderInBelt(matchedBelt.id, matchedBelt.order)
   }
 
-  const order = typeof body.order === 'number' && !isNaN(body.order) ? body.order : 1
+  const order = typeof body.order === 'number' && !isNaN(body.order) ? body.order : defaultOrder
 
   const legacyExamples = examples.map((ex: any, idx: number) => ({
     label: ex.label || `Example ${idx + 1}`,
@@ -4561,6 +4584,10 @@ async function handleUpdateQuestion(
     updates.order = body.order
   }
 
+  // Everything is validated: from here on the question is written.
+  existing = await prepareForEdit(existing)
+  if (updates.approvalStatus === 'PENDING_REVIEW') await keepLiveVersion(existing)
+
   // Synchronize Examples
   let currentExamples = existing.examples || []
   if (Array.isArray(body.examples)) {
@@ -4606,7 +4633,8 @@ async function handleUpdateQuestion(
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     }))
-    await supabaseServer.from('ProblemTestCase').insert(ptcRows)
+    const { error: casesErr } = await supabaseServer.from('ProblemTestCase').insert(ptcRows)
+    if (casesErr) throw casesErr
 
     const legacyRows = body.testCases.map((tc: any, idx: number) => ({
       id: `tc-${existing.id}-${idx + 1}`,
@@ -4650,6 +4678,8 @@ async function handleUpdateQuestion(
       await supabaseServer.from('ProblemStarterCode').insert(pscRows)
     }
   }
+
+  if (currentTestCases.length === 0) currentTestCases = await loadTestCaseRows(existing.id)
 
   // Update Problem row
   const { data: updated, error: updErr } = await supabaseServer
@@ -4701,21 +4731,8 @@ async function handleUpdateQuestion(
     clientIp
   )
 
-  let finalCases = currentTestCases
-  if (finalCases.length === 0) {
-    const { data: dbCases } = await supabaseServer
-      .from('ProblemTestCase')
-      .select('*')
-      .eq('problemId', existing.id)
-    finalCases = dbCases || []
-    if (finalCases.length === 0) {
-      const { data: lCases } = await supabaseServer.from('TestCase').select('*').eq('problemId', existing.id)
-      finalCases = lCases || []
-    }
-  }
-
-  const visibleCount = finalCases.filter((c: any) => !c.isHidden).length
-  const hiddenCount = finalCases.filter((c: any) => c.isHidden).length
+  const visibleCount = currentTestCases.filter((c: any) => !c.isHidden).length
+  const hiddenCount = currentTestCases.filter((c: any) => c.isHidden).length
 
   return sendJson(res, 200, {
     success: true,
@@ -4724,7 +4741,7 @@ async function handleUpdateQuestion(
       ...updated,
       status: updated.status || (updated.isActive ? 'PUBLISHED' : 'DRAFT'),
       testCaseCount: {
-        total: finalCases.length,
+        total: currentTestCases.length,
         visible: visibleCount,
         hidden: hiddenCount,
       },
@@ -4756,7 +4773,7 @@ async function handleDuplicateQuestion(
 
   if (findErr) throw findErr
 
-  const original = (allMatching || []).find((p: any) => p.id === id || p.slug === id)
+  let original = (allMatching || []).find((p: any) => p.id === id || p.slug === id)
   if (!original) {
     return sendJson(res, 404, {
       success: false,
@@ -4764,6 +4781,8 @@ async function handleDuplicateQuestion(
       message: `Question with identifier "${id}" was not found.`,
     })
   }
+
+  original = await prepareForEdit(original)
 
   // Fetch test cases from ProblemTestCase or TestCase
   let originalCases: any[] = []
@@ -4965,7 +4984,7 @@ async function handleToggleQuestionStatus(
     })
   }
 
-  const existing = await findQuestionByIdOrSlug(id)
+  let existing = await findQuestionByIdOrSlug(id)
 
   if (!existing) {
     return sendJson(res, 404, {
@@ -4991,6 +5010,8 @@ async function handleToggleQuestionStatus(
       })
     }
   }
+
+  existing = await prepareForEdit(existing)
 
   let nextIsActive: boolean
   let nextStatus: string
@@ -5081,7 +5102,7 @@ async function handleRestoreQuestion(
     })
   }
 
-  const existing = await findQuestionByIdOrSlug(id)
+  const existing = withLiveStatus(await findQuestionByIdOrSlug(id))
 
   if (!existing) {
     return sendJson(res, 404, {
@@ -5165,7 +5186,7 @@ async function handleDeleteQuestion(
 
   const { data: allMatching, error: findErr } = await supabaseServer
     .from('Problem')
-    .select('id, slug, title')
+    .select('id, slug, title, learningUnitId')
 
   if (findErr) throw findErr
 
@@ -5177,6 +5198,8 @@ async function handleDeleteQuestion(
       message: `Question with identifier "${id}" was not found.`,
     })
   }
+
+  if (!existing.learningUnitId && isBuiltInPracticeSlug(existing.slug)) return sendJson(res, 409, BUILT_IN_DELETE_ERROR)
 
   // Delete child rows from all tables
   await supabaseServer.from('TestCase').delete().eq('problemId', existing.id)
@@ -5279,7 +5302,7 @@ async function handleRunQuestionTests(
       })
     }
 
-    const { data: allMatching, error: pErr } = await supabaseServer.from('Problem').select('id, slug, title')
+    const { data: allMatching, error: pErr } = await supabaseServer.from('Problem').select('id, slug, title, learningUnitId, updatedBy')
     if (pErr) throw pErr
     const found = (allMatching || []).find((p: any) => p.id === idOrSlug || p.slug === idOrSlug)
     if (!found) {
@@ -5292,11 +5315,14 @@ async function handleRunQuestionTests(
 
     // Try ProblemTestCase first, fallback to TestCase
     let dbCases: any[] | null = null
-    const { data: ptcCases } = await supabaseServer
-      .from('ProblemTestCase')
-      .select('*')
-      .eq('problemId', found.id)
-      .order('displayOrder', { ascending: true })
+    const builtIn = getBuiltInVersion(found)
+    const { data: ptcCases } = builtIn
+      ? { data: builtIn.testCases }
+      : await supabaseServer
+          .from('ProblemTestCase')
+          .select('*')
+          .eq('problemId', found.id)
+          .order('displayOrder', { ascending: true })
 
     if (ptcCases && ptcCases.length > 0) {
       dbCases = ptcCases.map((tc: any, idx: number) => ({
@@ -5537,7 +5563,7 @@ async function handleRestoreQuestionRevision(
     })
   }
 
-  const question = await findQuestionByIdOrSlug(problemId)
+  let question = await findQuestionByIdOrSlug(problemId)
   if (!question) {
     return sendJson(res, 404, {
       success: false,
@@ -5545,6 +5571,8 @@ async function handleRestoreQuestionRevision(
       message: `Question "${problemId}" was not found.`,
     })
   }
+
+  question = await prepareForEdit(question)
 
   // Load all revisions for question
   const { data: revList, error: revListErr } = await supabaseServer
@@ -6643,7 +6671,7 @@ async function handleToggleLearningUnitStatus(
 async function handleListBelts(res: ServerResponse) {
   const [beltsRes, problemsRes] = await Promise.all([
     supabaseServer.from('Belt').select('*').order('order', { ascending: true }),
-    supabaseServer.from('Problem').select('id, beltId, isActive, slug, status, approvalStatus'),
+    supabaseServer.from('Problem').select('id, beltId, learningUnitId, isActive, slug, status, approvalStatus, updatedBy'),
   ])
 
   let rawBelts = beltsRes.data || []
@@ -6659,7 +6687,7 @@ async function handleListBelts(res: ServerResponse) {
     }))
   }
 
-  const allProblems = problemsRes.data || []
+  const allProblems = (problemsRes.data || []).map(withLiveStatus)
 
   const belts = rawBelts.map((b: any) => {
     // Count problems assigned to this belt
@@ -6745,11 +6773,19 @@ async function handleUpdateBelt(
     })
   }
 
-  const updates: Record<string, any> = { updatedAt: new Date().toISOString() }
+  const updates: Record<string, any> = {}
   if (typeof body.title === 'string' && body.title.trim()) updates.title = body.title.trim()
   if (typeof body.name === 'string' && body.name.trim()) updates.name = body.name.trim()
   if (typeof body.description === 'string') updates.description = body.description.trim()
   if (typeof body.color === 'string' && body.color.trim()) updates.color = body.color.trim()
+
+  if (Object.keys(updates).length === 0) {
+    return sendJson(res, 400, {
+      success: false,
+      error: 'Nothing To Update',
+      message: 'Provide a belt title, description or color.',
+    })
+  }
 
   let query = supabaseServer.from('Belt').update(updates)
   if (typeof body.id === 'string') {

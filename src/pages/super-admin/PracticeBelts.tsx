@@ -16,7 +16,7 @@ const LANGUAGES = Object.values(CURRICULA)
   .join(', ')
 
 const VIEW_ONLY_NOTE =
-  'This is exactly what students see in Practice, for every language. These problems are built into the app, so they are view-only here.'
+  'This is what students see in Practice, in every language. To change something, use Manage Questions. Changes reach students within about a minute of saving.'
 
 export const getStudentBelts = (): LanguageBelt[] => CURRICULA.python.belts
 
@@ -112,6 +112,7 @@ export const PracticeBeltDetail: React.FC<{
           statement: p.description,
           inputFormat: p.inputFormat,
           outputFormat: p.outputFormat,
+          constraints: p.constraints,
           examples: p.examples || [],
           studentUrl: `/practice/python/${p.slug}`,
         }

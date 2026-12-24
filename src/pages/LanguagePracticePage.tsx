@@ -7,6 +7,7 @@ import {
   normalizeLanguageSlug,
   ProgrammingLanguage,
 } from '@/data/curriculum/index'
+import { usePracticeContentVersion } from '@/data/practiceBank'
 import {
   getLanguageProgress,
   isProblemAttemptedInLanguage,
@@ -23,7 +24,9 @@ export const LanguagePracticePage: React.FC = () => {
 
   const isLangValid = isValidLanguage(lang)
   const currentLang = normalizeLanguageSlug(lang) as ProgrammingLanguage
-  const curriculum = useMemo(() => getCurriculum(currentLang), [currentLang])
+  const contentVersion = usePracticeContentVersion()
+  // Copied because `belts` is a getter that builds the whole list on every read.
+  const curriculum = useMemo(() => ({ ...getCurriculum(currentLang) }), [currentLang, contentVersion])
 
   // Filters and state
   const [searchQuery, setSearchQuery] = useState('')
@@ -87,7 +90,7 @@ export const LanguagePracticePage: React.FC = () => {
   }, [curriculum, solvedSlugs])
 
   const totalProblemsCount = totalCurriculumProblems
-  const totalSolvedCount = solvedSlugs.length
+  const totalSolvedCount = beltStats.reduce((sum, b) => sum + b.solved, 0)
   const totalPercentage = totalProblemsCount > 0 ? Math.round((totalSolvedCount / totalProblemsCount) * 100) : 0
 
   const toggleBeltCollapse = (order: number) => {

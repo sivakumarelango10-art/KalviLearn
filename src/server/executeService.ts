@@ -160,12 +160,12 @@ export async function executeQuestion(req: ExecuteRequest): Promise<ExecuteRespo
       base
     )
   }
-  if (suite.source === 'practice') {
+  if (suite.source === 'practice' && !suite.fromDatabase) {
     if (suite.testCases.length !== 10 || suite.visibleCount !== 3 || suite.hiddenCount !== 7) {
       console.error(`[judge] invalid suite ${suite.questionId}: ${suite.visibleCount} visible / ${suite.hiddenCount} hidden`)
       return failure('SYSTEM_ERROR', 'Invalid Question Configuration', 'This question is misconfigured on the server.', total, base)
     }
-  } else if (suite.source === 'custom') {
+  } else if (suite.fromDatabase || suite.source === 'custom') {
     if (suite.testCases.length < 1) {
       console.error(`[judge] invalid suite ${suite.questionId}: custom question has no test cases`)
       return failure('SYSTEM_ERROR', 'Invalid Question Configuration', 'This question has no test cases configured on the server.', total, base)
@@ -176,6 +176,10 @@ export async function executeQuestion(req: ExecuteRequest): Promise<ExecuteRespo
       console.error(`[judge] invalid suite ${suite.questionId}: ${suite.visibleCount} visible / ${suite.hiddenCount} hidden`)
       return failure('SYSTEM_ERROR', 'Invalid Question Configuration', 'This question is misconfigured on the server.', total, base)
     }
+  }
+
+  if (casesToRun.length === 0) {
+    return failure('SYSTEM_ERROR', 'No Visible Tests', 'This question has no sample tests to run. Use Submit to check your code.', total, base)
   }
 
   const engine = selectEngine(language)

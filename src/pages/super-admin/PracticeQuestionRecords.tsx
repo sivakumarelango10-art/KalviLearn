@@ -11,10 +11,10 @@ const SuperAdminQuestionsPage = React.lazy(() =>
 export const PRACTICE_RECORDS_ROUTE = '/super-admin/content/practice-coding/records'
 
 const RECORDS_NOTE =
-  'These are database records. The practice problems and belts students see are built into the app, so changes here do not change them.'
+  'Published questions and belt details saved here reach students within about a minute. Drafts, archived questions and edits waiting for review stay hidden. Built-in questions can be archived but not deleted.'
 
 /**
- * Database side of Practice: belt and question records with their editing tools.
+ * Editing side of Practice: belt details and the question manager.
  * `scope` is "belt-<n>" or "all" to open the question manager, or empty for the belt list.
  */
 export const PracticeQuestionRecords: React.FC<{ scope?: string; searchQuery: string }> = ({ scope, searchQuery }) => {
@@ -35,9 +35,9 @@ export const PracticeQuestionRecords: React.FC<{ scope?: string; searchQuery: st
       .then((res) => {
         if (!active) return
         if (res.success && res.data?.belts) setBelts(res.data.belts)
-        else setError(res.error || 'Failed to load belt records.')
+        else setError(res.error || 'Failed to load belts.')
       })
-      .catch((err: any) => active && setError(err?.message || 'Failed to load belt records.'))
+      .catch((err: any) => active && setError(err?.message || 'Failed to load belts.'))
       .finally(() => active && setIsLoading(false))
     return () => {
       active = false
@@ -91,7 +91,7 @@ export const PracticeQuestionRecords: React.FC<{ scope?: string; searchQuery: st
             : b
         )
       )
-      setSuccessMessage(`${editingBelt.name} database record updated.`)
+      setSuccessMessage(`${editingBelt.name} updated. Students see the change within about a minute.`)
       setIsBeltModalOpen(false)
     } catch (err: any) {
       setError(err?.message || 'Failed to update belt.')
@@ -99,7 +99,7 @@ export const PracticeQuestionRecords: React.FC<{ scope?: string; searchQuery: st
   }
 
   if (isLoading) {
-    return <p className="p-10 text-center text-sm text-neutral-400">Loading question records...</p>
+    return <p className="p-10 text-center text-sm text-neutral-400">Loading questions...</p>
   }
 
   const selectedBelt = belts.find((b) => scope === `belt-${b.order}`)
@@ -109,7 +109,7 @@ export const PracticeQuestionRecords: React.FC<{ scope?: string; searchQuery: st
         fallback={
           <div className="flex flex-col items-center justify-center p-16 space-y-3">
             <div className="w-5 h-5 border-2 border-red-500 border-t-transparent rounded-full animate-spin" />
-            <span className="text-xs text-neutral-400">Loading question records...</span>
+            <span className="text-xs text-neutral-400">Loading questions...</span>
           </div>
         }
       >
@@ -118,8 +118,8 @@ export const PracticeQuestionRecords: React.FC<{ scope?: string; searchQuery: st
           initialBelt={selectedBelt?.order}
           availableBelts={belts}
           backRoute={PRACTICE_RECORDS_ROUTE}
-          backLabel="Back to Question Records"
-          customTitle={selectedBelt ? `${selectedBelt.name} (${selectedBelt.title}) Records` : 'All Question Records'}
+          backLabel="Back to Manage Questions"
+          customTitle={selectedBelt ? `${selectedBelt.name} (${selectedBelt.title}) Questions` : 'All Practice Questions'}
           customDescription={RECORDS_NOTE}
         />
       </React.Suspense>
@@ -154,13 +154,13 @@ export const PracticeQuestionRecords: React.FC<{ scope?: string; searchQuery: st
       )}
 
       <div className="flex items-center justify-between gap-4">
-        <h2 className="text-lg font-bold text-white">Question Records</h2>
+        <h2 className="text-lg font-bold text-white">Manage Questions</h2>
         <button
           type="button"
           onClick={() => navigate(`${PRACTICE_RECORDS_ROUTE}/all`)}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-neutral-200 border border-neutral-800 text-xs font-semibold transition-colors shrink-0"
         >
-          <span>Manage all records</span>
+          <span>All questions</span>
           <ArrowRight className="w-3.5 h-3.5" />
         </button>
       </div>
@@ -209,7 +209,7 @@ export const PracticeQuestionRecords: React.FC<{ scope?: string; searchQuery: st
               <div className="pt-4 mt-4 border-t border-neutral-800/80 flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-bold text-amber-400 font-mono">
-                    {belt.problemCount} Records
+                    {belt.problemCount} Questions
                   </span>
                   <span className="text-[10px] text-neutral-400">
                     • {belt.publishedCount} Published
@@ -220,7 +220,7 @@ export const PracticeQuestionRecords: React.FC<{ scope?: string; searchQuery: st
                   onClick={() => navigate(`${PRACTICE_RECORDS_ROUTE}/belt-${belt.order}`)}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30 text-xs font-semibold transition-colors"
                 >
-                  <span>Manage Records</span>
+                  <span>Manage questions</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
@@ -236,7 +236,7 @@ export const PracticeQuestionRecords: React.FC<{ scope?: string; searchQuery: st
             <div className="flex items-center justify-between pb-3 border-b border-neutral-800">
               <h3 className="text-base font-bold text-white flex items-center gap-2">
                 <Trophy className="w-5 h-5 text-amber-400" />
-                <span>Edit {editingBelt.name} Record</span>
+                <span>Edit {editingBelt.name}</span>
               </h3>
               <button
                 onClick={() => setIsBeltModalOpen(false)}
