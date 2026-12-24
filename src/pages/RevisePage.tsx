@@ -12,7 +12,7 @@ import {
   BookOpen,
   Code2,
 } from 'lucide-react'
-import problemsData from '@/data/problems.json'
+import { getPracticeBank, usePracticeContentVersion } from '@/data/practiceBank'
 import {
   getUserState,
   subscribeProgress,
@@ -98,11 +98,13 @@ export const RevisePage: React.FC = () => {
     return subscribeProgress(loadData)
   }, [])
 
+  const contentVersion = usePracticeContentVersion()
+
   // Build deduplicated list of solved problems with all per-language solutions
   const solvedProblems = useMemo(() => {
     const list: SolvedProblemItem[] = []
 
-    for (const belt of problemsData) {
+    for (const belt of getPracticeBank()) {
       for (const p of belt.problems) {
         const solutions: Partial<Record<LanguageKey, ProblemSolution>> = {}
         const solvedLangs: LanguageKey[] = []
@@ -165,7 +167,7 @@ export const RevisePage: React.FC = () => {
             description: p.description,
             inputFormat: p.inputFormat,
             outputFormat: p.outputFormat,
-            explanation: (p as { explanation?: string }).explanation,
+            explanation: p.explanation,
             beltName: belt.name,
             beltColor: belt.color,
             solvedLanguages: solvedLangs,
@@ -178,7 +180,7 @@ export const RevisePage: React.FC = () => {
     }
 
     return list
-  }, [languageProgress, progressMap, submissions])
+  }, [languageProgress, progressMap, submissions, contentVersion])
 
   // Count per language for badges
   const counts = useMemo(() => {

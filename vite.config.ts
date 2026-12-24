@@ -11,6 +11,7 @@ const API_ROUTES: Array<{ match: (url: string) => boolean; module: string }> = [
   { match: (u) => u.startsWith('/api/feedback'), module: '/src/server/feedbackHandler.ts' },
   { match: (u) => u.startsWith('/api/integrations/teamsync/webhooks'), module: '/src/server/teamSyncWebhookHandler.ts' },
   { match: (u) => u.startsWith('/api/integrations/teamsync'), module: '/src/server/teamSyncHandler.ts' },
+  { match: (u) => u.startsWith('/api/practice'), module: '/src/server/practiceHandler.ts' },
   { match: (u) => u.startsWith('/api/submit'), module: '/src/server/submitHandler.ts' },
   { match: (u) => u.startsWith('/api/execute'), module: '/src/server/apiHandler.ts' },
 ]

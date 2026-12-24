@@ -25,6 +25,7 @@ import {
   normalizeLanguageSlug,
   ProgrammingLanguage,
 } from '@/data/curriculum/index'
+import { isPracticeContentFresh, loadPracticeContent, usePracticeContentVersion } from '@/data/practiceBank'
 import { findLearnQuestionBySlug } from '@/data/learn/coding'
 import { executeCode, isAuthoritativeAccept, TestCaseExecution, type RunResult, executeCustomCode } from '@/lib/runner/codeRunner'
 import {
@@ -41,9 +42,22 @@ import { CustomTestCaseEditor } from '@/components/arena/CustomTestCaseEditor'
 import { type CustomTestCase } from '@/types/customTest'
 import { outputsMatch, validateJsonInput } from '@/lib/judge/compare'
 
+function findArenaProblem(language: ProgrammingLanguage, slug: string) {
+  const problem = getProblemByLanguageAndSlug(language, slug)
+  if (!problem) return null
+  // Copied because `belts` is a getter that builds the whole list on every read.
+  const curriculum = { ...getCurriculum(language) }
+  const belt = curriculum.belts.find((b) => b.order === problem.belt)!
+  // Next problem in the same language track, skipping belts without problems.
+  const track = curriculum.belts.flatMap((b) => b.problems)
+  const index = track.findIndex((p) => p.slug === problem.slug)
+  return { curriculum, belt, problem, nextSlug: track[index + 1]?.slug ?? null }
+}
+
+type ArenaProblem = NonNullable<ReturnType<typeof findArenaProblem>>
+
 export const ProblemArenaPage: React.FC = () => {
   const { lang, slug } = useParams<{ lang?: string; slug?: string }>()
-  const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const langParam = searchParams.get('lang')
 
@@ -52,51 +66,30 @@ export const ProblemArenaPage: React.FC = () => {
     return normalizeLanguageSlug(lang || langParam || localStorage.getItem('kalvi_preferred_language'))
   }, [lang, langParam])
 
-  const curriculum = useMemo(() => getCurriculum(currentLanguage), [currentLanguage])
-
-  // 1. Redirection for old bookmarks to Learn questions (/practice/<slug> or /practice/:lang/<slug>)
+  // Redirection for old bookmarks to Learn questions (/practice/<slug> or /practice/:lang/<slug>)
   const learnQuestion = useMemo(() => (slug ? findLearnQuestionBySlug(slug) : undefined), [slug])
 
-  // Find problem within this language's curriculum
-  const currentProblemData = useMemo(() => {
-    if (learnQuestion) return null
-
-    const targetProblem = getProblemByLanguageAndSlug(currentLanguage, slug || '')
-    if (!targetProblem) {
-      return null
+  // Get the latest admin changes before showing a problem, so its text and its tests are of the same version.
+  const key = `${currentLanguage}:${slug}`
+  const contentVersion = usePracticeContentVersion()
+  const [loadedKey, setLoadedKey] = useState<string | null>(null)
+  useEffect(() => {
+    let active = true
+    loadPracticeContent().then(() => active && setLoadedKey(key))
+    return () => {
+      active = false
     }
+  }, [key])
+  const isReady = loadedKey === key || isPracticeContentFresh()
 
-    let targetBelt = curriculum.belts[0]
-    let targetBeltIndex = 0
-    let targetProblemIndex = 0
+  const found = useMemo(
+    () => (isReady && !learnQuestion ? findArenaProblem(currentLanguage, slug || '') : null),
+    [isReady, learnQuestion, currentLanguage, slug, contentVersion]
+  )
+  // An open problem stays as it is, so a later admin change cannot reset the code a student is writing.
+  const opened = useRef<{ key: string; data: ArenaProblem } | null>(null)
+  if (found && opened.current?.key !== key) opened.current = { key, data: found }
 
-    for (let bIdx = 0; bIdx < curriculum.belts.length; bIdx++) {
-      const currentBelt = curriculum.belts[bIdx]
-      const problemIdx = currentBelt.problems.findIndex((problemItem) => problemItem.slug === targetProblem.slug)
-      if (problemIdx !== -1) {
-        targetBelt = currentBelt
-        targetBeltIndex = bIdx
-        targetProblemIndex = problemIdx
-        break
-      }
-    }
-
-    // Next problem resolution in the same language track
-    let nextSlug: string | null = null
-    if (targetProblemIndex + 1 < targetBelt.problems.length) {
-      nextSlug = targetBelt.problems[targetProblemIndex + 1].slug
-    } else if (targetBeltIndex + 1 < curriculum.belts.length) {
-      nextSlug = curriculum.belts[targetBeltIndex + 1].problems[0].slug
-    }
-
-    return {
-      belt: targetBelt,
-      problem: targetProblem,
-      nextSlug,
-    }
-  }, [curriculum, currentLanguage, slug, learnQuestion])
-
-  // Redirect if this was a Learn question
   if (learnQuestion) {
     return (
       <Navigate
@@ -105,20 +98,33 @@ export const ProblemArenaPage: React.FC = () => {
       />
     )
   }
-
-  // If not a Practice problem, render not found card
-  if (!currentProblemData) {
-    return <ProblemNotFoundCard slug={slug} language={currentLanguage} />
+  if (opened.current?.key === key) {
+    return <ProblemArena data={opened.current.data} currentLanguage={currentLanguage} />
   }
+  if (!isReady) {
+    return (
+      <div role="status" className="flex items-center justify-center min-h-[60vh]">
+        <span className="w-6 h-6 border-2 border-[#ED2A2B] border-t-transparent rounded-full animate-spin" />
+        <span className="sr-only">Loading problem...</span>
+      </div>
+    )
+  }
+  return <ProblemNotFoundCard slug={slug} language={currentLanguage} />
+}
 
+const ProblemArena: React.FC<{ data: ArenaProblem; currentLanguage: ProgrammingLanguage }> = ({
+  data: currentProblemData,
+  currentLanguage,
+}) => {
+  const navigate = useNavigate()
+  const { curriculum } = currentProblemData
   const currentBelt = currentProblemData.belt
   const currentProblem = currentProblemData.problem
   const nextProblemSlug = currentProblemData.nextSlug
   const authoritativeTotalCount = currentProblem.testCases?.length || 10
   const visibleCount = useMemo(() => {
     if (!currentProblem.testCases || currentProblem.testCases.length === 0) return 3
-    const count = currentProblem.testCases.filter((tc) => !tc.isHidden).length
-    return count > 0 ? count : 3
+    return currentProblem.testCases.filter((tc) => !tc.isHidden).length
   }, [currentProblem])
 
   // State
@@ -159,8 +165,8 @@ export const ProblemArenaPage: React.FC = () => {
 
   // Namespaced custom cases storage key: strictly per practice problem + language in localStorage
   const customStorageKey = useMemo(() => {
-    return `kalvi_custom_cases:practice:${currentProblem.slug || slug || 'unknown'}:${currentLanguage}`
-  }, [currentProblem.slug, slug, currentLanguage])
+    return `kalvi_custom_cases:practice:${currentProblem.slug}:${currentLanguage}`
+  }, [currentProblem.slug, currentLanguage])
 
   // Load custom cases from localStorage
   useEffect(() => {
@@ -312,7 +318,7 @@ export const ProblemArenaPage: React.FC = () => {
     setSubmissionFailed((prev) => (prev !== null ? null : prev))
   }, [])
 
-  // Unified Execution Pipeline across all 10 Test Cases
+  // Unified Execution Pipeline across all Test Cases
   const handleExecute = async (isSubmit: boolean) => {
     // If Custom Case is selected and user clicked Run: run ONLY that custom test case!
     if (!isSubmit && typeof activeCaseTab === 'string') {
@@ -570,16 +576,6 @@ export const ProblemArenaPage: React.FC = () => {
     setShowSuccessModal(false)
   }
 
-  // Check if requested slug is invalid
-  const isProblemNotFound = useMemo(() => {
-    if (!slug) return false
-    return !getProblemByLanguageAndSlug(currentLanguage, slug)
-  }, [currentLanguage, slug])
-
-  if (isProblemNotFound) {
-    return <ProblemNotFoundCard slug={slug} language={currentLanguage} />
-  }
-
   return (
     <div className="flex flex-col h-[calc(100vh-4rem)] w-full overflow-hidden bg-neutral-900 text-neutral-100">
       {/* Arena Top Toolbar with Clean Breadcrumb */}
@@ -644,7 +640,7 @@ export const ProblemArenaPage: React.FC = () => {
           >
             {isSubmitting && <span className="absolute inset-0 animate-shimmer pointer-events-none" />}
             <Send className="w-3.5 h-3.5" />
-            <span>{isSubmitting ? 'Testing All 10...' : 'Submit'}</span>
+            <span>{isSubmitting ? `Testing All ${authoritativeTotalCount}...` : 'Submit'}</span>
           </button>
         </div>
       </div>
@@ -733,13 +729,13 @@ export const ProblemArenaPage: React.FC = () => {
                 </div>
 
                 {/* Constraints */}
-                {(currentProblem as any).constraints && (
+                {currentProblem.constraints && (
                   <div className="space-y-1.5">
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
                       Constraints
                     </h3>
                     <div className="p-3 bg-neutral-950 rounded-lg text-xs font-mono text-neutral-300 border border-neutral-800/80 whitespace-pre-wrap">
-                      {(currentProblem as any).constraints}
+                      {currentProblem.constraints}
                     </div>
                   </div>
                 )}

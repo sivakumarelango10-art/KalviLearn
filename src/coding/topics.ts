@@ -27,6 +27,12 @@ import {
 import type { CodingTopic } from './types'
 
 /**
+ * Total problems across the Learn > Coding topics, for pages that only need the number
+ * and should not load the question bank. Checked by scripts/test-admin-learn-coding-sync.ts.
+ */
+export const CODING_QUESTION_COUNT = 480
+
+/**
  * Authoritative Centralized Configuration for all 24 Coding Topics.
  * Normalizes source titles to student-facing UI titles.
  * NEVER exposes question counts.

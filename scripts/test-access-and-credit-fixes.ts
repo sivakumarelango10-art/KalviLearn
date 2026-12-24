@@ -1,6 +1,7 @@
 /**
  * Regression tests (no network, no real database):
  *  1. A Campus Manager can only add, assign and delete people of their own campus, and can never change a role.
+ *     The Super Admin "add" forms never overwrite the role of an account in use either.
  *  2. A failed account lookup is reported as ERROR, never as "not registered".
  *  3. Submitting the same correct code again records a solve that an earlier attempt failed to save.
  */
@@ -14,6 +15,7 @@ const { supabase } = await import('../src/lib/supabase')
 const { verifyUserInDatabase } = await import('../src/lib/authService')
 const { installMockSupabaseServer } = await import('./mockDatabase')
 const { default: campusHandler, resetCampusRateLimitsForTesting } = await import('../src/server/campusHandler')
+const { default: superAdminHandler } = await import('../src/server/superAdminHandler')
 const { default: submitHandler, resetSubmitStateForTesting } = await import('../src/server/submitHandler')
 
 let failed = 0
@@ -149,6 +151,49 @@ await test('A manager without a campus is refused; an ADMIN is not limited to on
   assert.equal((await call(campusHandler, '/api/campus/students', noCampus, {}, 'GET')).status, 403)
   seed('students', 'admin-target', 'campus-b')
   assert.equal((await campus({ action: 'delete_student', studentId: 'admin-target' }, ADMIN)).status, 200)
+})
+
+console.log('\n--- 1b. Super Admin forms ---')
+const superAdmin = (body: Record<string, unknown>) =>
+  call(superAdminHandler, '/api/super-admin', 'test_auth_superadmin_sgjitbros@gmail.com', body)
+const FORMS = { enroll_student: 'STUDENT', provision_mentor: 'MENTOR', provision_manager: 'CAMPUS_MANAGER' }
+
+await test('The forms never change the role of an account in use', async () => {
+  for (const [action, formRole] of Object.entries(FORMS)) {
+    for (const role of ['STUDENT', 'MENTOR', 'CAMPUS_MANAGER', 'CONTENT_MANAGER', 'ADMIN']) {
+      if (role === formRole) continue
+      const email = `sa-${action}-${role}@kalvilearn.test`.toLowerCase()
+      const row = { id: `${action}-${role}`, email, name: 'Original', role, status: 'INACTIVE', campus_id: ownCampus }
+      db.users.push({ ...row })
+      const res = await superAdmin({ action, name: 'Changed', email, campusId: 'campus-b' })
+      assert.equal(res.status, 409, `${action} on ${role}`)
+      assert.match(res.body.message, /Roles & Access/)
+      assert.deepEqual(userByEmail(email), row)
+    }
+    const res = await superAdmin({ action, name: 'Changed', email: 'sgjitbros@gmail.com' })
+    assert.ok([403, 409].includes(res.status), `${action} on the Super Admin gave ${res.status}`)
+    assert.equal(userByEmail('sgjitbros@gmail.com').role, 'SUPERADMIN')
+  }
+  assert.ok(![...db.students, ...db.mentors].some((p: any) => p.name === 'Changed'))
+  assert.equal(db.campuses.find((c: any) => c.id === 'campus-b').manager_id, null)
+})
+
+await test('The forms still add new people and update people who already have that role', async () => {
+  for (const [action, role] of Object.entries(FORMS)) {
+    const email = `sa-new-${role}@kalvilearn.test`.toLowerCase()
+    assert.equal((await superAdmin({ action, name: 'First', email, campusId: ownCampus })).status, 201)
+    assert.equal((await superAdmin({ action, name: 'Second', email })).status, 201)
+    const { name, role: savedRole, campus_id } = userByEmail(email)
+    assert.deepEqual([name, savedRole, campus_id], ['Second', role, ownCampus])
+  }
+})
+
+await test('A deleted account can be added again and is no longer marked as deleted', async () => {
+  const email = 'sa-deleted@kalvilearn.test'
+  db.users.push({ id: 'sa-deleted', email, name: 'Old', role: 'MENTOR', status: 'INACTIVE', deleted_at: 'x', campus_id: null })
+  assert.equal((await superAdmin({ action: 'enroll_student', name: 'Back', email })).status, 201)
+  const user = userByEmail(email)
+  assert.deepEqual([user.role, user.status, user.deleted_at], ['STUDENT', 'ACTIVE', null])
 })
 
 console.log('\n--- 2. Account check during a database failure ---')

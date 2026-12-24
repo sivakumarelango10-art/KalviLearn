@@ -154197,9 +154197,9 @@ async function readJsonBody(req, maxBytes = 256 * 1024) {
   if (typeof req.on !== "function") return {};
   return new Promise((resolve, reject) => {
     let size = 0;
-    const chunks = [];
+    const chunks2 = [];
     let settled = false;
-    const timer = setTimeout(() => finish(() => resolve(parseJsonObject(Buffer.concat(chunks).toString("utf8")))), 5e3);
+    const timer = setTimeout(() => finish(() => resolve(parseJsonObject(Buffer.concat(chunks2).toString("utf8")))), 5e3);
     const finish = (fn) => {
       if (settled) return;
       settled = true;
@@ -154213,9 +154213,9 @@ async function readJsonBody(req, maxBytes = 256 * 1024) {
         finish(() => reject(new PayloadTooLargeError()));
         return;
       }
-      chunks.push(buf);
+      chunks2.push(buf);
     });
-    req.on("end", () => finish(() => resolve(parseJsonObject(Buffer.concat(chunks).toString("utf8")))));
+    req.on("end", () => finish(() => resolve(parseJsonObject(Buffer.concat(chunks2).toString("utf8")))));
     req.on("error", () => finish(() => resolve({})));
   });
 }
@@ -154488,6 +154488,123 @@ async function authenticateFeedbackRequest(authHeader) {
   }
 }
 
+// src/server/practiceContent.ts
+var TTL_MS = 15e3;
+var DB_TIMEOUT_MS = 4e3;
+var DB_RETRY_MS = 15e3;
+var PAGE_SIZE = 1e3;
+var questionCache = /* @__PURE__ */ new Map();
+var dbFailedAt = 0;
+function withTimeout(work) {
+  let timer;
+  const timeout = new Promise((_2, reject) => {
+    timer = setTimeout(() => reject(new Error("Practice content lookup timed out")), DB_TIMEOUT_MS);
+  });
+  return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
+}
+function toCases(rows) {
+  const position = (r) => Number(r.displayOrder ?? r.testIndex ?? 0);
+  return [...rows].sort((a, b2) => Number(Boolean(a.isHidden)) - Number(Boolean(b2.isHidden)) || position(a) - position(b2)).map((r, i) => ({
+    testIndex: i + 1,
+    input: r.input ?? "",
+    expectedOutput: r.expectedOutput ?? "",
+    isHidden: Boolean(r.isHidden)
+  }));
+}
+var upper = (value) => String(value ?? "").toUpperCase();
+function isPublished(row) {
+  return row.isActive !== false && (!row.status || upper(row.status) === "PUBLISHED");
+}
+function hasUnapprovedEdit(row) {
+  return !row.learningUnitId && ["PENDING_REVIEW", "REJECTED"].includes(upper(row.approvalStatus));
+}
+async function findEditedIds(problemIds) {
+  const edited = /* @__PURE__ */ new Set();
+  for (const ids of chunks(problemIds)) {
+    const rows = await fetchAll(
+      () => supabaseServer.from("ProblemRevision").select("id, problemId").in("problemId", ids).order("id", { ascending: true })
+    );
+    for (const row of rows) edited.add(row.problemId);
+  }
+  return edited;
+}
+async function loadApprovedVersion(problemId) {
+  const { data, error } = await supabaseServer.from("ProblemRevision").select("version, snapshot").eq("problemId", problemId).order("version", { ascending: false });
+  if (error) throw error;
+  for (const { snapshot } of data || []) {
+    const row = snapshot?.problem;
+    const cases = toCases(Array.isArray(snapshot?.testCases) ? snapshot.testCases : []);
+    if (row && cases.length > 0 && isPublished(row) && !hasUnapprovedEdit(row)) {
+      return {
+        row: {
+          ...row,
+          examples: row.examples || snapshot.examples,
+          starterCodes: row.starterCodes || snapshot.starterCodes
+        },
+        cases
+      };
+    }
+  }
+  return null;
+}
+async function queryQuestion(idOrSlug, isBuiltIn) {
+  const columns = "id, slug, title, isActive, status, approvalStatus, learningUnitId, updatedBy";
+  let { data: row, error } = await supabaseServer.from("Problem").select(columns).eq("slug", idOrSlug).maybeSingle();
+  if (error) throw error;
+  if (!row) {
+    ;
+    ({ data: row, error } = await supabaseServer.from("Problem").select(columns).eq("id", idOrSlug).maybeSingle());
+    if (error) throw error;
+  }
+  if (!row || isBuiltIn && !row.updatedBy) return { state: "none" };
+  if (!isPublished(row)) return { state: "hidden" };
+  const base = { state: "live", slug: row.slug, isPractice: !row.learningUnitId };
+  if (hasUnapprovedEdit(row)) {
+    const approved = await loadApprovedVersion(row.id);
+    if (approved) return { ...base, title: approved.row.title, testCases: approved.cases };
+    return { state: isBuiltIn ? "none" : "hidden" };
+  }
+  if (isBuiltIn && (await findEditedIds([row.id])).size === 0) return { state: "none" };
+  const { data: cases, error: casesError } = await supabaseServer.from("ProblemTestCase").select("displayOrder, input, expectedOutput, isHidden").eq("problemId", row.id);
+  if (casesError) throw casesError;
+  let testCases = toCases(cases || []);
+  if (testCases.length === 0) {
+    const { data: legacy, error: legacyError } = await supabaseServer.from("TestCase").select("testIndex, input, expectedOutput, isHidden").eq("problemId", row.id);
+    if (legacyError) throw legacyError;
+    testCases = toCases(legacy || []);
+  }
+  return testCases.length > 0 ? { ...base, title: row.title, testCases } : { state: "none" };
+}
+async function lookupDbQuestion(idOrSlug, isBuiltIn) {
+  const cached = questionCache.get(idOrSlug);
+  if (cached && Date.now() - cached.at < TTL_MS) return cached.value;
+  if (isBuiltIn && Date.now() - dbFailedAt < DB_RETRY_MS) return cached?.value ?? { state: "error" };
+  let value;
+  try {
+    value = await withTimeout(queryQuestion(idOrSlug, isBuiltIn));
+    dbFailedAt = 0;
+  } catch (err) {
+    console.warn(`[practice] lookup failed for "${idOrSlug}":`, err instanceof Error ? err.message : err);
+    dbFailedAt = Date.now();
+    value = cached?.value ?? { state: "error" };
+  }
+  if (questionCache.size > 2e3) questionCache.clear();
+  questionCache.set(idOrSlug, { at: Date.now(), value });
+  return value;
+}
+function chunks(ids) {
+  return Array.from({ length: Math.ceil(ids.length / 100) }, (_2, i) => ids.slice(i * 100, (i + 1) * 100));
+}
+async function fetchAll(query) {
+  const rows = [];
+  for (; ; ) {
+    const { data, error } = await query().range(rows.length, rows.length + PAGE_SIZE - 1);
+    if (error) throw error;
+    rows.push(...data || []);
+    if (!data || data.length < PAGE_SIZE) return rows;
+  }
+}
+
 // src/server/judge/testRepository.ts
 var practiceBank = serverTestCases || serverTestCases_default || serverTestCases_exports;
 var codingBank = codingTestCases;
@@ -154519,6 +154636,9 @@ function toSuite(source, key, raw) {
 }
 function has(source, key) {
   return Object.prototype.hasOwnProperty.call(BANKS[source], key);
+}
+function isBuiltInPracticeSlug(slug) {
+  return has("practice", slug);
 }
 function resolveQuestion(identifier) {
   const id = (identifier || "").trim();
@@ -154601,54 +154721,19 @@ function resolveQuestion(identifier) {
 }
 async function resolveQuestionAsync(identifier) {
   const memoryResult = resolveQuestion(identifier);
-  if ("suite" in memoryResult) {
+  if ("suite" in memoryResult && (memoryResult.suite.source === "coding" || memoryResult.suite.source === "learn")) {
     return memoryResult;
   }
-  const id = (identifier || "").trim();
-  const targetSlug = id.startsWith("custom:") ? id.slice("custom:".length) : id;
-  try {
-    let problem = null;
-    const { data: bySlug } = await supabaseServer.from("Problem").select("id, slug, title, isActive, status").eq("slug", targetSlug).maybeSingle();
-    if (bySlug) {
-      problem = bySlug;
-    } else {
-      const { data: byId } = await supabaseServer.from("Problem").select("id, slug, title, isActive, status").eq("id", targetSlug).maybeSingle();
-      problem = byId;
-    }
-    if (problem && problem.isActive !== false && (!problem.status || problem.status === "PUBLISHED")) {
-      let testCases = null;
-      const { data: ptcCases, error: ptcErr } = await supabaseServer.from("ProblemTestCase").select("displayOrder, input, expectedOutput, isHidden").eq("problemId", problem.id).order("displayOrder", { ascending: true });
-      if (!ptcErr && ptcCases && ptcCases.length > 0) {
-        testCases = ptcCases.map((tc, i) => ({
-          testIndex: tc.displayOrder ?? i + 1,
-          input: tc.input,
-          expectedOutput: tc.expectedOutput,
-          isHidden: Boolean(tc.isHidden)
-        }));
-      } else {
-        const { data: legacyCases, error: tcErr } = await supabaseServer.from("TestCase").select("testIndex, input, expectedOutput, isHidden").eq("problemId", problem.id).order("testIndex", { ascending: true });
-        if (!tcErr && legacyCases && legacyCases.length > 0) {
-          testCases = legacyCases.map((tc, i) => ({
-            testIndex: tc.testIndex ?? i + 1,
-            input: tc.input,
-            expectedOutput: tc.expectedOutput,
-            isHidden: Boolean(tc.isHidden)
-          }));
-        }
-      }
-      if (testCases && testCases.length > 0) {
-        const rawSuite = {
-          title: problem.title,
-          testCases
-        };
-        customBank[problem.slug] = rawSuite;
-        return { suite: toSuite("custom", problem.slug, rawSuite) };
-      }
-    }
-  } catch (err) {
-    console.warn(`[testRepository] Failed to query database for question "${identifier}":`, err);
+  const slug = (identifier || "").trim().replace(/^(custom|practice):/, "");
+  if (!slug || slug.includes(":")) return memoryResult;
+  const isBuiltIn = isBuiltInPracticeSlug(slug);
+  const found = await lookupDbQuestion(slug, isBuiltIn);
+  if (found.state === "hidden") return { error: "not_found" };
+  if (found.state === "live") {
+    const source = found.isPractice ? "practice" : "custom";
+    return { suite: { ...toSuite(source, found.slug, found), fromDatabase: true } };
   }
-  return memoryResult;
+  return isBuiltIn ? resolveQuestion(`practice:${slug}`) : memoryResult;
 }
 
 // src/server/judge/learnQuestionLanguages.json
@@ -158484,12 +158569,12 @@ async function executeQuestion(req) {
       base
     );
   }
-  if (suite.source === "practice") {
+  if (suite.source === "practice" && !suite.fromDatabase) {
     if (suite.testCases.length !== 10 || suite.visibleCount !== 3 || suite.hiddenCount !== 7) {
       console.error(`[judge] invalid suite ${suite.questionId}: ${suite.visibleCount} visible / ${suite.hiddenCount} hidden`);
       return failure("SYSTEM_ERROR", "Invalid Question Configuration", "This question is misconfigured on the server.", total, base);
     }
-  } else if (suite.source === "custom") {
+  } else if (suite.fromDatabase || suite.source === "custom") {
     if (suite.testCases.length < 1) {
       console.error(`[judge] invalid suite ${suite.questionId}: custom question has no test cases`);
       return failure("SYSTEM_ERROR", "Invalid Question Configuration", "This question has no test cases configured on the server.", total, base);
@@ -158499,6 +158584,9 @@ async function executeQuestion(req) {
       console.error(`[judge] invalid suite ${suite.questionId}: ${suite.visibleCount} visible / ${suite.hiddenCount} hidden`);
       return failure("SYSTEM_ERROR", "Invalid Question Configuration", "This question is misconfigured on the server.", total, base);
     }
+  }
+  if (casesToRun.length === 0) {
+    return failure("SYSTEM_ERROR", "No Visible Tests", "This question has no sample tests to run. Use Submit to check your code.", total, base);
   }
   const engine = selectEngine(language);
   onEvent?.({

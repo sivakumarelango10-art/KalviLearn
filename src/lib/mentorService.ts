@@ -4,7 +4,7 @@ import { supabase } from './supabase'
 import { calculateAuthoritativeStreak } from './streak'
 import { fetchTotalProblemCount, mapToCanonicalPracticeSlug, getCanonicalPracticeProblem } from './problemStatsService'
 import { isPracticeArchiveEnabled } from './featureFlags'
-import problemsData from '../data/problems.json'
+import { getPracticeBank, loadPracticeContent } from '../data/practiceBank'
 
 export interface SolvedProblemItem {
   problemId: string
@@ -180,12 +180,12 @@ export function getBeltDefinitions(): Array<{
   totalProblems: number
 }> {
   const archiveEnabled = isPracticeArchiveEnabled()
-  return (problemsData as Array<{ order: number; name: string; title: string; color: string; problems: Array<{ isActive?: boolean }> }>).map((b) => ({
+  return getPracticeBank().map((b) => ({
     order: b.order,
     name: b.name,
     title: b.title,
     color: b.color,
-    totalProblems: b.problems.filter((p: any) => !archiveEnabled || p.isActive !== false).length,
+    totalProblems: b.problems.filter((p) => !archiveEnabled || p.isActive !== false).length,
   }))
 }
 
@@ -199,6 +199,10 @@ export const BELT_DEFINITIONS: Array<{
   get(_target, prop, receiver) {
     const defs = getBeltDefinitions()
     return Reflect.get(defs, prop, receiver)
+  },
+  // Array methods such as map() skip indexes that do not "exist".
+  has(_target, prop) {
+    return Reflect.has(getBeltDefinitions(), prop)
   },
 })
 
@@ -278,19 +282,27 @@ const mentorRosterCache = new Map<string, CacheEntry<MentorStudent[]>>()
 const mentorSubmissionsCache = new Map<string, CacheEntry<{ submissions: MentorSubmission[]; hasMore: boolean }>>()
 export const problemLookupCache = new Map<string, { title: string; slug: string; beltName: string; beltColor: string; difficulty?: string }>()
 
-// Pre-seed lookup cache with practice catalog so problem titles and belts always resolve
-for (const b of (problemsData as any[])) {
-  for (const p of (b.problems || [])) {
-    const entry = {
-      title: p.title || 'Practice Challenge',
-      slug: p.slug,
-      beltName: b.name || 'Belt 1',
-      beltColor: b.color || '#3B82F6',
-      difficulty: p.difficulty || 'Easy',
+/** Puts the practice catalog in the lookup cache so problem titles and belts always resolve. */
+function seedProblemLookup() {
+  for (const b of getPracticeBank()) {
+    for (const p of b.problems) {
+      const entry = {
+        title: p.title || 'Practice Challenge',
+        slug: p.slug,
+        beltName: b.name || 'Belt 1',
+        beltColor: b.color || '#3B82F6',
+        difficulty: p.difficulty || 'Easy',
+      }
+      problemLookupCache.set(p.id, entry)
+      problemLookupCache.set(p.slug, entry)
     }
-    problemLookupCache.set(p.id, entry)
-    problemLookupCache.set(p.slug, entry)
   }
+}
+seedProblemLookup()
+
+async function loadPracticeCatalog(): Promise<void> {
+  await loadPracticeContent()
+  seedProblemLookup()
 }
 
 // Per-session caches are wiped on logout / account switch.
@@ -451,6 +463,8 @@ export async function fetchMentorRoster(mentorUserId?: string, skipCache = false
         return cached.data
       }
     }
+
+    await loadPracticeCatalog()
 
     let studentUsers: StudentUserRow[] = []
     let mentorProfile: MentorProfile | null = null
@@ -755,6 +769,8 @@ export async function fetchMentorSubmissions(
       }
     }
 
+    await loadPracticeCatalog()
+
     let studentUserIds: string[] | null = null
     const userMap = new Map<string, { name: string; email: string }>()
 
@@ -849,6 +865,7 @@ export async function fetchMentorSubmissions(
  */
 export async function fetchMentorCurriculumMetrics(mentorUserId?: string): Promise<BeltMetric[]> {
   try {
+    await loadPracticeCatalog()
     let studentUserIds: string[] = []
 
     if (mentorUserId) {

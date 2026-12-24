@@ -1,10 +1,10 @@
-import problemsData from '../problems.json'
+import { getPracticeBank } from '../practiceBank'
 import { LanguageCurriculum, LanguageBelt, LanguageProblem } from './types'
 import { isPracticeArchiveEnabled } from '../../lib/featureFlags'
 
 function buildBelts(): LanguageBelt[] {
   const archiveEnabled = isPracticeArchiveEnabled()
-  return problemsData.map((rawBelt) => {
+  return getPracticeBank().map((rawBelt) => {
     const meta = {
       order: rawBelt.order,
       name: `${rawBelt.name} (${rawBelt.title})`,
@@ -14,12 +14,12 @@ function buildBelts(): LanguageBelt[] {
     }
 
     const problems: LanguageProblem[] = rawBelt.problems
-      .filter((p: any) => !archiveEnabled || p.isActive !== false)
+      .filter((p) => !archiveEnabled || p.isActive !== false)
       .map((p) => ({
         id: `nodejs_${p.slug}`,
         slug: p.slug,
-        legacySlug: (p as any).legacySlug,
-        learningUnitId: (p as any).learningUnitId || (p as any).id,
+        legacySlug: p.legacySlug,
+        learningUnitId: p.learningUnitId || p.id,
         language: 'nodejs',
         belt: rawBelt.order,
         beltName: meta.name,
@@ -27,19 +27,20 @@ function buildBelts(): LanguageBelt[] {
         beltColor: meta.color,
         beltDescription: meta.description,
         order: p.order,
-        globalNumber: (p as any).globalNumber,
-        subdivision: (p as any).subdivision,
+        globalNumber: p.globalNumber,
+        subdivision: p.subdivision,
         title: p.title,
         description: p.description,
         inputFormat: p.inputFormat,
         outputFormat: p.outputFormat,
-        explanation: (p as any).explanation,
-        exampleExplanation: (p as any).exampleExplanation,
-        examples: (p as any).examples || [],
+        constraints: p.constraints,
+        explanation: p.explanation,
+        exampleExplanation: p.exampleExplanation,
+        examples: p.examples || [],
         difficulty: p.difficulty as 'Easy' | 'Medium' | 'Hard',
         xp: 50,
-        isActive: (p as any).isActive !== false,
-        canonicalProblemId: (p as any).canonicalProblemId || null,
+        isActive: p.isActive !== false,
+        canonicalProblemId: p.canonicalProblemId || null,
         starterCode:
           p.starterCodes?.javascript ||
           'const fs = require("fs");\n\nfunction solve() {\n    const input = fs.readFileSync(0, "utf-8").trim();\n    if (!input) return;\n}\n\nsolve();\n',

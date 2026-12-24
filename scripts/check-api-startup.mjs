@@ -14,6 +14,7 @@ import { pathToFileURL } from 'node:url'
 const FUNCTIONS = [
   'api/execute.js',
   'api/submit.js',
+  'api/practice.js',
   'api/feedback.js',
   'api/integrations/teamsync/tickets.js',
   'api/integrations/teamsync/webhooks.js',

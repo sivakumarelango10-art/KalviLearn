@@ -1,6 +1,6 @@
 import { supabase } from './supabase'
 import { normalizeProgressLanguage } from './progress'
-import problemsData from '../data/problems.json'
+import { getPracticeBank, loadPracticeContent } from '../data/practiceBank'
 import { fetchAllRows } from './supabasePaging'
 import { calculateAuthoritativeStreak } from './streak'
 import { mapToCanonicalPracticeSlug } from './problemStatsService'
@@ -155,16 +155,10 @@ export interface CampusBeltDefinition {
 }
 
 /**
- * Authoritative 10 curriculum belt definitions directly from problemsData.
+ * Authoritative 10 curriculum belt definitions directly from the shipped problem bank.
  * Covers Belt 1 through Belt 10 with canonical titles, descriptions, and colors.
  */
-export const CAMPUS_BELT_DEFINITIONS: CampusBeltDefinition[] = (problemsData as Array<{
-  order: number
-  name: string
-  title: string
-  description?: string
-  color: string
-}>).map((b) => ({
+export const CAMPUS_BELT_DEFINITIONS: CampusBeltDefinition[] = getPracticeBank().map((b) => ({
   order: b.order,
   name: b.name,
   badge: `B${b.order}`,
@@ -1189,7 +1183,8 @@ export async function fetchCampusDetailedAnalytics(): Promise<CampusDetailedAnal
 
       // 2. Live Problem Bottlenecks (Lowest Pass Rates)
       const problemMap = new Map<string, { title: string; belt: string }>()
-      for (const belt of problemsData) {
+      await loadPracticeContent()
+      for (const belt of getPracticeBank()) {
         for (const p of belt.problems) {
           problemMap.set(p.slug, { title: p.title, belt: `${belt.name} • ${belt.title}` })
         }
