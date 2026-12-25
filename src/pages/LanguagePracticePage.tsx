@@ -2,11 +2,12 @@ import React, { useState, useMemo, useEffect } from 'react'
 import { useParams, Navigate, useSearchParams } from 'react-router-dom'
 import { ChevronDown, ChevronUp, Search, RotateCcw } from 'lucide-react'
 import {
-  getCurriculum,
   isValidLanguage,
   normalizeLanguageSlug,
   ProgrammingLanguage,
 } from '@/data/curriculum/index'
+import { toLanguageCurriculum } from '@/lib/practiceCatalog'
+import { usePracticeCatalog } from '@/hooks/usePracticeCatalog'
 import {
   getLanguageProgress,
   isProblemAttemptedInLanguage,
@@ -23,7 +24,8 @@ export const LanguagePracticePage: React.FC = () => {
 
   const isLangValid = isValidLanguage(lang)
   const currentLang = normalizeLanguageSlug(lang) as ProgrammingLanguage
-  const curriculum = useMemo(() => getCurriculum(currentLang), [currentLang])
+  const catalog = usePracticeCatalog()
+  const curriculum = useMemo(() => toLanguageCurriculum(catalog, currentLang), [catalog, currentLang])
 
   // Filters and state
   const [searchQuery, setSearchQuery] = useState('')

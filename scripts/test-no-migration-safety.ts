@@ -17,8 +17,8 @@ import { computeStudentBelt, BELT_DEFINITIONS } from '../src/lib/mentorService'
 import { pythonCurriculum, javaCurriculum, cppCurriculum, nodejsCurriculum } from '../src/data/curriculum/index'
 import problemsData from '../src/data/problems.json'
 
-const EXPECTED_REAL_BELT_SIZES = [20, 30, 35, 40, 40, 40, 60, 65, 80, 90]
-const EXPECTED_ACTIVE_SIZES = [10, 15, 0, 0, 0, 10, 10, 13, 0, 0]
+const EXPECTED_REAL_BELT_SIZES = [21, 30, 35, 40, 40, 40, 60, 65, 80, 90]
+const EXPECTED_ACTIVE_SIZES = [11, 15, 0, 0, 0, 10, 10, 13, 0, 0]
 
 async function runSafetyTests() {
   console.log('--- 1. Proving No Database Column Dependencies (AST & Codebase Audit) ---')
@@ -68,22 +68,22 @@ async function runSafetyTests() {
 
   // Total problems
   const totalDefault = await fetchTotalProblemCount()
-  assert.strictEqual(totalDefault, 500, `Expected 500 problems when archive disabled, got ${totalDefault}`)
-  assert.strictEqual(getActiveProblemsCount(), 500)
+  assert.strictEqual(totalDefault, 501, `Expected 501 problems when archive disabled, got ${totalDefault}`)
+  assert.strictEqual(getActiveProblemsCount(), 501)
 
   // Real belt sizes in problems.json
   const rawBeltSizes = problemsData.map((b) => b.problems.length)
-  assert.deepStrictEqual(rawBeltSizes, EXPECTED_REAL_BELT_SIZES, 'problems.json belt sizes must match real sizes: 20, 30, 35, 40, 40, 40, 60, 65, 80, 90')
+  assert.deepStrictEqual(rawBeltSizes, EXPECTED_REAL_BELT_SIZES, 'problems.json belt sizes must match real sizes: 21, 30, 35, 40, 40, 40, 60, 65, 80, 90')
 
   // Curriculum belts when flag is false
   const pyBelts = pythonCurriculum.belts
   const pySizes = pyBelts.map((b) => b.problems.length)
-  assert.deepStrictEqual(pySizes, EXPECTED_REAL_BELT_SIZES, 'Practice curriculum must show all 500 problems across 10 belts')
-  assert.strictEqual(pyBelts.reduce((sum, b) => sum + b.problems.length, 0), 500)
+  assert.deepStrictEqual(pySizes, EXPECTED_REAL_BELT_SIZES, 'Practice curriculum must show all 501 problems across 10 belts')
+  assert.strictEqual(pyBelts.reduce((sum, b) => sum + b.problems.length, 0), 501)
 
   // Belts with problems from service
   const serviceBelts = await fetchAuthoritativeBeltsWithProblems()
-  assert.strictEqual(serviceBelts.reduce((sum, b) => sum + b.Problem.length, 0), 500)
+  assert.strictEqual(serviceBelts.reduce((sum, b) => sum + b.Problem.length, 0), 501)
 
   // In default mode, all problems are active and slugs map to themselves
   const sampleArchivedSlug = 'belt-1-q11-arithmetic-check-v2'
@@ -108,13 +108,13 @@ async function runSafetyTests() {
   assert.strictEqual(isPracticeArchiveEnabled(), true, 'Flag must be true when enabled')
 
   const totalActive = await fetchTotalProblemCount()
-  assert.strictEqual(totalActive, 58, `Expected 58 active benchmark problems, got ${totalActive}`)
-  assert.strictEqual(getActiveProblemsCount(), 58)
+  assert.strictEqual(totalActive, 59, `Expected 59 active benchmark problems, got ${totalActive}`)
+  assert.strictEqual(getActiveProblemsCount(), 59)
 
   const pyBeltsActive = pythonCurriculum.belts
   const pyActiveSizes = pyBeltsActive.map((b) => b.problems.length)
-  assert.deepStrictEqual(pyActiveSizes, EXPECTED_ACTIVE_SIZES, 'Active belt sizes must match: 10, 15, 0, 0, 0, 10, 10, 13, 0, 0')
-  assert.strictEqual(pyBeltsActive.reduce((sum, b) => sum + b.problems.length, 0), 58)
+  assert.deepStrictEqual(pyActiveSizes, EXPECTED_ACTIVE_SIZES, 'Active belt sizes must match: 11, 15, 0, 0, 0, 10, 10, 13, 0, 0')
+  assert.strictEqual(pyBeltsActive.reduce((sum, b) => sum + b.problems.length, 0), 59)
 
   // In active mode, archived duplicate maps to canonical v1
   assert.strictEqual(isPracticeProblemActive(sampleArchivedSlug), false)

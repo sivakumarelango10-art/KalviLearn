@@ -78,18 +78,18 @@ async function runMasterAudit() {
   console.log('========================================================================\n')
 
   // =========================================================================
-  // 1. DATASET INTEGRITY & TOTAL TEST CASE INVENTORY (500 PROBLEMS, 5000 CASES)
+  // 1. DATASET INTEGRITY & TOTAL TEST CASE INVENTORY (501 PROBLEMS, 5010 CASES)
   // =========================================================================
-  console.log('--- 1. Question Dataset Integrity & Uniqueness (500 Problems, 5,000 Cases) ---')
+  console.log('--- 1. Question Dataset Integrity & Uniqueness (501 Problems, 5,010 Cases) ---')
 
   const allProblems = (problemsData as any[]).flatMap((b) => b.problems)
-  assert(allProblems.length === 500, 'Dataset', 'Total problems in problems.json is exactly 500')
+  assert(allProblems.length === 501, 'Dataset', 'Total problems in problems.json is exactly 501')
 
   const uniqueProblemIds = new Set(allProblems.map((p) => p.id))
-  assert(uniqueProblemIds.size === 500, 'Dataset', 'All 500 problem IDs are globally unique')
+  assert(uniqueProblemIds.size === 501, 'Dataset', 'All 501 problem IDs are globally unique')
 
   const uniqueSlugs = new Set(allProblems.map((p) => p.slug))
-  assert(uniqueSlugs.size === 500, 'Dataset', 'All 500 problem slugs are globally unique')
+  assert(uniqueSlugs.size === 501, 'Dataset', 'All 501 problem slugs are globally unique')
 
   let missingMetadata = 0
   let catalogHiddenLeaks = 0
@@ -139,10 +139,10 @@ async function runMasterAudit() {
     })
   })
 
-  assert(missingMetadata === 0, 'Dataset', 'All 500 problems contain complete metadata & 10 test case definitions')
-  assert(catalogHiddenLeaks === 0, 'Dataset', 'Zero hidden test cases leak input or output in client problems.json (0 / 3500 leaked)')
-  assert(serverTestCaseErrors === 0, 'Dataset', 'All 500 problems resolve in serverTestCases with 10 well-formed test cases')
-  assert(duplicateInputsInProblem === 0, 'Dataset', 'Zero duplicate test case inputs within any problem (0 / 5,000 duplicates)')
+  assert(missingMetadata === 0, 'Dataset', 'All 501 problems contain complete metadata & 10 test case definitions')
+  assert(catalogHiddenLeaks === 0, 'Dataset', 'Zero hidden test cases leak input or output in client problems.json (0 / 3507 leaked)')
+  assert(serverTestCaseErrors === 0, 'Dataset', 'All 501 problems resolve in serverTestCases with 10 well-formed test cases')
+  assert(duplicateInputsInProblem === 0, 'Dataset', 'Zero duplicate test case inputs within any problem (0 / 5,010 duplicates)')
 
   // =========================================================================
   // 2. OPEN VS HIDDEN TEST SEPARATION & RUN VS SUBMIT SEMANTICS

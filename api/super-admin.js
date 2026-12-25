@@ -39,7 +39,7 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 ));
 var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
-// ../KalviLearn/node_modules/tslib/tslib.es6.mjs
+// node_modules/tslib/tslib.es6.mjs
 var tslib_es6_exports = {};
 __export(tslib_es6_exports, {
   __addDisposableResource: () => __addDisposableResource,
@@ -478,7 +478,7 @@ function __rewriteRelativeImportExtension(path, preserveJsx) {
 }
 var extendStatics, __assign, __createBinding, __setModuleDefault, ownKeys, _SuppressedError, tslib_es6_default;
 var init_tslib_es6 = __esm({
-  "../KalviLearn/node_modules/tslib/tslib.es6.mjs"() {
+  "node_modules/tslib/tslib.es6.mjs"() {
     extendStatics = function(d, b2) {
       extendStatics = Object.setPrototypeOf || { __proto__: [] } instanceof Array && function(d2, b3) {
         d2.__proto__ = b3;
@@ -564,9 +564,9 @@ var init_tslib_es6 = __esm({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/functions-js/dist/main/helper.js
+// node_modules/@supabase/functions-js/dist/main/helper.js
 var require_helper = __commonJS({
-  "../KalviLearn/node_modules/@supabase/functions-js/dist/main/helper.js"(exports) {
+  "node_modules/@supabase/functions-js/dist/main/helper.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.resolveFetch = void 0;
@@ -580,9 +580,9 @@ var require_helper = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/functions-js/dist/main/types.js
+// node_modules/@supabase/functions-js/dist/main/types.js
 var require_types = __commonJS({
-  "../KalviLearn/node_modules/@supabase/functions-js/dist/main/types.js"(exports) {
+  "node_modules/@supabase/functions-js/dist/main/types.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.FunctionRegion = exports.FunctionsHttpError = exports.FunctionsRelayError = exports.FunctionsFetchError = exports.FunctionsError = void 0;
@@ -640,9 +640,9 @@ var require_types = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/functions-js/dist/main/FunctionsClient.js
+// node_modules/@supabase/functions-js/dist/main/FunctionsClient.js
 var require_FunctionsClient = __commonJS({
-  "../KalviLearn/node_modules/@supabase/functions-js/dist/main/FunctionsClient.js"(exports) {
+  "node_modules/@supabase/functions-js/dist/main/FunctionsClient.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.FunctionsClient = void 0;
@@ -926,9 +926,9 @@ var require_FunctionsClient = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/functions-js/dist/main/index.js
+// node_modules/@supabase/functions-js/dist/main/index.js
 var require_main = __commonJS({
-  "../KalviLearn/node_modules/@supabase/functions-js/dist/main/index.js"(exports) {
+  "node_modules/@supabase/functions-js/dist/main/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.FunctionRegion = exports.FunctionsRelayError = exports.FunctionsHttpError = exports.FunctionsFetchError = exports.FunctionsError = exports.FunctionsClient = void 0;
@@ -955,9 +955,9 @@ var require_main = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/realtime-js/dist/main/lib/websocket-factory.js
+// node_modules/@supabase/realtime-js/dist/main/lib/websocket-factory.js
 var require_websocket_factory = __commonJS({
-  "../KalviLearn/node_modules/@supabase/realtime-js/dist/main/lib/websocket-factory.js"(exports) {
+  "node_modules/@supabase/realtime-js/dist/main/lib/websocket-factory.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.WebSocketFactory = void 0;
@@ -1066,9 +1066,9 @@ Suggested solution: ${env.workaround}`;
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/realtime-js/dist/main/lib/version.js
+// node_modules/@supabase/realtime-js/dist/main/lib/version.js
 var require_version = __commonJS({
-  "../KalviLearn/node_modules/@supabase/realtime-js/dist/main/lib/version.js"(exports) {
+  "node_modules/@supabase/realtime-js/dist/main/lib/version.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.version = void 0;
@@ -1076,9 +1076,9 @@ var require_version = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/realtime-js/dist/main/lib/constants.js
+// node_modules/@supabase/realtime-js/dist/main/lib/constants.js
 var require_constants = __commonJS({
-  "../KalviLearn/node_modules/@supabase/realtime-js/dist/main/lib/constants.js"(exports) {
+  "node_modules/@supabase/realtime-js/dist/main/lib/constants.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.CONNECTION_STATE = exports.TRANSPORTS = exports.CHANNEL_EVENTS = exports.CHANNEL_STATES = exports.SOCKET_STATES = exports.MAX_PUSH_BUFFER_SIZE = exports.WS_CLOSE_NORMAL = exports.POSTGRES_CHANGES_WAIT_ERROR_GRACE = exports.DEFAULT_POSTGRES_CHANGES_WAIT_TIMEOUT = exports.DEFAULT_TIMEOUT = exports.VERSION = exports.DEFAULT_VSN = exports.VSN_2_0_0 = exports.VSN_1_0_0 = exports.DEFAULT_VERSION = void 0;
@@ -1126,9 +1126,9 @@ var require_constants = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/realtime-js/dist/main/lib/serializer.js
+// node_modules/@supabase/realtime-js/dist/main/lib/serializer.js
 var require_serializer = __commonJS({
-  "../KalviLearn/node_modules/@supabase/realtime-js/dist/main/lib/serializer.js"(exports) {
+  "node_modules/@supabase/realtime-js/dist/main/lib/serializer.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var Serializer = class {
@@ -1280,9 +1280,9 @@ var require_serializer = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/realtime-js/dist/main/lib/transformers.js
+// node_modules/@supabase/realtime-js/dist/main/lib/transformers.js
 var require_transformers = __commonJS({
-  "../KalviLearn/node_modules/@supabase/realtime-js/dist/main/lib/transformers.js"(exports) {
+  "node_modules/@supabase/realtime-js/dist/main/lib/transformers.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.httpEndpointURL = exports.toTimestampString = exports.toArray = exports.toJson = exports.toNumber = exports.toBoolean = exports.convertCell = exports.convertColumn = exports.convertChangeData = exports.PostgresTypes = void 0;
@@ -1459,9 +1459,9 @@ var require_transformers = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/phoenix/priv/static/phoenix.cjs.js
+// node_modules/@supabase/phoenix/priv/static/phoenix.cjs.js
 var require_phoenix_cjs = __commonJS({
-  "../KalviLearn/node_modules/@supabase/phoenix/priv/static/phoenix.cjs.js"(exports, module2) {
+  "node_modules/@supabase/phoenix/priv/static/phoenix.cjs.js"(exports, module2) {
     "use strict";
     var __defProp2 = Object.defineProperty;
     var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
@@ -3311,9 +3311,9 @@ var require_phoenix_cjs = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/realtime-js/dist/main/phoenix/presenceAdapter.js
+// node_modules/@supabase/realtime-js/dist/main/phoenix/presenceAdapter.js
 var require_presenceAdapter = __commonJS({
-  "../KalviLearn/node_modules/@supabase/realtime-js/dist/main/phoenix/presenceAdapter.js"(exports) {
+  "node_modules/@supabase/realtime-js/dist/main/phoenix/presenceAdapter.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var phoenix_1 = require_phoenix_cjs();
@@ -3411,9 +3411,9 @@ var require_presenceAdapter = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/realtime-js/dist/main/RealtimePresence.js
+// node_modules/@supabase/realtime-js/dist/main/RealtimePresence.js
 var require_RealtimePresence = __commonJS({
-  "../KalviLearn/node_modules/@supabase/realtime-js/dist/main/RealtimePresence.js"(exports) {
+  "node_modules/@supabase/realtime-js/dist/main/RealtimePresence.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.REALTIME_PRESENCE_LISTEN_EVENTS = void 0;
@@ -3455,9 +3455,9 @@ var require_RealtimePresence = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/realtime-js/dist/main/lib/normalizeChannelError.js
+// node_modules/@supabase/realtime-js/dist/main/lib/normalizeChannelError.js
 var require_normalizeChannelError = __commonJS({
-  "../KalviLearn/node_modules/@supabase/realtime-js/dist/main/lib/normalizeChannelError.js"(exports) {
+  "node_modules/@supabase/realtime-js/dist/main/lib/normalizeChannelError.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.normalizeChannelError = normalizeChannelError;
@@ -3481,9 +3481,9 @@ var require_normalizeChannelError = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/realtime-js/dist/main/phoenix/channelAdapter.js
+// node_modules/@supabase/realtime-js/dist/main/phoenix/channelAdapter.js
 var require_channelAdapter = __commonJS({
-  "../KalviLearn/node_modules/@supabase/realtime-js/dist/main/phoenix/channelAdapter.js"(exports) {
+  "node_modules/@supabase/realtime-js/dist/main/phoenix/channelAdapter.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var constants_1 = require_constants();
@@ -3588,9 +3588,9 @@ var require_channelAdapter = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/realtime-js/dist/main/RealtimePostgresFilterBuilder.js
+// node_modules/@supabase/realtime-js/dist/main/RealtimePostgresFilterBuilder.js
 var require_RealtimePostgresFilterBuilder = __commonJS({
-  "../KalviLearn/node_modules/@supabase/realtime-js/dist/main/RealtimePostgresFilterBuilder.js"(exports) {
+  "node_modules/@supabase/realtime-js/dist/main/RealtimePostgresFilterBuilder.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.postgresChangesFilter = exports.RealtimePostgresFilterBuilder = void 0;
@@ -3712,9 +3712,9 @@ var require_RealtimePostgresFilterBuilder = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/realtime-js/dist/main/RealtimeChannel.js
+// node_modules/@supabase/realtime-js/dist/main/RealtimeChannel.js
 var require_RealtimeChannel = __commonJS({
-  "../KalviLearn/node_modules/@supabase/realtime-js/dist/main/RealtimeChannel.js"(exports) {
+  "node_modules/@supabase/realtime-js/dist/main/RealtimeChannel.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.REALTIME_CHANNEL_STATES = exports.REALTIME_SUBSCRIBE_STATES = exports.REALTIME_LISTEN_TYPES = exports.REALTIME_POSTGRES_CHANGES_LISTEN_EVENT = exports.postgresChangesFilter = exports.RealtimePostgresFilterBuilder = void 0;
@@ -4467,9 +4467,9 @@ var require_RealtimeChannel = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/realtime-js/dist/main/phoenix/socketAdapter.js
+// node_modules/@supabase/realtime-js/dist/main/phoenix/socketAdapter.js
 var require_socketAdapter = __commonJS({
-  "../KalviLearn/node_modules/@supabase/realtime-js/dist/main/phoenix/socketAdapter.js"(exports) {
+  "node_modules/@supabase/realtime-js/dist/main/phoenix/socketAdapter.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var phoenix_1 = require_phoenix_cjs();
@@ -4588,9 +4588,9 @@ var require_socketAdapter = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/realtime-js/dist/main/RealtimeClient.js
+// node_modules/@supabase/realtime-js/dist/main/RealtimeClient.js
 var require_RealtimeClient = __commonJS({
-  "../KalviLearn/node_modules/@supabase/realtime-js/dist/main/RealtimeClient.js"(exports) {
+  "node_modules/@supabase/realtime-js/dist/main/RealtimeClient.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var tslib_1 = (init_tslib_es6(), __toCommonJS(tslib_es6_exports));
@@ -5264,9 +5264,9 @@ var require_RealtimeClient = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/realtime-js/dist/main/index.js
+// node_modules/@supabase/realtime-js/dist/main/index.js
 var require_main2 = __commonJS({
-  "../KalviLearn/node_modules/@supabase/realtime-js/dist/main/index.js"(exports) {
+  "node_modules/@supabase/realtime-js/dist/main/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.WebSocketFactory = exports.REALTIME_CHANNEL_STATES = exports.REALTIME_SUBSCRIBE_STATES = exports.REALTIME_PRESENCE_LISTEN_EVENTS = exports.REALTIME_POSTGRES_CHANGES_LISTEN_EVENT = exports.REALTIME_LISTEN_TYPES = exports.postgresChangesFilter = exports.RealtimePostgresFilterBuilder = exports.RealtimeClient = exports.RealtimeChannel = exports.RealtimePresence = void 0;
@@ -5303,9 +5303,9 @@ var require_main2 = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/version.js
+// node_modules/@supabase/auth-js/dist/main/lib/version.js
 var require_version2 = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/version.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/lib/version.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.version = void 0;
@@ -5313,9 +5313,9 @@ var require_version2 = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/constants.js
+// node_modules/@supabase/auth-js/dist/main/lib/constants.js
 var require_constants2 = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/constants.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/lib/constants.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.JWKS_TTL = exports.PKCE_MAX_CONCURRENT_FLOWS = exports.PKCE_FLOW_ID_PARAM = exports.BASE64URL_REGEX = exports.API_VERSIONS = exports.API_VERSION_HEADER_NAME = exports.NETWORK_FAILURE = exports.DEFAULT_HEADERS = exports.AUDIENCE = exports.STORAGE_KEY = exports.GOTRUE_URL = exports.REFRESH_FAILURE_COOLDOWN_MS = exports.EXPIRY_MARGIN_MS = exports.AUTO_REFRESH_TICK_THRESHOLD = exports.AUTO_REFRESH_TICK_DURATION_MS = void 0;
@@ -5347,9 +5347,9 @@ var require_constants2 = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/errors.js
+// node_modules/@supabase/auth-js/dist/main/lib/errors.js
 var require_errors = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/errors.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/lib/errors.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.AuthInvalidJwtError = exports.AuthWeakPasswordError = exports.AuthRefreshDiscardedError = exports.AuthRetryableFetchError = exports.AuthPKCECodeVerifierMissingError = exports.AuthPKCEGrantCodeExchangeError = exports.AuthImplicitGrantRedirectError = exports.AuthInvalidCredentialsError = exports.AuthInvalidTokenResponseError = exports.AuthSessionMissingError = exports.CustomAuthError = exports.AuthUnknownError = exports.AuthApiError = exports.AuthError = void 0;
@@ -5505,9 +5505,9 @@ var require_errors = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/base64url.js
+// node_modules/@supabase/auth-js/dist/main/lib/base64url.js
 var require_base64url = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/base64url.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/lib/base64url.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.byteToBase64URL = byteToBase64URL;
@@ -5695,9 +5695,9 @@ var require_base64url = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/helpers.js
+// node_modules/@supabase/auth-js/dist/main/lib/helpers.js
 var require_helpers = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/helpers.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/lib/helpers.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.pkceVerifierSlotKey = exports.Deferred = exports.removeItemAsync = exports.getItemAsync = exports.setItemAsync = exports.looksLikeFetchResponse = exports.resolveFetch = exports.supportsLocalStorage = exports.isBrowser = void 0;
@@ -6111,9 +6111,9 @@ var require_helpers = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/fetch.js
+// node_modules/@supabase/auth-js/dist/main/lib/fetch.js
 var require_fetch = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/fetch.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/lib/fetch.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.handleError = handleError2;
@@ -6298,9 +6298,9 @@ var require_fetch = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/types.js
+// node_modules/@supabase/auth-js/dist/main/lib/types.js
 var require_types2 = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/types.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/lib/types.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.SIGN_OUT_SCOPES = void 0;
@@ -6308,9 +6308,9 @@ var require_types2 = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/GoTrueAdminApi.js
+// node_modules/@supabase/auth-js/dist/main/GoTrueAdminApi.js
 var require_GoTrueAdminApi = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/GoTrueAdminApi.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/GoTrueAdminApi.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var tslib_1 = (init_tslib_es6(), __toCommonJS(tslib_es6_exports));
@@ -7394,9 +7394,9 @@ var require_GoTrueAdminApi = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/local-storage.js
+// node_modules/@supabase/auth-js/dist/main/lib/local-storage.js
 var require_local_storage = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/local-storage.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/lib/local-storage.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.memoryLocalStorageAdapter = memoryLocalStorageAdapter;
@@ -7416,9 +7416,9 @@ var require_local_storage = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/locks.js
+// node_modules/@supabase/auth-js/dist/main/lib/locks.js
 var require_locks = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/locks.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/lib/locks.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.ProcessLockAcquireTimeoutError = exports.NavigatorLockAcquireTimeoutError = exports.LockAcquireTimeoutError = exports.internals = void 0;
@@ -7592,9 +7592,9 @@ var require_locks = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/polyfills.js
+// node_modules/@supabase/auth-js/dist/main/lib/polyfills.js
 var require_polyfills = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/polyfills.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/lib/polyfills.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.polyfillGlobalThis = polyfillGlobalThis;
@@ -7619,9 +7619,9 @@ var require_polyfills = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/web3/ethereum.js
+// node_modules/@supabase/auth-js/dist/main/lib/web3/ethereum.js
 var require_ethereum = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/web3/ethereum.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/lib/web3/ethereum.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getAddress = getAddress;
@@ -7697,9 +7697,9 @@ ${suffix}`;
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/webauthn.errors.js
+// node_modules/@supabase/auth-js/dist/main/lib/webauthn.errors.js
 var require_webauthn_errors = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/webauthn.errors.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/lib/webauthn.errors.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.WebAuthnUnknownError = exports.WebAuthnError = void 0;
@@ -7888,9 +7888,9 @@ var require_webauthn_errors = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/webauthn.js
+// node_modules/@supabase/auth-js/dist/main/lib/webauthn.js
 var require_webauthn = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/webauthn.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/lib/webauthn.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.WebAuthnApi = exports.DEFAULT_REQUEST_OPTIONS = exports.DEFAULT_CREATION_OPTIONS = exports.webAuthnAbortService = exports.WebAuthnAbortService = exports.identifyAuthenticationError = exports.identifyRegistrationError = exports.isWebAuthnError = exports.WebAuthnError = void 0;
@@ -8447,9 +8447,9 @@ var require_webauthn = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/GoTrueClient.js
+// node_modules/@supabase/auth-js/dist/main/GoTrueClient.js
 var require_GoTrueClient = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/GoTrueClient.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/GoTrueClient.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var tslib_1 = (init_tslib_es6(), __toCommonJS(tslib_es6_exports));
@@ -13663,9 +13663,9 @@ var require_GoTrueClient = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/AuthAdminApi.js
+// node_modules/@supabase/auth-js/dist/main/AuthAdminApi.js
 var require_AuthAdminApi = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/AuthAdminApi.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/AuthAdminApi.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var tslib_1 = (init_tslib_es6(), __toCommonJS(tslib_es6_exports));
@@ -13675,9 +13675,9 @@ var require_AuthAdminApi = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/AuthClient.js
+// node_modules/@supabase/auth-js/dist/main/AuthClient.js
 var require_AuthClient = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/AuthClient.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/AuthClient.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var tslib_1 = (init_tslib_es6(), __toCommonJS(tslib_es6_exports));
@@ -13687,9 +13687,9 @@ var require_AuthClient = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/index.js
+// node_modules/@supabase/auth-js/dist/main/index.js
 var require_main3 = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/index.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.processLock = exports.lockInternals = exports.NavigatorLockAcquireTimeoutError = exports.navigatorLock = exports.AuthClient = exports.AuthAdminApi = exports.GoTrueClient = exports.GoTrueAdminApi = void 0;
@@ -14963,9 +14963,9 @@ ${body}
   }
 });
 
-// ../KalviLearn/node_modules/ws/lib/constants.js
+// node_modules/ws/lib/constants.js
 var require_constants3 = __commonJS({
-  "../KalviLearn/node_modules/ws/lib/constants.js"(exports, module2) {
+  "node_modules/ws/lib/constants.js"(exports, module2) {
     "use strict";
     var BINARY_TYPES = ["nodebuffer", "arraybuffer", "fragments"];
     var hasBlob = typeof Blob !== "undefined";
@@ -14986,9 +14986,9 @@ var require_constants3 = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/ws/lib/buffer-util.js
+// node_modules/ws/lib/buffer-util.js
 var require_buffer_util = __commonJS({
-  "../KalviLearn/node_modules/ws/lib/buffer-util.js"(exports, module2) {
+  "node_modules/ws/lib/buffer-util.js"(exports, module2) {
     "use strict";
     var { EMPTY_BUFFER } = require_constants3();
     var FastBuffer = Buffer[Symbol.species];
@@ -15061,9 +15061,9 @@ var require_buffer_util = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/ws/lib/limiter.js
+// node_modules/ws/lib/limiter.js
 var require_limiter = __commonJS({
-  "../KalviLearn/node_modules/ws/lib/limiter.js"(exports, module2) {
+  "node_modules/ws/lib/limiter.js"(exports, module2) {
     "use strict";
     var kDone = Symbol("kDone");
     var kRun = Symbol("kRun");
@@ -15111,9 +15111,9 @@ var require_limiter = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/ws/lib/permessage-deflate.js
+// node_modules/ws/lib/permessage-deflate.js
 var require_permessage_deflate = __commonJS({
-  "../KalviLearn/node_modules/ws/lib/permessage-deflate.js"(exports, module2) {
+  "node_modules/ws/lib/permessage-deflate.js"(exports, module2) {
     "use strict";
     var zlib = __require("zlib");
     var bufferUtil = require_buffer_util();
@@ -15494,9 +15494,9 @@ var require_permessage_deflate = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/ws/lib/validation.js
+// node_modules/ws/lib/validation.js
 var require_validation = __commonJS({
-  "../KalviLearn/node_modules/ws/lib/validation.js"(exports, module2) {
+  "node_modules/ws/lib/validation.js"(exports, module2) {
     "use strict";
     var { isUtf8 } = __require("buffer");
     var { hasBlob } = require_constants3();
@@ -15695,9 +15695,9 @@ var require_validation = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/ws/lib/receiver.js
+// node_modules/ws/lib/receiver.js
 var require_receiver = __commonJS({
-  "../KalviLearn/node_modules/ws/lib/receiver.js"(exports, module2) {
+  "node_modules/ws/lib/receiver.js"(exports, module2) {
     "use strict";
     var { Writable } = __require("stream");
     var PerMessageDeflate2 = require_permessage_deflate();
@@ -16318,9 +16318,9 @@ var require_receiver = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/ws/lib/sender.js
+// node_modules/ws/lib/sender.js
 var require_sender = __commonJS({
-  "../KalviLearn/node_modules/ws/lib/sender.js"(exports, module2) {
+  "node_modules/ws/lib/sender.js"(exports, module2) {
     "use strict";
     var { Duplex } = __require("stream");
     var { randomFillSync } = __require("crypto");
@@ -16811,9 +16811,9 @@ var require_sender = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/ws/lib/event-target.js
+// node_modules/ws/lib/event-target.js
 var require_event_target = __commonJS({
-  "../KalviLearn/node_modules/ws/lib/event-target.js"(exports, module2) {
+  "node_modules/ws/lib/event-target.js"(exports, module2) {
     "use strict";
     var { kForOnEventAttribute, kListener } = require_constants3();
     var kCode = Symbol("kCode");
@@ -17040,9 +17040,9 @@ var require_event_target = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/ws/lib/extension.js
+// node_modules/ws/lib/extension.js
 var require_extension = __commonJS({
-  "../KalviLearn/node_modules/ws/lib/extension.js"(exports, module2) {
+  "node_modules/ws/lib/extension.js"(exports, module2) {
     "use strict";
     var { tokenChars } = require_validation();
     function push(dest, name, elem) {
@@ -17193,9 +17193,9 @@ var require_extension = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/ws/lib/websocket.js
+// node_modules/ws/lib/websocket.js
 var require_websocket = __commonJS({
-  "../KalviLearn/node_modules/ws/lib/websocket.js"(exports, module2) {
+  "node_modules/ws/lib/websocket.js"(exports, module2) {
     "use strict";
     var EventEmitter = __require("events");
     var https = __require("https");
@@ -18102,9 +18102,9 @@ var require_websocket = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/ws/lib/stream.js
+// node_modules/ws/lib/stream.js
 var require_stream = __commonJS({
-  "../KalviLearn/node_modules/ws/lib/stream.js"(exports, module2) {
+  "node_modules/ws/lib/stream.js"(exports, module2) {
     "use strict";
     var WebSocket3 = require_websocket();
     var { Duplex } = __require("stream");
@@ -18200,9 +18200,9 @@ var require_stream = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/ws/lib/subprotocol.js
+// node_modules/ws/lib/subprotocol.js
 var require_subprotocol = __commonJS({
-  "../KalviLearn/node_modules/ws/lib/subprotocol.js"(exports, module2) {
+  "node_modules/ws/lib/subprotocol.js"(exports, module2) {
     "use strict";
     var { tokenChars } = require_validation();
     function parse(header) {
@@ -18245,9 +18245,9 @@ var require_subprotocol = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/ws/lib/websocket-server.js
+// node_modules/ws/lib/websocket-server.js
 var require_websocket_server = __commonJS({
-  "../KalviLearn/node_modules/ws/lib/websocket-server.js"(exports, module2) {
+  "node_modules/ws/lib/websocket-server.js"(exports, module2) {
     "use strict";
     var EventEmitter = __require("events");
     var http = __require("http");
@@ -18646,7 +18646,7 @@ var require_websocket_server = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/ws/wrapper.mjs
+// node_modules/ws/wrapper.mjs
 var wrapper_exports = {};
 __export(wrapper_exports, {
   PerMessageDeflate: () => import_permessage_deflate.default,
@@ -18661,7 +18661,7 @@ __export(wrapper_exports, {
 });
 var import_stream, import_extension, import_permessage_deflate, import_receiver, import_sender, import_subprotocol, import_websocket, import_websocket_server, wrapper_default;
 var init_wrapper = __esm({
-  "../KalviLearn/node_modules/ws/wrapper.mjs"() {
+  "node_modules/ws/wrapper.mjs"() {
     import_stream = __toESM(require_stream(), 1);
     import_extension = __toESM(require_extension(), 1);
     import_permessage_deflate = __toESM(require_permessage_deflate(), 1);
@@ -18674,7 +18674,7 @@ var init_wrapper = __esm({
   }
 });
 
-// ../KalviLearn/node_modules/pyodide/pyodide.mjs
+// node_modules/pyodide/pyodide.mjs
 var pyodide_exports = {};
 __export(pyodide_exports, {
   loadPyodide: () => dt,
@@ -19037,7 +19037,7 @@ async function dt(e = {}) {
 }
 var Q, o, R, W, N, I, S, ee, te, F, v, b, E, A, re, M, f, $, x, se, B, L, w, T, _, O, pe, G, ge, Y, U;
 var init_pyodide = __esm({
-  "../KalviLearn/node_modules/pyodide/pyodide.mjs"() {
+  "node_modules/pyodide/pyodide.mjs"() {
     Q = Object.defineProperty;
     o = (e, t) => Q(e, "name", { value: t, configurable: true });
     R = ((e) => typeof __require < "u" ? __require : typeof Proxy < "u" ? new Proxy(e, { get: (t, n) => (typeof __require < "u" ? __require : t)[n] }) : e)(function(e) {
@@ -19670,7 +19670,7 @@ var init_codeRunnerCore = __esm({
 // src/server/feedbackAuth.ts
 import crypto2 from "crypto";
 
-// ../KalviLearn/node_modules/@supabase/supabase-js/dist/index.mjs
+// node_modules/@supabase/supabase-js/dist/index.mjs
 var dist_exports = {};
 __export(dist_exports, {
   FunctionRegion: () => import_functions_js.FunctionRegion,
@@ -19684,16 +19684,16 @@ __export(dist_exports, {
   createClient: () => createClient
 });
 
-// ../KalviLearn/node_modules/@supabase/supabase-js/dist/tracingRegistry.mjs
+// node_modules/@supabase/supabase-js/dist/tracingRegistry.mjs
 var EXTRACTOR_KEY = Symbol.for("@supabase/supabase-js.traceContextExtractor");
 function getTraceContextExtractor() {
   return globalThis[EXTRACTOR_KEY];
 }
 
-// ../KalviLearn/node_modules/@supabase/supabase-js/dist/index.mjs
+// node_modules/@supabase/supabase-js/dist/index.mjs
 var import_functions_js = __toESM(require_main(), 1);
 
-// ../KalviLearn/node_modules/@supabase/postgrest-js/dist/index.mjs
+// node_modules/@supabase/postgrest-js/dist/index.mjs
 var PostgrestError = class extends Error {
   /**
   * @example
@@ -23591,10 +23591,10 @@ var PostgrestClient = class PostgrestClient2 {
   }
 };
 
-// ../KalviLearn/node_modules/@supabase/supabase-js/dist/index.mjs
+// node_modules/@supabase/supabase-js/dist/index.mjs
 var import_realtime_js = __toESM(require_main2(), 1);
 
-// ../KalviLearn/node_modules/iceberg-js/dist/index.mjs
+// node_modules/iceberg-js/dist/index.mjs
 var IcebergError = class extends Error {
   constructor(message, opts) {
     super(message);
@@ -24127,7 +24127,7 @@ var IcebergRestCatalog = class {
   }
 };
 
-// ../KalviLearn/node_modules/@supabase/storage-js/dist/index.mjs
+// node_modules/@supabase/storage-js/dist/index.mjs
 function _typeof2(o2) {
   "@babel/helpers - typeof";
   return _typeof2 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(o$1) {
@@ -26945,7 +26945,7 @@ var StorageClient = class extends StorageBucketApi {
   }
 };
 
-// ../KalviLearn/node_modules/@supabase/supabase-js/dist/index.mjs
+// node_modules/@supabase/supabase-js/dist/index.mjs
 var import_auth_js = __toESM(require_main3(), 1);
 __reExport(dist_exports, __toESM(require_main2(), 1));
 __reExport(dist_exports, __toESM(require_main3(), 1));
@@ -27975,6 +27975,30 @@ async function authenticateFeedbackRequest(authHeader) {
         }
       };
     }
+  }
+  const jwtParts = token.split(".");
+  if (jwtParts.length !== 3 || !jwtParts[0] || !jwtParts[1] || !jwtParts[2]) {
+    return {
+      authenticated: false,
+      statusCode: 401,
+      error: "Invalid or malformed authentication token format."
+    };
+  }
+  try {
+    const header = JSON.parse(Buffer.from(jwtParts[0], "base64url").toString("utf8"));
+    if (header && (header.alg === "none" || !header.alg)) {
+      return {
+        authenticated: false,
+        statusCode: 401,
+        error: "Unsigned authentication tokens are strictly forbidden."
+      };
+    }
+  } catch {
+    return {
+      authenticated: false,
+      statusCode: 401,
+      error: "Invalid authentication token header encoding."
+    };
   }
   if (CONFIG_ERROR) {
     return {
@@ -70785,6 +70809,30 @@ for (const [topicId, questions] of Object.entries(HIDDEN_BY_TOPIC)) {
   }
 }
 
+// src/lib/featureFlags.ts
+var practiceArchiveEnabledOverride = null;
+function isPracticeArchiveEnabled() {
+  if (practiceArchiveEnabledOverride !== null) {
+    return practiceArchiveEnabledOverride;
+  }
+  if (typeof process !== "undefined" && process.env) {
+    if (process.env.PRACTICE_ARCHIVE_ENABLED !== void 0) {
+      return process.env.PRACTICE_ARCHIVE_ENABLED === "true";
+    }
+    if (process.env.VITE_PRACTICE_ARCHIVE_ENABLED !== void 0) {
+      return process.env.VITE_PRACTICE_ARCHIVE_ENABLED === "true";
+    }
+  }
+  if (typeof import.meta !== "undefined" && import.meta.env) {
+    const viteVal = import.meta.env.VITE_PRACTICE_ARCHIVE_ENABLED || import.meta.env.PRACTICE_ARCHIVE_ENABLED;
+    if (viteVal !== void 0) {
+      return viteVal === "true" || viteVal === true;
+    }
+  }
+  return false;
+}
+var PRACTICE_ARCHIVE_ENABLED = isPracticeArchiveEnabled();
+
 // src/server/judge/testRepository.ts
 var customBank = {};
 function registerCustomSuite(slug, suite) {
@@ -70793,663 +70841,17 @@ function registerCustomSuite(slug, suite) {
 function unregisterCustomSuite(slug) {
   delete customBank[slug];
 }
-
-// src/server/sandboxHost.ts
-import { fork } from "node:child_process";
-import { existsSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-var HARD_TIMEOUT_MS = 1e4;
-var HEAP_MB = 192;
-var PYTHON_MAX_RUNS = 200;
-var PYTHON_MAX_HEAP_MB = 150;
-var PYTHON_MAX_RSS_MB = 350;
-var pythonWorker = null;
-var pythonLock = false;
-var pythonWaiters = [];
-function killPythonWorker() {
-  if (pythonWorker) {
-    try {
-      if (pythonWorker.child.exitCode === null && !pythonWorker.child.killed) {
-        pythonWorker.child.kill("SIGKILL");
-      }
-    } catch {
-    }
-    pythonWorker = null;
+var judgeSuiteCache = /* @__PURE__ */ new Map();
+var JUDGE_CACHE_TTL_MS = 60 * 1e3;
+function invalidateJudgeSuiteCache(slugOrId) {
+  if (slugOrId) {
+    const raw = slugOrId.trim();
+    judgeSuiteCache.delete(raw);
+    const normalized = raw.startsWith("practice:") ? raw.slice("practice:".length) : raw.startsWith("coding:") ? raw.slice("coding:".length) : raw;
+    judgeSuiteCache.delete(normalized);
+  } else {
+    judgeSuiteCache.clear();
   }
-}
-async function acquirePythonLock() {
-  if (!pythonLock) {
-    pythonLock = true;
-    return;
-  }
-  await new Promise((resolve) => pythonWaiters.push(resolve));
-  pythonLock = true;
-}
-function releasePythonLock() {
-  pythonLock = false;
-  const next = pythonWaiters.shift();
-  if (next) next();
-}
-function exists(name) {
-  try {
-    const file = fileURLToPath(new URL(name, import.meta.url));
-    return existsSync(file) ? file : null;
-  } catch {
-    return null;
-  }
-}
-function resolveEntry() {
-  const fromDevServer = process.env.KALVI_SANDBOX_ENTRY;
-  if (fromDevServer && existsSync(fromDevServer)) return { file: fromDevServer, compiled: true };
-  const sibling = exists("./_sandbox-worker.mjs");
-  if (sibling) return { file: sibling, compiled: true };
-  const underTsx = process.execArgv.some((arg) => arg.includes("tsx"));
-  const source = exists("./sandboxWorker.ts");
-  if (underTsx && source) return { file: source, compiled: false };
-  return null;
-}
-function getOrCreatePythonWorker(entry) {
-  if (pythonWorker && pythonWorker.entryFile === entry.file && !pythonWorker.child.killed && pythonWorker.child.exitCode === null && pythonWorker.child.connected) {
-    return pythonWorker.child;
-  }
-  killPythonWorker();
-  const execArgv = entry.compiled ? [] : [...process.execArgv];
-  execArgv.push(`--max-old-space-size=${HEAP_MB}`, "--disallow-code-generation-from-strings");
-  const child = fork(entry.file, [], {
-    env: {},
-    execArgv,
-    stdio: ["ignore", "ignore", "ignore", "ipc"],
-    serialization: "json"
-  });
-  child.on("error", (err) => {
-    console.error("[sandboxHost] python worker process error:", err);
-  });
-  child.unref();
-  pythonWorker = { child, entryFile: entry.file, runCount: 0 };
-  return child;
-}
-function runPythonJob(entry, job, onCase) {
-  return new Promise((resolve) => {
-    const child = getOrCreatePythonWorker(entry);
-    const currentState = pythonWorker;
-    let settled = false;
-    let gotResult = false;
-    const completed = [];
-    const cleanup = () => {
-      clearTimeout(timer);
-      child.removeListener("message", onMessage);
-      child.removeListener("error", onError);
-      child.removeListener("exit", onExit);
-    };
-    const finish = (outcome) => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      resolve(outcome);
-    };
-    const failed = (reason, message) => {
-      killPythonWorker();
-      finish({ kind: "sandbox_failed", reason, message, completed: [...completed] });
-    };
-    const timer = setTimeout(() => failed("timeout", "Time Limit Exceeded"), HARD_TIMEOUT_MS);
-    const onMessage = (msg) => {
-      if (msg?.type === "case" && typeof msg.index === "number" && msg.result) {
-        const caseResult = msg.result;
-        completed[msg.index] = caseResult;
-        onCase?.(msg.index, caseResult);
-        return;
-      }
-      if (msg?.type === "done" && msg.result) {
-        gotResult = true;
-        if (currentState) {
-          currentState.runCount++;
-          const heapMb = (msg.memory?.heapUsed || 0) / (1024 * 1024);
-          const rssMb = (msg.memory?.rss || 0) / (1024 * 1024);
-          if (currentState.runCount >= PYTHON_MAX_RUNS || heapMb > PYTHON_MAX_HEAP_MB || rssMb > PYTHON_MAX_RSS_MB) {
-            killPythonWorker();
-          }
-        }
-        finish(msg.result);
-      }
-    };
-    const onError = () => {
-      failed("crash", "Runtime Error: the program terminated abnormally");
-    };
-    const onExit = (code, signal) => {
-      if (gotResult) return;
-      if (code === 134 || signal === "SIGABRT" || signal === "SIGKILL") {
-        failed("memory", "Memory Limit Exceeded");
-      } else {
-        failed("crash", "Runtime Error: the program terminated abnormally");
-      }
-    };
-    child.on("message", onMessage);
-    child.once("error", onError);
-    child.once("exit", onExit);
-    try {
-      child.send(job);
-    } catch {
-      failed("crash", "Runtime Error: failed to dispatch job to sandbox worker");
-    }
-  });
-}
-function runEphemeralJob(entry, job, onCase) {
-  return new Promise((resolve) => {
-    const execArgv = entry.compiled ? [] : [...process.execArgv];
-    execArgv.push(`--max-old-space-size=${HEAP_MB}`, "--disallow-code-generation-from-strings");
-    const child = fork(entry.file, [], {
-      env: {},
-      execArgv,
-      stdio: ["ignore", "ignore", "ignore", "ipc"],
-      serialization: "json"
-    });
-    let settled = false;
-    let gotResult = false;
-    const completed = [];
-    const finish = (outcome) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      try {
-        if (child.exitCode === null && !child.killed) child.kill("SIGKILL");
-      } catch {
-      }
-      resolve(outcome);
-    };
-    const failed = (reason, message) => {
-      try {
-        if (child.exitCode === null && !child.killed) child.kill("SIGKILL");
-      } catch {
-      }
-      finish({ kind: "sandbox_failed", reason, message, completed: [...completed] });
-    };
-    const timer = setTimeout(() => failed("timeout", "Time Limit Exceeded"), HARD_TIMEOUT_MS);
-    child.on("message", (msg) => {
-      if (msg?.type === "case" && typeof msg.index === "number" && msg.result) {
-        const caseResult = msg.result;
-        completed[msg.index] = caseResult;
-        onCase?.(msg.index, caseResult);
-        return;
-      }
-      if (msg?.type === "done" && msg.result) {
-        gotResult = true;
-        finish(msg.result);
-      }
-    });
-    child.once("error", () => failed("crash", "Runtime Error: the program terminated abnormally"));
-    child.once("exit", (code, signal) => {
-      if (gotResult) return;
-      if (code === 134 || signal === "SIGABRT" || signal === "SIGKILL") {
-        failed("memory", "Memory Limit Exceeded");
-      } else {
-        failed("crash", "Runtime Error: the program terminated abnormally");
-      }
-    });
-    try {
-      child.send(job);
-    } catch {
-      failed("crash", "Runtime Error: failed to dispatch job to sandbox worker");
-    }
-  });
-}
-async function runInSandbox(job, onCase) {
-  const entry = resolveEntry();
-  if (!entry) {
-    if (process.env.NODE_ENV === "production" && process.env.SANDBOX_ALLOW_INPROCESS !== "1") {
-      console.error("[sandbox] child entry not found; refusing to execute submitted code in-process");
-      return { kind: "sandbox_failed", reason: "unavailable", message: "Code execution is temporarily unavailable." };
-    }
-    console.warn("[sandbox] no child entry available outside production; executing in-process (development only)");
-    const { runSubmissionJob: runSubmissionJob2 } = await Promise.resolve().then(() => (init_codeRunnerCore(), codeRunnerCore_exports));
-    return await runSubmissionJob2(job, onCase);
-  }
-  const isPython = job.language.toLowerCase() === "python";
-  if (isPython) {
-    await acquirePythonLock();
-    try {
-      return await runPythonJob(entry, job, onCase);
-    } finally {
-      releasePythonLock();
-    }
-  }
-  return await runEphemeralJob(entry, job, onCase);
-}
-
-// src/server/judge/native.ts
-import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, rmSync, existsSync as existsSync2 } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-var OUTPUT_CAP = 1 << 20;
-var CONCURRENCY = 4;
-function timeLimitMs(language) {
-  const base = Number(process.env.NATIVE_JUDGE_TIME_LIMIT_MS || 3e3);
-  return language === "java" ? base + 2e3 : base;
-}
-function childEnv() {
-  const keep = ["PATH", "Path", "SystemRoot", "SYSTEMROOT", "windir", "TEMP", "TMP", "JAVA_HOME", "LANG"];
-  const env = {};
-  for (const k2 of keep) if (process.env[k2]) env[k2] = process.env[k2];
-  env.PYTHONIOENCODING = "utf-8";
-  env.PYTHONDONTWRITEBYTECODE = "1";
-  return env;
-}
-var runtimeCache = /* @__PURE__ */ new Map();
-function probe(candidates, args) {
-  for (const cmd of candidates) {
-    try {
-      const r = spawnSync(cmd, args, { stdio: "pipe", timeout: 8e3, env: childEnv() });
-      if (r.status === 0 && /\d+\.\d+/.test(`${r.stdout}${r.stderr}`)) return cmd;
-    } catch {
-    }
-  }
-  return null;
-}
-function runtime(tool) {
-  if (!runtimeCache.has(tool)) {
-    const found = tool === "python" ? probe(process.platform === "win32" ? ["python", "py", "python3"] : ["python3", "python"], ["--version"]) : tool === "java" ? probe(["java"], ["-version"]) : tool === "javac" ? probe(["javac"], ["-version"]) : probe(["g++"], ["--version"]);
-    runtimeCache.set(tool, found);
-  }
-  return runtimeCache.get(tool) ?? null;
-}
-function nativeLanguage(language) {
-  const l = (language || "").toLowerCase();
-  if (l === "python" || l === "py") return "python";
-  if (l === "java") return "java";
-  if (l === "cpp" || l === "c++") return "cpp";
-  return null;
-}
-function nativeEnabled() {
-  if (process.env.KALVI_NATIVE_JUDGE === "0") return false;
-  if (process.env.KALVI_NATIVE_JUDGE === "1") return true;
-  return process.env.NODE_ENV !== "production";
-}
-function nativeAvailable(language) {
-  const lang = nativeLanguage(language);
-  if (!lang || !nativeEnabled()) return false;
-  if (lang === "python") return !!runtime("python");
-  if (lang === "java") return !!runtime("java") && !!runtime("javac");
-  return !!runtime("g++");
-}
-function exec(cmd, args, cwd, stdin, limitMs) {
-  return new Promise((resolve) => {
-    const t0 = Date.now();
-    let stdout = "";
-    let stderr = "";
-    let timedOut = false;
-    let overflow = false;
-    let child;
-    try {
-      child = spawn(cmd, args, { cwd, env: childEnv(), windowsHide: true });
-    } catch (err) {
-      return resolve({ code: -1, stdout: "", stderr: String(err), timedOut: false, overflow: false, ms: 0 });
-    }
-    const timer = setTimeout(() => {
-      timedOut = true;
-      child.kill("SIGKILL");
-    }, limitMs);
-    const cap = (which) => (d) => {
-      if (which === "out") stdout += d;
-      else stderr += d;
-      if (stdout.length > OUTPUT_CAP || stderr.length > OUTPUT_CAP) {
-        overflow = true;
-        child.kill("SIGKILL");
-      }
-    };
-    child.stdout.on("data", cap("out"));
-    child.stderr.on("data", cap("err"));
-    child.stdin.on("error", () => {
-    });
-    child.stdin.end(stdin);
-    child.on("error", (err) => {
-      clearTimeout(timer);
-      resolve({ code: -1, stdout, stderr: String(err), timedOut, overflow, ms: Date.now() - t0 });
-    });
-    child.on("close", (code) => {
-      clearTimeout(timer);
-      resolve({ code, stdout: stdout.replace(/\r\n/g, "\n"), stderr, timedOut, overflow, ms: Date.now() - t0 });
-    });
-  });
-}
-function tidy(stderr, dir) {
-  const lines = stderr.split(dir).join("").replace(/\r\n/g, "\n").trim().split("\n");
-  return lines.slice(-4).join("\n");
-}
-function javaMainClass(code) {
-  return code.match(/public\s+(?:final\s+)?class\s+([A-Za-z_$][\w$]*)/)?.[1] || "Main";
-}
-var nativeEngine = {
-  name: "native",
-  async run(job, onCase) {
-    const lang = nativeLanguage(job.language);
-    if (!lang || !nativeAvailable(job.language)) return { kind: "unavailable", message: "Code execution is temporarily unavailable." };
-    const dir = mkdtempSync(join(tmpdir(), "kalvi-judge-"));
-    try {
-      let cmd;
-      let args;
-      if (lang === "python") {
-        writeFileSync(join(dir, "main.py"), job.code);
-        cmd = runtime("python");
-        args = ["-I", "main.py"];
-      } else if (lang === "java") {
-        const cls = javaMainClass(job.code);
-        writeFileSync(join(dir, `${cls}.java`), job.code);
-        const c = await exec(runtime("javac"), ["-encoding", "UTF-8", "-nowarn", `${cls}.java`], dir, "", 3e4);
-        if (c.code !== 0) return { kind: "compile_error", error: tidy(c.stderr || c.stdout || "Compilation Error", dir) };
-        cmd = runtime("java");
-        args = ["-Xmx128m", "-Xss8m", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-Dfile.encoding=UTF-8", "-cp", ".", cls];
-      } else {
-        writeFileSync(join(dir, "main.cpp"), job.code);
-        const exe = process.platform === "win32" ? "main.exe" : "main";
-        const c = await exec(runtime("g++"), ["-std=c++17", "-O2", "-o", exe, "main.cpp"], dir, "", 3e4);
-        if (c.code !== 0 || !existsSync2(join(dir, exe))) return { kind: "compile_error", error: tidy(c.stderr || "Compilation Error", dir) };
-        cmd = join(dir, exe);
-        args = [];
-      }
-      const limit = timeLimitMs(lang);
-      const classify = (r) => {
-        if (r.timedOut) return { output: r.stdout, kind: "timeout", error: "Time Limit Exceeded", ms: r.ms };
-        if (r.overflow) return { output: "", kind: "runtime_error", error: "Output Limit Exceeded", ms: r.ms };
-        if (r.code !== 0) {
-          const memory = /MemoryError|OutOfMemoryError|bad_alloc/.test(r.stderr);
-          return { output: r.stdout, kind: memory ? "memory" : "runtime_error", error: tidy(r.stderr, dir) || `Exited with code ${r.code}`, ms: r.ms };
-        }
-        return { output: r.stdout, kind: "ok", ms: r.ms };
-      };
-      const results = new Array(job.inputs.length);
-      const record = (i, result) => {
-        results[i] = result;
-        onCase?.(i, result);
-      };
-      if (!job.inputs.length) return { kind: "ran", cases: [] };
-      const r0 = await exec(cmd, args, dir, job.inputs[0], limit);
-      if (lang === "python" && r0.code !== 0 && /^\s*(SyntaxError|IndentationError|TabError)\b/m.test(r0.stderr)) {
-        return { kind: "compile_error", error: tidy(r0.stderr, dir) };
-      }
-      record(0, classify(r0));
-      let next = 1;
-      const worker = async () => {
-        while (next < job.inputs.length) {
-          const i = next++;
-          record(i, classify(await exec(cmd, args, dir, job.inputs[i], limit)));
-        }
-      };
-      await Promise.all(Array.from({ length: Math.min(CONCURRENCY, job.inputs.length - 1) }, worker));
-      return { kind: "ran", cases: results };
-    } finally {
-      rmSync(dir, {
-        recursive: true,
-        force: true,
-        maxRetries: 5,
-        retryDelay: 100
-      });
-    }
-  }
-};
-
-// src/server/judge/engines.ts
-function classifyLocal(error) {
-  if (!error) return "ok";
-  if (/time limit exceeded/i.test(error)) return "timeout";
-  if (/memory limit exceeded/i.test(error)) return "memory";
-  return "runtime_error";
-}
-var isSyntaxError = (error) => !!error && (error.includes("SyntaxError") || /syntax error|compilation error/i.test(error));
-var localEngine = {
-  name: "local",
-  async run(job, onCase) {
-    let compileError = null;
-    const outcome = await runInSandbox(job, (index, r) => {
-      if (index === 0 && isSyntaxError(r.error)) compileError = r.error || "Compilation Error";
-      if (compileError) return;
-      onCase?.(index, { output: r.output, error: r.error, ms: r.ms, kind: classifyLocal(r.error) });
-    });
-    if (outcome.kind === "precheck_failed") return { kind: "compile_error", error: outcome.error };
-    if (outcome.kind === "sandbox_failed" && outcome.reason === "unavailable") return { kind: "unavailable", message: outcome.message };
-    if (outcome.kind === "ran") {
-      const first = outcome.cases[0];
-      if (first && isSyntaxError(first.error)) return { kind: "compile_error", error: first.error || "Compilation Error" };
-      return { kind: "ran", cases: outcome.cases.map((c) => ({ output: c.output, error: c.error, ms: c.ms, kind: classifyLocal(c.error) })) };
-    }
-    const done = outcome.completed || [];
-    const failKind = outcome.reason === "memory" ? "memory" : outcome.reason === "timeout" ? "timeout" : "runtime_error";
-    const cases = job.inputs.map((_2, i) => {
-      const c = done[i];
-      if (c) return { output: c.output, error: c.error, ms: c.ms, kind: classifyLocal(c.error) };
-      const failedCase = { output: "", error: outcome.message, ms: 0, kind: failKind };
-      onCase?.(i, failedCase);
-      return failedCase;
-    });
-    return { kind: "ran", cases };
-  }
-};
-var DEFAULT_LANGUAGE_IDS = { python: 71, java: 62, cpp: 54, nodejs: 63 };
-function languageIds() {
-  try {
-    const custom = process.env.JUDGE0_LANGUAGE_IDS ? JSON.parse(process.env.JUDGE0_LANGUAGE_IDS) : {};
-    return { ...DEFAULT_LANGUAGE_IDS, ...custom };
-  } catch {
-    return DEFAULT_LANGUAGE_IDS;
-  }
-}
-function normalizeJudgeLanguage(raw) {
-  const l = (raw || "").toLowerCase();
-  if (l === "python" || l === "py") return "python";
-  if (l === "java") return "java";
-  if (l === "cpp" || l === "c++") return "cpp";
-  if (l === "nodejs" || l === "node" || l === "javascript" || l === "js") return "nodejs";
-  return null;
-}
-var b64 = (s) => Buffer.from(s, "utf8").toString("base64");
-var unb64 = (s) => s ? Buffer.from(s, "base64").toString("utf8") : "";
-function judge0Configured() {
-  return !!process.env.JUDGE0_URL;
-}
-function judge0Headers() {
-  const headers = { "Content-Type": "application/json" };
-  const token = process.env.JUDGE0_AUTH_TOKEN;
-  if (token) headers[process.env.JUDGE0_AUTH_HEADER || "X-Auth-Token"] = token;
-  if (process.env.JUDGE0_RAPIDAPI_HOST) headers["X-RapidAPI-Host"] = process.env.JUDGE0_RAPIDAPI_HOST;
-  return headers;
-}
-var sleep2 = (ms) => new Promise((r) => setTimeout(r, ms));
-var judge0Engine = {
-  name: "judge0",
-  async run(job, onCase) {
-    const base = (process.env.JUDGE0_URL || "").replace(/\/+$/, "");
-    const language = normalizeJudgeLanguage(job.language);
-    const languageId = language ? languageIds()[language] : void 0;
-    if (!base || !languageId) return { kind: "unavailable", message: "Code execution is temporarily unavailable." };
-    const deadline = Date.now() + Number(process.env.JUDGE0_DEADLINE_MS || 9e3);
-    const cpu = Number(process.env.JUDGE0_CPU_TIME_LIMIT || 2);
-    const headers = judge0Headers();
-    let tokens;
-    try {
-      const res = await fetch(`${base}/submissions/batch?base64_encoded=true`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          submissions: job.inputs.map((input) => ({
-            language_id: languageId,
-            source_code: b64(job.code),
-            stdin: b64(input),
-            cpu_time_limit: cpu,
-            wall_time_limit: cpu * 3,
-            memory_limit: 256e3
-          }))
-        }),
-        signal: AbortSignal.timeout(Math.max(1e3, deadline - Date.now()))
-      });
-      if (!res.ok) throw new Error(`judge0 batch create HTTP ${res.status}`);
-      const created = await res.json();
-      if (!Array.isArray(created) || created.length !== job.inputs.length || created.some((c) => !c.token)) {
-        throw new Error("judge0 batch create returned an unexpected payload");
-      }
-      tokens = created.map((c) => c.token);
-    } catch (err) {
-      console.error("[judge0] submit failed:", err instanceof Error ? err.message : err);
-      return { kind: "unavailable", message: "Code execution is temporarily unavailable." };
-    }
-    const results = Array.from({ length: tokens.length }, () => void 0);
-    let compileError = null;
-    let delay = 250;
-    while (results.some((r) => r === void 0) && !compileError) {
-      if (Date.now() > deadline) {
-        console.error("[judge0] deadline exceeded while polling");
-        return { kind: "unavailable", message: "The judge took too long to respond. Please try again." };
-      }
-      await sleep2(delay);
-      delay = Math.min(delay * 1.5, 1e3);
-      let submissions;
-      try {
-        const res = await fetch(
-          `${base}/submissions/batch?tokens=${tokens.join(",")}&base64_encoded=true&fields=token,status,stdout,stderr,compile_output,message,time`,
-          { headers, signal: AbortSignal.timeout(Math.max(1e3, deadline - Date.now())) }
-        );
-        if (!res.ok) throw new Error(`judge0 poll HTTP ${res.status}`);
-        submissions = (await res.json()).submissions || [];
-      } catch (err) {
-        console.error("[judge0] poll failed:", err instanceof Error ? err.message : err);
-        return { kind: "unavailable", message: "Code execution is temporarily unavailable." };
-      }
-      for (const sub of submissions) {
-        const index = tokens.indexOf(sub.token);
-        if (index < 0 || results[index] || !sub.status || sub.status.id <= 2) continue;
-        const id = sub.status.id;
-        const ms = Math.round(Number(sub.time || 0) * 1e3);
-        if (id === 6) {
-          compileError = unb64(sub.compile_output) || "Compilation Error";
-          break;
-        }
-        let caseResult;
-        if (id === 3 || id === 4) caseResult = { output: unb64(sub.stdout), kind: "ok", ms };
-        else if (id === 5) caseResult = { output: unb64(sub.stdout), kind: "timeout", error: "Time Limit Exceeded", ms };
-        else if (id >= 7 && id <= 12) {
-          const stderr = unb64(sub.stderr);
-          const memory = /memory|MemoryError|OutOfMemory|bad_alloc/i.test(stderr);
-          caseResult = {
-            output: unb64(sub.stdout),
-            kind: memory ? "memory" : "runtime_error",
-            error: (stderr || sub.status.description || "Runtime Error").trim().split("\n").slice(-3).join("\n"),
-            ms
-          };
-        } else {
-          console.error("[judge0] internal status", id, sub.status.description);
-          return { kind: "unavailable", message: "The judge encountered an internal error. Please try again." };
-        }
-        results[index] = caseResult;
-        onCase?.(index, caseResult);
-      }
-    }
-    if (compileError) return { kind: "compile_error", error: compileError.trim() };
-    return { kind: "ran", cases: results };
-  }
-};
-function selectEngine(language) {
-  if (judge0Configured()) return judge0Engine;
-  if (nativeAvailable(language)) return nativeEngine;
-  return localEngine;
-}
-
-// src/lib/judge/compare.ts
-function normalizeOutput(text) {
-  if (!text) return "";
-  return text.replace(/\r\n?/g, "\n").split("\n").map((line) => line.replace(/[ \t]+$/, "")).join("\n").trim();
-}
-var DECIMAL = /^[+-]?(\d+\.\d*|\.\d+)([eE][+-]?\d+)?$/;
-var NUMBER = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/;
-function tokensEqualWithTolerance(actual, expected) {
-  const a = actual.split(/(\s+)/);
-  const e = expected.split(/(\s+)/);
-  if (a.length !== e.length) return false;
-  for (let i = 0; i < e.length; i++) {
-    if (a[i] === e[i]) continue;
-    if (/^\s+$/.test(e[i]) || /^\s+$/.test(a[i])) return false;
-    if (!DECIMAL.test(e[i]) || !NUMBER.test(a[i])) return false;
-    const x2 = Number(a[i]);
-    const y = Number(e[i]);
-    if (!Number.isFinite(x2) || !Number.isFinite(y)) return false;
-    if (Math.abs(x2 - y) > 1e-6 * Math.max(1, Math.abs(y))) return false;
-  }
-  return true;
-}
-function parseJsonLenient(text) {
-  const trimmed = text.trim();
-  if (!trimmed) return { ok: false };
-  try {
-    return { ok: true, value: JSON.parse(trimmed) };
-  } catch {
-    try {
-      const fixed = trimmed.replace(/\bTrue\b/g, "true").replace(/\bFalse\b/g, "false").replace(/\bNone\b/g, "null");
-      return { ok: true, value: JSON.parse(fixed) };
-    } catch {
-      return { ok: false };
-    }
-  }
-}
-function jsonValuesMatch(a, e) {
-  if (a === e) return true;
-  if (a === null || e === null || a === void 0 || e === void 0) return a === e;
-  if (typeof a === "number" && typeof e === "number") {
-    if (Number.isInteger(e) && Number.isInteger(a)) return a === e;
-    return Math.abs(a - e) <= 1e-6 * Math.max(1, Math.abs(e));
-  }
-  if (typeof a !== typeof e) return false;
-  if (Array.isArray(e)) {
-    if (!Array.isArray(a)) return false;
-    if (a.length !== e.length) return false;
-    for (let i = 0; i < e.length; i++) {
-      if (!jsonValuesMatch(a[i], e[i])) return false;
-    }
-    return true;
-  }
-  if (typeof e === "object" && typeof a === "object") {
-    const keysE = Object.keys(e).sort();
-    const keysA = Object.keys(a).sort();
-    if (keysE.length !== keysA.length) return false;
-    for (let i = 0; i < keysE.length; i++) {
-      if (keysE[i] !== keysA[i]) return false;
-      const key = keysE[i];
-      if (!jsonValuesMatch(a[key], e[key])) {
-        return false;
-      }
-    }
-    return true;
-  }
-  return a === e;
-}
-function outputsMatch(actual, expected) {
-  const a = normalizeOutput(actual);
-  const e = normalizeOutput(expected);
-  if (a === e) return true;
-  const parsedE = parseJsonLenient(e);
-  if (parsedE.ok && typeof parsedE.value !== "string" && typeof parsedE.value !== "number") {
-    const parsedA = parseJsonLenient(a);
-    if (parsedA.ok) {
-      return jsonValuesMatch(parsedA.value, parsedE.value);
-    }
-  } else if (parsedE.ok && typeof parsedE.value === "string") {
-    const parsedA = parseJsonLenient(a);
-    if (parsedA.ok && typeof parsedA.value === "string" && parsedA.value === parsedE.value) {
-      return true;
-    }
-    if (a === parsedE.value) {
-      return true;
-    }
-  }
-  if (!/\d\.\d/.test(e)) return false;
-  return tokensEqualWithTolerance(a, e);
-}
-
-// src/server/judge/questionId.ts
-function normalizeLanguage(raw) {
-  if (typeof raw !== "string") return null;
-  const l = raw.trim().toLowerCase();
-  if (l === "javascript" || l === "js" || l === "node" || l === "nodejs") return "nodejs";
-  if (l === "java") return "java";
-  if (l === "cpp" || l === "c++") return "cpp";
-  if (l === "python" || l === "py") return "python";
-  return null;
 }
 
 // src/data/problems.json
@@ -71463,6 +70865,92 @@ var problems_default = [
     problems: [
       {
         order: 1,
+        id: "prob-finding-runner-up-leaderboard",
+        learningUnitId: "prob-finding-runner-up-leaderboard",
+        globalNumber: 1,
+        title: "Finding the Runner-Up on the Leaderboard",
+        concept: "Finding the Runner-Up on the Leaderboard",
+        variant: "Standard",
+        subdivision: "Subdivision 1.1 \u2014 Variables, Operators, and Conditional Logic",
+        slug: "finding-the-runner-up-on-the-leaderboard",
+        difficulty: "Easy",
+        description: "A university sports day stores the scores of n participants in a list. The champion has the highest score, but the runner-up must have the second-highest distinct score. Repeated occurrences of the highest score do not count as the runner-up.\n\nFind and print the runner-up score. It is guaranteed that there are at least two distinct scores.",
+        inputFormat: "The first line contains an integer n, the number of participants.\n\nThe second line contains n space-separated integers, the participants' scores.",
+        outputFormat: "Print a single integer: the second-highest distinct score.",
+        constraints: "- 2 \u2264 n \u2264 100\n- -100 \u2264 score \u2264 100\n- There are at least two distinct scores.",
+        explanation: "The highest score is 6. After ignoring every occurrence of 6, the next highest distinct score is 5.",
+        exampleExplanation: "The highest score is 6. After ignoring every occurrence of 6, the next highest distinct score is 5.",
+        examples: [
+          {
+            input: "5\n2 3 6 6 5",
+            output: "5",
+            explanation: "The highest score is 6. After ignoring every occurrence of 6, the next highest distinct score is 5."
+          },
+          {
+            input: "6\n10 20 9 10 20 8",
+            output: "10",
+            explanation: "The distinct scores are 8, 9, 10, 20. The highest is 20, and the second-highest distinct score is 10."
+          }
+        ],
+        starterCodes: {
+          python: '# Language: Python 3\nimport sys\n\ndef solve():\n    input_data = sys.stdin.read().split()\n    if not input_data:\n        return\n    n = int(input_data[0])\n    scores = [int(x) for x in input_data[1:n+1]]\n    # Write your solution here\n    pass\n\nif __name__ == "__main__":\n    solve()\n',
+          javascript: '// Language: JavaScript (Node.js)\nconst fs = require("fs");\n\nfunction solve() {\n    const input = fs.readFileSync(0, "utf-8").trim().split(/\\s+/);\n    if (!input || input.length < 2) return;\n    const n = parseInt(input[0], 10);\n    const scores = input.slice(1, n + 1).map(Number);\n    // Write your solution here\n}\n\nsolve();\n',
+          cpp: "// Language: C++ (g++)\n#include <iostream>\n#include <vector>\n#include <algorithm>\nusing namespace std;\n\nint main() {\n    ios_base::sync_with_stdio(false);\n    cin.tie(NULL);\n    int n;\n    if (!(cin >> n)) return 0;\n    vector<int> scores(n);\n    for (int i = 0; i < n; i++) cin >> scores[i];\n    // Write your solution here\n    return 0;\n}\n",
+          java: "// Language: Java (OpenJDK)\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        if (!scanner.hasNextInt()) return;\n        int n = scanner.nextInt();\n        int[] scores = new int[n];\n        for (int i = 0; i < n; i++) {\n            scores[i] = scanner.nextInt();\n        }\n        // Write your solution here\n        scanner.close();\n    }\n}\n"
+        },
+        testCases: [
+          {
+            testIndex: 1,
+            input: "5\n2 3 6 6 5",
+            expectedOutput: "5",
+            isHidden: false
+          },
+          {
+            testIndex: 2,
+            input: "6\n10 20 9 10 20 8",
+            expectedOutput: "10",
+            isHidden: false
+          },
+          {
+            testIndex: 3,
+            input: "2\n-1 0",
+            expectedOutput: "-1",
+            isHidden: false
+          },
+          {
+            testIndex: 4,
+            isHidden: true
+          },
+          {
+            testIndex: 5,
+            isHidden: true
+          },
+          {
+            testIndex: 6,
+            isHidden: true
+          },
+          {
+            testIndex: 7,
+            isHidden: true
+          },
+          {
+            testIndex: 8,
+            isHidden: true
+          },
+          {
+            testIndex: 9,
+            isHidden: true
+          },
+          {
+            testIndex: 10,
+            isHidden: true
+          }
+        ],
+        isActive: true,
+        canonicalProblemId: null
+      },
+      {
+        order: 2,
         id: "belt-1-q1-arithmetic-check-v1",
         learningUnitId: "belt-1-q1-arithmetic-check-v1",
         globalNumber: 1,
@@ -71548,7 +71036,7 @@ var problems_default = [
         canonicalProblemId: null
       },
       {
-        order: 2,
+        order: 3,
         id: "belt-1-q2-absolute-difference-v1",
         learningUnitId: "belt-1-q2-absolute-difference-v1",
         globalNumber: 2,
@@ -71634,7 +71122,7 @@ var problems_default = [
         canonicalProblemId: null
       },
       {
-        order: 3,
+        order: 4,
         id: "belt-1-q3-largest-of-three-v1",
         learningUnitId: "belt-1-q3-largest-of-three-v1",
         globalNumber: 3,
@@ -71720,7 +71208,7 @@ var problems_default = [
         canonicalProblemId: null
       },
       {
-        order: 4,
+        order: 5,
         id: "belt-1-q4-middle-value-v1",
         learningUnitId: "belt-1-q4-middle-value-v1",
         globalNumber: 4,
@@ -71806,7 +71294,7 @@ var problems_default = [
         canonicalProblemId: null
       },
       {
-        order: 5,
+        order: 6,
         id: "belt-1-q5-divisibility-report-v1",
         learningUnitId: "belt-1-q5-divisibility-report-v1",
         globalNumber: 5,
@@ -71892,7 +71380,7 @@ var problems_default = [
         canonicalProblemId: null
       },
       {
-        order: 6,
+        order: 7,
         id: "belt-1-q6-sign-product-v1",
         learningUnitId: "belt-1-q6-sign-product-v1",
         globalNumber: 6,
@@ -71978,7 +71466,7 @@ var problems_default = [
         canonicalProblemId: null
       },
       {
-        order: 7,
+        order: 8,
         id: "belt-1-q7-range-membership-v1",
         learningUnitId: "belt-1-q7-range-membership-v1",
         globalNumber: 7,
@@ -72064,7 +71552,7 @@ var problems_default = [
         canonicalProblemId: null
       },
       {
-        order: 8,
+        order: 9,
         id: "belt-1-q8-piecewise-fare-v1",
         learningUnitId: "belt-1-q8-piecewise-fare-v1",
         globalNumber: 8,
@@ -72150,7 +71638,7 @@ var problems_default = [
         canonicalProblemId: null
       },
       {
-        order: 9,
+        order: 10,
         id: "belt-1-q9-operator-precedence-v1",
         learningUnitId: "belt-1-q9-operator-precedence-v1",
         globalNumber: 9,
@@ -72236,7 +71724,7 @@ var problems_default = [
         canonicalProblemId: null
       },
       {
-        order: 10,
+        order: 11,
         id: "belt-1-q10-three-way-comparison-v1",
         learningUnitId: "belt-1-q10-three-way-comparison-v1",
         globalNumber: 10,
@@ -72322,7 +71810,7 @@ var problems_default = [
         canonicalProblemId: null
       },
       {
-        order: 11,
+        order: 12,
         id: "belt-1-q11-arithmetic-check-v2",
         learningUnitId: "belt-1-q11-arithmetic-check-v2",
         globalNumber: 11,
@@ -72408,7 +71896,7 @@ var problems_default = [
         canonicalProblemId: "belt-1-q1-arithmetic-check-v1"
       },
       {
-        order: 12,
+        order: 13,
         id: "belt-1-q12-absolute-difference-v2",
         learningUnitId: "belt-1-q12-absolute-difference-v2",
         globalNumber: 12,
@@ -72494,7 +71982,7 @@ var problems_default = [
         canonicalProblemId: "belt-1-q2-absolute-difference-v1"
       },
       {
-        order: 13,
+        order: 14,
         id: "belt-1-q13-largest-of-three-v2",
         learningUnitId: "belt-1-q13-largest-of-three-v2",
         globalNumber: 13,
@@ -72580,7 +72068,7 @@ var problems_default = [
         canonicalProblemId: "belt-1-q3-largest-of-three-v1"
       },
       {
-        order: 14,
+        order: 15,
         id: "belt-1-q14-middle-value-v2",
         learningUnitId: "belt-1-q14-middle-value-v2",
         globalNumber: 14,
@@ -72666,7 +72154,7 @@ var problems_default = [
         canonicalProblemId: "belt-1-q4-middle-value-v1"
       },
       {
-        order: 15,
+        order: 16,
         id: "belt-1-q15-divisibility-report-v2",
         learningUnitId: "belt-1-q15-divisibility-report-v2",
         globalNumber: 15,
@@ -72752,7 +72240,7 @@ var problems_default = [
         canonicalProblemId: "belt-1-q5-divisibility-report-v1"
       },
       {
-        order: 16,
+        order: 17,
         id: "belt-1-q16-sign-product-v2",
         learningUnitId: "belt-1-q16-sign-product-v2",
         globalNumber: 16,
@@ -72838,7 +72326,7 @@ var problems_default = [
         canonicalProblemId: "belt-1-q6-sign-product-v1"
       },
       {
-        order: 17,
+        order: 18,
         id: "belt-1-q17-range-membership-v2",
         learningUnitId: "belt-1-q17-range-membership-v2",
         globalNumber: 17,
@@ -72924,7 +72412,7 @@ var problems_default = [
         canonicalProblemId: "belt-1-q7-range-membership-v1"
       },
       {
-        order: 18,
+        order: 19,
         id: "belt-1-q18-piecewise-fare-v2",
         learningUnitId: "belt-1-q18-piecewise-fare-v2",
         globalNumber: 18,
@@ -73010,7 +72498,7 @@ var problems_default = [
         canonicalProblemId: "belt-1-q8-piecewise-fare-v1"
       },
       {
-        order: 19,
+        order: 20,
         id: "belt-1-q19-operator-precedence-v2",
         learningUnitId: "belt-1-q19-operator-precedence-v2",
         globalNumber: 19,
@@ -73096,7 +72584,7 @@ var problems_default = [
         canonicalProblemId: "belt-1-q9-operator-precedence-v1"
       },
       {
-        order: 20,
+        order: 21,
         id: "belt-1-q20-three-way-comparison-v2",
         learningUnitId: "belt-1-q20-three-way-comparison-v2",
         globalNumber: 20,
@@ -114546,6 +114034,785 @@ var problems_default = [
   }
 ];
 
+// src/server/questionContent.ts
+var isFilledObject = (value) => !!value && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length > 0;
+async function loadQuestionContent(problem) {
+  let examples = Array.isArray(problem.examples) ? problem.examples : [];
+  if (examples.length === 0) {
+    const { data, error } = await supabaseServer.from("ProblemExample").select("*").eq("problemId", problem.id).order("displayOrder", { ascending: true });
+    if (error) throw error;
+    examples = (data || []).map((ex, idx) => ({
+      label: `Example ${idx + 1}`,
+      input: ex.input || "",
+      output: ex.expectedOutput || "",
+      explanation: ex.explanation || ""
+    }));
+  }
+  let starterCodes = isFilledObject(problem.starterCodes) ? problem.starterCodes : {};
+  if (!isFilledObject(starterCodes)) {
+    const { data, error } = await supabaseServer.from("ProblemStarterCode").select("*").eq("problemId", problem.id);
+    if (error) throw error;
+    starterCodes = Object.fromEntries((data || []).map((row) => [row.language, String(row.code ?? "")]));
+  }
+  const { data: cases, error: casesErr } = await supabaseServer.from("ProblemTestCase").select("*").eq("problemId", problem.id).order("displayOrder", { ascending: true });
+  if (casesErr) throw casesErr;
+  let testCases = cases || [];
+  if (testCases.length === 0) {
+    const { data: legacy, error: legacyErr } = await supabaseServer.from("TestCase").select("*").eq("problemId", problem.id).order("testIndex", { ascending: true });
+    if (legacyErr) throw legacyErr;
+    testCases = legacy || [];
+  }
+  return { examples, testCases: toTestCaseRows(problem.id, testCases), starterCodes };
+}
+function toTestCaseRows(problemId, testCases) {
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  return testCases.map((tc, idx) => ({
+    id: `ptc-${problemId}-${idx + 1}`,
+    problemId,
+    input: tc.input,
+    expectedOutput: tc.expectedOutput,
+    isHidden: Boolean(tc.isHidden),
+    displayOrder: tc.displayOrder || tc.testIndex || idx + 1,
+    points: typeof tc.points === "number" ? tc.points : 10,
+    explanation: tc.explanation || tc.description || null,
+    createdAt: now,
+    updatedAt: now
+  }));
+}
+async function saveQuestion(input) {
+  const { existing, updates, content, actorId, changeSummary } = input;
+  const next = { ...existing, ...updates };
+  const { data: saved, error: saveErr } = await supabaseServer.rpc("save_question_atomic", {
+    p_id: existing.id,
+    p_slug: next.slug,
+    p_title: next.title,
+    p_difficulty: next.difficulty,
+    p_status: next.status || (next.isActive ? "PUBLISHED" : "DRAFT"),
+    p_is_active: Boolean(next.isActive),
+    p_order: next.order ?? 0,
+    p_learning_unit_id: next.learningUnitId ?? null,
+    p_belt_id: next.beltId ?? null,
+    p_subdivision: next.subdivision ?? null,
+    p_description: next.description ?? "",
+    p_input_format: next.inputFormat ?? "",
+    p_output_format: next.outputFormat ?? "",
+    p_explanation: next.explanation ?? null,
+    p_time_limit_ms: next.timeLimitMs || 2e3,
+    p_memory_limit_mb: next.memoryLimitMb || 256,
+    p_examples: content.examples,
+    p_starter_codes: content.starterCodes,
+    p_test_cases: content.testCases,
+    p_admin_id: actorId,
+    p_change_summary: changeSummary
+  });
+  if (saveErr || !saved?.success) {
+    console.error("[question-save] save_question_atomic failed:", saveErr);
+    throw new Error(
+      `The question was not saved and its existing tests are unchanged. ${saveErr?.message || "Please try again."}`
+    );
+  }
+  const { data: updated, error: updErr } = await supabaseServer.from("Problem").update({ ...updates, examples: content.examples, starterCodes: content.starterCodes }).eq("id", existing.id).select().single();
+  if (updErr) throw updErr;
+  return { updated, version: Number(saved.version) };
+}
+async function contentFromSnapshot(problem, snapshot) {
+  const current = await loadQuestionContent(problem);
+  const hasTests = Array.isArray(snapshot?.testCases) && snapshot.testCases.length > 0;
+  const examples = Array.isArray(snapshot?.examples) ? snapshot.examples.map((ex, idx) => ({
+    label: ex.label || `Example ${idx + 1}`,
+    input: ex.input || "",
+    output: ex.output || ex.expectedOutput || "",
+    explanation: ex.explanation || ""
+  })) : current.examples;
+  return {
+    content: {
+      examples,
+      testCases: hasTests ? toTestCaseRows(problem.id, snapshot.testCases) : current.testCases,
+      starterCodes: isFilledObject(snapshot?.starterCodes) ? snapshot.starterCodes : current.starterCodes
+    },
+    keptCurrentTests: !hasTests && current.testCases.length > 0
+  };
+}
+function toExampleRows(problemId, examples) {
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  return examples.map((ex, idx) => ({
+    id: `pe-${problemId}-${idx + 1}`,
+    problemId,
+    input: ex.input || "",
+    expectedOutput: ex.expectedOutput || ex.output || "",
+    explanation: ex.explanation || null,
+    displayOrder: idx + 1,
+    createdAt: now,
+    updatedAt: now
+  }));
+}
+
+// src/server/curriculumHandler.ts
+var ipLimiter = new RateLimiter(180, 6e4);
+var cacheMap = /* @__PURE__ */ new Map();
+var CACHE_TTL_MS = 60 * 1e3;
+function invalidateCurriculumCache() {
+  cacheMap.clear();
+}
+
+// src/server/sandboxHost.ts
+import { fork } from "node:child_process";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+var HARD_TIMEOUT_MS = 1e4;
+var HEAP_MB = 192;
+var PYTHON_MAX_RUNS = 200;
+var PYTHON_MAX_HEAP_MB = 150;
+var PYTHON_MAX_RSS_MB = 350;
+var pythonWorker = null;
+var pythonLock = false;
+var pythonWaiters = [];
+function killPythonWorker() {
+  if (pythonWorker) {
+    try {
+      if (pythonWorker.child.exitCode === null && !pythonWorker.child.killed) {
+        pythonWorker.child.kill("SIGKILL");
+      }
+    } catch {
+    }
+    pythonWorker = null;
+  }
+}
+async function acquirePythonLock() {
+  if (!pythonLock) {
+    pythonLock = true;
+    return;
+  }
+  await new Promise((resolve) => pythonWaiters.push(resolve));
+  pythonLock = true;
+}
+function releasePythonLock() {
+  pythonLock = false;
+  const next = pythonWaiters.shift();
+  if (next) next();
+}
+function exists(name) {
+  try {
+    const file = fileURLToPath(new URL(name, import.meta.url));
+    return existsSync(file) ? file : null;
+  } catch {
+    return null;
+  }
+}
+function resolveEntry() {
+  const fromDevServer = process.env.KALVI_SANDBOX_ENTRY;
+  if (fromDevServer && existsSync(fromDevServer)) return { file: fromDevServer, compiled: true };
+  const sibling = exists("./_sandbox-worker.mjs");
+  if (sibling) return { file: sibling, compiled: true };
+  const underTsx = process.execArgv.some((arg) => arg.includes("tsx"));
+  const source = exists("./sandboxWorker.ts");
+  if (underTsx && source) return { file: source, compiled: false };
+  return null;
+}
+function getOrCreatePythonWorker(entry) {
+  if (pythonWorker && pythonWorker.entryFile === entry.file && !pythonWorker.child.killed && pythonWorker.child.exitCode === null && pythonWorker.child.connected) {
+    return pythonWorker.child;
+  }
+  killPythonWorker();
+  const execArgv = entry.compiled ? [] : [...process.execArgv];
+  execArgv.push(`--max-old-space-size=${HEAP_MB}`, "--disallow-code-generation-from-strings");
+  const child = fork(entry.file, [], {
+    env: {},
+    execArgv,
+    stdio: ["ignore", "ignore", "ignore", "ipc"],
+    serialization: "json"
+  });
+  child.on("error", (err) => {
+    console.error("[sandboxHost] python worker process error:", err);
+  });
+  child.unref();
+  pythonWorker = { child, entryFile: entry.file, runCount: 0 };
+  return child;
+}
+function runPythonJob(entry, job, onCase) {
+  return new Promise((resolve) => {
+    const child = getOrCreatePythonWorker(entry);
+    const currentState = pythonWorker;
+    let settled = false;
+    let gotResult = false;
+    const completed = [];
+    const cleanup = () => {
+      clearTimeout(timer);
+      child.removeListener("message", onMessage);
+      child.removeListener("error", onError);
+      child.removeListener("exit", onExit);
+    };
+    const finish = (outcome) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(outcome);
+    };
+    const failed = (reason, message) => {
+      killPythonWorker();
+      finish({ kind: "sandbox_failed", reason, message, completed: [...completed] });
+    };
+    const timer = setTimeout(() => failed("timeout", "Time Limit Exceeded"), HARD_TIMEOUT_MS);
+    const onMessage = (msg) => {
+      if (msg?.type === "case" && typeof msg.index === "number" && msg.result) {
+        const caseResult = msg.result;
+        completed[msg.index] = caseResult;
+        onCase?.(msg.index, caseResult);
+        return;
+      }
+      if (msg?.type === "done" && msg.result) {
+        gotResult = true;
+        if (currentState) {
+          currentState.runCount++;
+          const heapMb = (msg.memory?.heapUsed || 0) / (1024 * 1024);
+          const rssMb = (msg.memory?.rss || 0) / (1024 * 1024);
+          if (currentState.runCount >= PYTHON_MAX_RUNS || heapMb > PYTHON_MAX_HEAP_MB || rssMb > PYTHON_MAX_RSS_MB) {
+            killPythonWorker();
+          }
+        }
+        finish(msg.result);
+      }
+    };
+    const onError = () => {
+      failed("crash", "Runtime Error: the program terminated abnormally");
+    };
+    const onExit = (code, signal) => {
+      if (gotResult) return;
+      if (code === 134 || signal === "SIGABRT" || signal === "SIGKILL") {
+        failed("memory", "Memory Limit Exceeded");
+      } else {
+        failed("crash", "Runtime Error: the program terminated abnormally");
+      }
+    };
+    child.on("message", onMessage);
+    child.once("error", onError);
+    child.once("exit", onExit);
+    try {
+      child.send(job);
+    } catch {
+      failed("crash", "Runtime Error: failed to dispatch job to sandbox worker");
+    }
+  });
+}
+function runEphemeralJob(entry, job, onCase) {
+  return new Promise((resolve) => {
+    const execArgv = entry.compiled ? [] : [...process.execArgv];
+    execArgv.push(`--max-old-space-size=${HEAP_MB}`, "--disallow-code-generation-from-strings");
+    const child = fork(entry.file, [], {
+      env: {},
+      execArgv,
+      stdio: ["ignore", "ignore", "ignore", "ipc"],
+      serialization: "json"
+    });
+    let settled = false;
+    let gotResult = false;
+    const completed = [];
+    const finish = (outcome) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try {
+        if (child.exitCode === null && !child.killed) child.kill("SIGKILL");
+      } catch {
+      }
+      resolve(outcome);
+    };
+    const failed = (reason, message) => {
+      try {
+        if (child.exitCode === null && !child.killed) child.kill("SIGKILL");
+      } catch {
+      }
+      finish({ kind: "sandbox_failed", reason, message, completed: [...completed] });
+    };
+    const timer = setTimeout(() => failed("timeout", "Time Limit Exceeded"), HARD_TIMEOUT_MS);
+    child.on("message", (msg) => {
+      if (msg?.type === "case" && typeof msg.index === "number" && msg.result) {
+        const caseResult = msg.result;
+        completed[msg.index] = caseResult;
+        onCase?.(msg.index, caseResult);
+        return;
+      }
+      if (msg?.type === "done" && msg.result) {
+        gotResult = true;
+        finish(msg.result);
+      }
+    });
+    child.once("error", () => failed("crash", "Runtime Error: the program terminated abnormally"));
+    child.once("exit", (code, signal) => {
+      if (gotResult) return;
+      if (code === 134 || signal === "SIGABRT" || signal === "SIGKILL") {
+        failed("memory", "Memory Limit Exceeded");
+      } else {
+        failed("crash", "Runtime Error: the program terminated abnormally");
+      }
+    });
+    try {
+      child.send(job);
+    } catch {
+      failed("crash", "Runtime Error: failed to dispatch job to sandbox worker");
+    }
+  });
+}
+async function runInSandbox(job, onCase) {
+  const entry = resolveEntry();
+  if (!entry) {
+    if (process.env.NODE_ENV === "production" && process.env.SANDBOX_ALLOW_INPROCESS !== "1") {
+      console.error("[sandbox] child entry not found; refusing to execute submitted code in-process");
+      return { kind: "sandbox_failed", reason: "unavailable", message: "Code execution is temporarily unavailable." };
+    }
+    console.warn("[sandbox] no child entry available outside production; executing in-process (development only)");
+    const { runSubmissionJob: runSubmissionJob2 } = await Promise.resolve().then(() => (init_codeRunnerCore(), codeRunnerCore_exports));
+    return await runSubmissionJob2(job, onCase);
+  }
+  const isPython = job.language.toLowerCase() === "python";
+  if (isPython) {
+    await acquirePythonLock();
+    try {
+      return await runPythonJob(entry, job, onCase);
+    } finally {
+      releasePythonLock();
+    }
+  }
+  return await runEphemeralJob(entry, job, onCase);
+}
+
+// src/server/judge/native.ts
+import { spawn, spawnSync } from "node:child_process";
+import { mkdtempSync, writeFileSync, rmSync, existsSync as existsSync2 } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+var OUTPUT_CAP = 1 << 20;
+var CONCURRENCY = 4;
+function timeLimitMs(language) {
+  const base = Number(process.env.NATIVE_JUDGE_TIME_LIMIT_MS || 3e3);
+  return language === "java" ? base + 2e3 : base;
+}
+function childEnv() {
+  const keep = ["PATH", "Path", "SystemRoot", "SYSTEMROOT", "windir", "TEMP", "TMP", "JAVA_HOME", "LANG"];
+  const env = {};
+  for (const k2 of keep) if (process.env[k2]) env[k2] = process.env[k2];
+  env.PYTHONIOENCODING = "utf-8";
+  env.PYTHONDONTWRITEBYTECODE = "1";
+  return env;
+}
+var runtimeCache = /* @__PURE__ */ new Map();
+function probe(candidates, args) {
+  for (const cmd of candidates) {
+    try {
+      const r = spawnSync(cmd, args, { stdio: "pipe", timeout: 8e3, env: childEnv() });
+      if (r.status === 0 && /\d+\.\d+/.test(`${r.stdout}${r.stderr}`)) return cmd;
+    } catch {
+    }
+  }
+  return null;
+}
+function runtime(tool) {
+  if (!runtimeCache.has(tool)) {
+    const found = tool === "python" ? probe(process.platform === "win32" ? ["python", "py", "python3"] : ["python3", "python"], ["--version"]) : tool === "java" ? probe(["java"], ["-version"]) : tool === "javac" ? probe(["javac"], ["-version"]) : probe(["g++"], ["--version"]);
+    runtimeCache.set(tool, found);
+  }
+  return runtimeCache.get(tool) ?? null;
+}
+function nativeLanguage(language) {
+  const l = (language || "").toLowerCase();
+  if (l === "python" || l === "py") return "python";
+  if (l === "java") return "java";
+  if (l === "cpp" || l === "c++") return "cpp";
+  return null;
+}
+function nativeEnabled() {
+  if (process.env.KALVI_NATIVE_JUDGE === "0") return false;
+  if (process.env.KALVI_NATIVE_JUDGE === "1") return true;
+  return process.env.NODE_ENV !== "production";
+}
+function nativeAvailable(language) {
+  const lang = nativeLanguage(language);
+  if (!lang || !nativeEnabled()) return false;
+  if (lang === "python") return !!runtime("python");
+  if (lang === "java") return !!runtime("java") && !!runtime("javac");
+  return !!runtime("g++");
+}
+function exec(cmd, args, cwd, stdin, limitMs) {
+  return new Promise((resolve) => {
+    const t0 = Date.now();
+    let stdout = "";
+    let stderr = "";
+    let timedOut = false;
+    let overflow = false;
+    let child;
+    try {
+      child = spawn(cmd, args, { cwd, env: childEnv(), windowsHide: true });
+    } catch (err) {
+      return resolve({ code: -1, stdout: "", stderr: String(err), timedOut: false, overflow: false, ms: 0 });
+    }
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill("SIGKILL");
+    }, limitMs);
+    const cap = (which) => (d) => {
+      if (which === "out") stdout += d;
+      else stderr += d;
+      if (stdout.length > OUTPUT_CAP || stderr.length > OUTPUT_CAP) {
+        overflow = true;
+        child.kill("SIGKILL");
+      }
+    };
+    child.stdout.on("data", cap("out"));
+    child.stderr.on("data", cap("err"));
+    child.stdin.on("error", () => {
+    });
+    child.stdin.end(stdin);
+    child.on("error", (err) => {
+      clearTimeout(timer);
+      resolve({ code: -1, stdout, stderr: String(err), timedOut, overflow, ms: Date.now() - t0 });
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      resolve({ code, stdout: stdout.replace(/\r\n/g, "\n"), stderr, timedOut, overflow, ms: Date.now() - t0 });
+    });
+  });
+}
+function tidy(stderr, dir) {
+  const lines = stderr.split(dir).join("").replace(/\r\n/g, "\n").trim().split("\n");
+  return lines.slice(-4).join("\n");
+}
+function javaMainClass(code) {
+  return code.match(/public\s+(?:final\s+)?class\s+([A-Za-z_$][\w$]*)/)?.[1] || "Main";
+}
+var nativeEngine = {
+  name: "native",
+  async run(job, onCase) {
+    const lang = nativeLanguage(job.language);
+    if (!lang || !nativeAvailable(job.language)) return { kind: "unavailable", message: "Code execution is temporarily unavailable." };
+    const dir = mkdtempSync(join(tmpdir(), "kalvi-judge-"));
+    try {
+      let cmd;
+      let args;
+      if (lang === "python") {
+        writeFileSync(join(dir, "main.py"), job.code);
+        cmd = runtime("python");
+        args = ["-I", "main.py"];
+      } else if (lang === "java") {
+        const cls = javaMainClass(job.code);
+        writeFileSync(join(dir, `${cls}.java`), job.code);
+        const c = await exec(runtime("javac"), ["-encoding", "UTF-8", "-nowarn", `${cls}.java`], dir, "", 3e4);
+        if (c.code !== 0) return { kind: "compile_error", error: tidy(c.stderr || c.stdout || "Compilation Error", dir) };
+        cmd = runtime("java");
+        args = ["-Xmx128m", "-Xss8m", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-Dfile.encoding=UTF-8", "-cp", ".", cls];
+      } else {
+        writeFileSync(join(dir, "main.cpp"), job.code);
+        const exe = process.platform === "win32" ? "main.exe" : "main";
+        const c = await exec(runtime("g++"), ["-std=c++17", "-O2", "-o", exe, "main.cpp"], dir, "", 3e4);
+        if (c.code !== 0 || !existsSync2(join(dir, exe))) return { kind: "compile_error", error: tidy(c.stderr || "Compilation Error", dir) };
+        cmd = join(dir, exe);
+        args = [];
+      }
+      const limit = timeLimitMs(lang);
+      const classify = (r) => {
+        if (r.timedOut) return { output: r.stdout, kind: "timeout", error: "Time Limit Exceeded", ms: r.ms };
+        if (r.overflow) return { output: "", kind: "runtime_error", error: "Output Limit Exceeded", ms: r.ms };
+        if (r.code !== 0) {
+          const memory = /MemoryError|OutOfMemoryError|bad_alloc/.test(r.stderr);
+          return { output: r.stdout, kind: memory ? "memory" : "runtime_error", error: tidy(r.stderr, dir) || `Exited with code ${r.code}`, ms: r.ms };
+        }
+        return { output: r.stdout, kind: "ok", ms: r.ms };
+      };
+      const results = new Array(job.inputs.length);
+      const record = (i, result) => {
+        results[i] = result;
+        onCase?.(i, result);
+      };
+      if (!job.inputs.length) return { kind: "ran", cases: [] };
+      const r0 = await exec(cmd, args, dir, job.inputs[0], limit);
+      if (lang === "python" && r0.code !== 0 && /^\s*(SyntaxError|IndentationError|TabError)\b/m.test(r0.stderr)) {
+        return { kind: "compile_error", error: tidy(r0.stderr, dir) };
+      }
+      record(0, classify(r0));
+      let next = 1;
+      const worker = async () => {
+        while (next < job.inputs.length) {
+          const i = next++;
+          record(i, classify(await exec(cmd, args, dir, job.inputs[i], limit)));
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(CONCURRENCY, job.inputs.length - 1) }, worker));
+      return { kind: "ran", cases: results };
+    } finally {
+      rmSync(dir, {
+        recursive: true,
+        force: true,
+        maxRetries: 5,
+        retryDelay: 100
+      });
+    }
+  }
+};
+
+// src/server/judge/engines.ts
+function classifyLocal(error) {
+  if (!error) return "ok";
+  if (/time limit exceeded/i.test(error)) return "timeout";
+  if (/memory limit exceeded/i.test(error)) return "memory";
+  return "runtime_error";
+}
+var isSyntaxError = (error) => !!error && (error.includes("SyntaxError") || /syntax error|compilation error/i.test(error));
+var localEngine = {
+  name: "local",
+  async run(job, onCase) {
+    let compileError = null;
+    const outcome = await runInSandbox(job, (index, r) => {
+      if (index === 0 && isSyntaxError(r.error)) compileError = r.error || "Compilation Error";
+      if (compileError) return;
+      onCase?.(index, { output: r.output, error: r.error, ms: r.ms, kind: classifyLocal(r.error) });
+    });
+    if (outcome.kind === "precheck_failed") return { kind: "compile_error", error: outcome.error };
+    if (outcome.kind === "sandbox_failed" && outcome.reason === "unavailable") return { kind: "unavailable", message: outcome.message };
+    if (outcome.kind === "ran") {
+      const first = outcome.cases[0];
+      if (first && isSyntaxError(first.error)) return { kind: "compile_error", error: first.error || "Compilation Error" };
+      return { kind: "ran", cases: outcome.cases.map((c) => ({ output: c.output, error: c.error, ms: c.ms, kind: classifyLocal(c.error) })) };
+    }
+    const done = outcome.completed || [];
+    const failKind = outcome.reason === "memory" ? "memory" : outcome.reason === "timeout" ? "timeout" : "runtime_error";
+    const cases = job.inputs.map((_2, i) => {
+      const c = done[i];
+      if (c) return { output: c.output, error: c.error, ms: c.ms, kind: classifyLocal(c.error) };
+      const failedCase = { output: "", error: outcome.message, ms: 0, kind: failKind };
+      onCase?.(i, failedCase);
+      return failedCase;
+    });
+    return { kind: "ran", cases };
+  }
+};
+var DEFAULT_LANGUAGE_IDS = { python: 71, java: 62, cpp: 54, nodejs: 63 };
+function languageIds() {
+  try {
+    const custom = process.env.JUDGE0_LANGUAGE_IDS ? JSON.parse(process.env.JUDGE0_LANGUAGE_IDS) : {};
+    return { ...DEFAULT_LANGUAGE_IDS, ...custom };
+  } catch {
+    return DEFAULT_LANGUAGE_IDS;
+  }
+}
+function normalizeJudgeLanguage(raw) {
+  const l = (raw || "").toLowerCase();
+  if (l === "python" || l === "py") return "python";
+  if (l === "java") return "java";
+  if (l === "cpp" || l === "c++") return "cpp";
+  if (l === "nodejs" || l === "node" || l === "javascript" || l === "js") return "nodejs";
+  return null;
+}
+var b64 = (s) => Buffer.from(s, "utf8").toString("base64");
+var unb64 = (s) => s ? Buffer.from(s, "base64").toString("utf8") : "";
+function judge0Configured() {
+  return !!process.env.JUDGE0_URL;
+}
+function judge0Headers() {
+  const headers = { "Content-Type": "application/json" };
+  const token = process.env.JUDGE0_AUTH_TOKEN;
+  if (token) headers[process.env.JUDGE0_AUTH_HEADER || "X-Auth-Token"] = token;
+  if (process.env.JUDGE0_RAPIDAPI_HOST) headers["X-RapidAPI-Host"] = process.env.JUDGE0_RAPIDAPI_HOST;
+  return headers;
+}
+var sleep2 = (ms) => new Promise((r) => setTimeout(r, ms));
+var judge0Engine = {
+  name: "judge0",
+  async run(job, onCase) {
+    const base = (process.env.JUDGE0_URL || "").replace(/\/+$/, "");
+    const language = normalizeJudgeLanguage(job.language);
+    const languageId = language ? languageIds()[language] : void 0;
+    if (!base || !languageId) return { kind: "unavailable", message: "Code execution is temporarily unavailable." };
+    const deadline = Date.now() + Number(process.env.JUDGE0_DEADLINE_MS || 9e3);
+    const cpu = Number(process.env.JUDGE0_CPU_TIME_LIMIT || 2);
+    const headers = judge0Headers();
+    let tokens;
+    try {
+      const res = await fetch(`${base}/submissions/batch?base64_encoded=true`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          submissions: job.inputs.map((input) => ({
+            language_id: languageId,
+            source_code: b64(job.code),
+            stdin: b64(input),
+            cpu_time_limit: cpu,
+            wall_time_limit: cpu * 3,
+            memory_limit: 256e3
+          }))
+        }),
+        signal: AbortSignal.timeout(Math.max(1e3, deadline - Date.now()))
+      });
+      if (!res.ok) throw new Error(`judge0 batch create HTTP ${res.status}`);
+      const created = await res.json();
+      if (!Array.isArray(created) || created.length !== job.inputs.length || created.some((c) => !c.token)) {
+        throw new Error("judge0 batch create returned an unexpected payload");
+      }
+      tokens = created.map((c) => c.token);
+    } catch (err) {
+      console.error("[judge0] submit failed:", err instanceof Error ? err.message : err);
+      return { kind: "unavailable", message: "Code execution is temporarily unavailable." };
+    }
+    const results = Array.from({ length: tokens.length }, () => void 0);
+    let compileError = null;
+    let delay = 250;
+    while (results.some((r) => r === void 0) && !compileError) {
+      if (Date.now() > deadline) {
+        console.error("[judge0] deadline exceeded while polling");
+        return { kind: "unavailable", message: "The judge took too long to respond. Please try again." };
+      }
+      await sleep2(delay);
+      delay = Math.min(delay * 1.5, 1e3);
+      let submissions;
+      try {
+        const res = await fetch(
+          `${base}/submissions/batch?tokens=${tokens.join(",")}&base64_encoded=true&fields=token,status,stdout,stderr,compile_output,message,time`,
+          { headers, signal: AbortSignal.timeout(Math.max(1e3, deadline - Date.now())) }
+        );
+        if (!res.ok) throw new Error(`judge0 poll HTTP ${res.status}`);
+        submissions = (await res.json()).submissions || [];
+      } catch (err) {
+        console.error("[judge0] poll failed:", err instanceof Error ? err.message : err);
+        return { kind: "unavailable", message: "Code execution is temporarily unavailable." };
+      }
+      for (const sub of submissions) {
+        const index = tokens.indexOf(sub.token);
+        if (index < 0 || results[index] || !sub.status || sub.status.id <= 2) continue;
+        const id = sub.status.id;
+        const ms = Math.round(Number(sub.time || 0) * 1e3);
+        if (id === 6) {
+          compileError = unb64(sub.compile_output) || "Compilation Error";
+          break;
+        }
+        let caseResult;
+        if (id === 3 || id === 4) caseResult = { output: unb64(sub.stdout), kind: "ok", ms };
+        else if (id === 5) caseResult = { output: unb64(sub.stdout), kind: "timeout", error: "Time Limit Exceeded", ms };
+        else if (id >= 7 && id <= 12) {
+          const stderr = unb64(sub.stderr);
+          const memory = /memory|MemoryError|OutOfMemory|bad_alloc/i.test(stderr);
+          caseResult = {
+            output: unb64(sub.stdout),
+            kind: memory ? "memory" : "runtime_error",
+            error: (stderr || sub.status.description || "Runtime Error").trim().split("\n").slice(-3).join("\n"),
+            ms
+          };
+        } else {
+          console.error("[judge0] internal status", id, sub.status.description);
+          return { kind: "unavailable", message: "The judge encountered an internal error. Please try again." };
+        }
+        results[index] = caseResult;
+        onCase?.(index, caseResult);
+      }
+    }
+    if (compileError) return { kind: "compile_error", error: compileError.trim() };
+    return { kind: "ran", cases: results };
+  }
+};
+function selectEngine(language) {
+  if (judge0Configured()) return judge0Engine;
+  if (nativeAvailable(language)) return nativeEngine;
+  return localEngine;
+}
+
+// src/lib/judge/compare.ts
+function normalizeOutput(text) {
+  if (!text) return "";
+  return text.replace(/\r\n?/g, "\n").split("\n").map((line) => line.replace(/[ \t]+$/, "")).join("\n").trim();
+}
+var DECIMAL = /^[+-]?(\d+\.\d*|\.\d+)([eE][+-]?\d+)?$/;
+var NUMBER = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/;
+function tokensEqualWithTolerance(actual, expected) {
+  const a = actual.split(/(\s+)/);
+  const e = expected.split(/(\s+)/);
+  if (a.length !== e.length) return false;
+  for (let i = 0; i < e.length; i++) {
+    if (a[i] === e[i]) continue;
+    if (/^\s+$/.test(e[i]) || /^\s+$/.test(a[i])) return false;
+    if (!DECIMAL.test(e[i]) || !NUMBER.test(a[i])) return false;
+    const x2 = Number(a[i]);
+    const y = Number(e[i]);
+    if (!Number.isFinite(x2) || !Number.isFinite(y)) return false;
+    if (Math.abs(x2 - y) > 1e-6 * Math.max(1, Math.abs(y))) return false;
+  }
+  return true;
+}
+function parseJsonLenient(text) {
+  const trimmed = text.trim();
+  if (!trimmed) return { ok: false };
+  try {
+    return { ok: true, value: JSON.parse(trimmed) };
+  } catch {
+    try {
+      const fixed = trimmed.replace(/\bTrue\b/g, "true").replace(/\bFalse\b/g, "false").replace(/\bNone\b/g, "null");
+      return { ok: true, value: JSON.parse(fixed) };
+    } catch {
+      return { ok: false };
+    }
+  }
+}
+function jsonValuesMatch(a, e) {
+  if (a === e) return true;
+  if (a === null || e === null || a === void 0 || e === void 0) return a === e;
+  if (typeof a === "number" && typeof e === "number") {
+    if (Number.isInteger(e) && Number.isInteger(a)) return a === e;
+    return Math.abs(a - e) <= 1e-6 * Math.max(1, Math.abs(e));
+  }
+  if (typeof a !== typeof e) return false;
+  if (Array.isArray(e)) {
+    if (!Array.isArray(a)) return false;
+    if (a.length !== e.length) return false;
+    for (let i = 0; i < e.length; i++) {
+      if (!jsonValuesMatch(a[i], e[i])) return false;
+    }
+    return true;
+  }
+  if (typeof e === "object" && typeof a === "object") {
+    const keysE = Object.keys(e).sort();
+    const keysA = Object.keys(a).sort();
+    if (keysE.length !== keysA.length) return false;
+    for (let i = 0; i < keysE.length; i++) {
+      if (keysE[i] !== keysA[i]) return false;
+      const key = keysE[i];
+      if (!jsonValuesMatch(a[key], e[key])) {
+        return false;
+      }
+    }
+    return true;
+  }
+  return a === e;
+}
+function outputsMatch(actual, expected) {
+  const a = normalizeOutput(actual);
+  const e = normalizeOutput(expected);
+  if (a === e) return true;
+  const parsedE = parseJsonLenient(e);
+  if (parsedE.ok && typeof parsedE.value !== "string" && typeof parsedE.value !== "number") {
+    const parsedA = parseJsonLenient(a);
+    if (parsedA.ok) {
+      return jsonValuesMatch(parsedA.value, parsedE.value);
+    }
+  } else if (parsedE.ok && typeof parsedE.value === "string") {
+    const parsedA = parseJsonLenient(a);
+    if (parsedA.ok && typeof parsedA.value === "string" && parsedA.value === parsedE.value) {
+      return true;
+    }
+    if (a === parsedE.value) {
+      return true;
+    }
+  }
+  if (!/\d\.\d/.test(e)) return false;
+  return tokensEqualWithTolerance(a, e);
+}
+
+// src/server/judge/questionId.ts
+function normalizeLanguage(raw) {
+  if (typeof raw !== "string") return null;
+  const l = raw.trim().toLowerCase();
+  if (l === "javascript" || l === "js" || l === "node" || l === "nodejs") return "nodejs";
+  if (l === "java") return "java";
+  if (l === "cpp" || l === "c++") return "cpp";
+  if (l === "python" || l === "py") return "python";
+  return null;
+}
+
 // src/server/questionSorting.ts
 function buildBeltOrderMap(beltsData) {
   const map = /* @__PURE__ */ new Map();
@@ -115806,10 +116073,10 @@ async function handleApproveOrRejectContent(deps, actionType, body, adminId, cli
 }
 
 // src/server/superAdminHandler.ts
-var ipLimiter = new RateLimiter(120, 6e4);
+var ipLimiter2 = new RateLimiter(120, 6e4);
 var userLimiter = new RateLimiter(60, 6e4);
 function resetSuperAdminRateLimitsForTesting() {
-  ipLimiter.reset();
+  ipLimiter2.reset();
   userLimiter.reset();
 }
 var SUPER_ADMIN_EMAIL = "sgjitbros@gmail.com";
@@ -115842,6 +116109,58 @@ async function recordAdminAudit(adminEmail, adminId, action, targetType, targetI
     console.error("[superadmin-audit] Audit log write failure:", err);
   }
 }
+function refuseRoleOverwrite(existing, role, res) {
+  if (existing.email.toLowerCase().trim() === SUPER_ADMIN_EMAIL) {
+    sendJson(res, 403, {
+      success: false,
+      error: "Operation Forbidden",
+      message: "Forbidden: The Super Administrator account cannot be given another role."
+    });
+    return true;
+  }
+  const currentRole = (existing.role || "").toUpperCase();
+  if (currentRole && currentRole !== role) {
+    sendJson(res, 409, {
+      success: false,
+      error: "Account Has Another Role",
+      message: `This email already belongs to a ${currentRole} account. Change its role on the Roles & Permissions page first.`
+    });
+    return true;
+  }
+  return false;
+}
+async function findCampusManager(managerId, res) {
+  const { data: manager, error } = await supabaseServer.from("users").select("id, email, name, role, status, campus_id").eq("id", managerId).maybeSingle();
+  if (error) throw error;
+  if (!manager) {
+    sendJson(res, 404, {
+      success: false,
+      error: "Manager Not Found",
+      message: "Campus manager does not exist."
+    });
+    return null;
+  }
+  if ((manager.email || "").toLowerCase().trim() === SUPER_ADMIN_EMAIL) {
+    sendJson(res, 403, {
+      success: false,
+      error: "Operation Forbidden",
+      message: "Forbidden: Super Administrator account cannot be modified as a Campus Manager."
+    });
+    return null;
+  }
+  return manager;
+}
+async function setCampusManager(campusId, managerId) {
+  const { data: campus, error: campusErr } = await supabaseServer.from("campuses").select("id, manager_id").eq("id", campusId).maybeSingle();
+  if (campusErr) throw campusErr;
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  if (campus?.manager_id && campus.manager_id !== managerId) {
+    const { error } = await supabaseServer.from("users").update({ campus_id: null, "updatedAt": now }).eq("id", campus.manager_id).eq("campus_id", campusId);
+    if (error) throw error;
+  }
+  const { error: linkErr } = await supabaseServer.from("campuses").update({ manager_id: managerId, updated_at: now }).eq("id", campusId);
+  if (linkErr) throw linkErr;
+}
 async function handler(req, res) {
   applyCors(req, res, {
     methods: "GET, POST, PUT, DELETE, OPTIONS",
@@ -115853,7 +116172,7 @@ async function handler(req, res) {
     return;
   }
   const clientIp = getClientIp(req);
-  const ipCheck = ipLimiter.check(clientIp);
+  const ipCheck = ipLimiter2.check(clientIp);
   if (!ipCheck.allowed) {
     res.setHeader("Retry-After", String(ipCheck.retryAfter || 60));
     return sendJson(res, 429, {
@@ -116416,12 +116735,14 @@ async function handleUpdateCampus(body, adminId, clientIp, res) {
   if (typeof body.country === "string") updates.country = body.country.trim() || null;
   if (typeof body.status === "string") updates.status = body.status === "INACTIVE" ? "INACTIVE" : "ACTIVE";
   if ("managerId" in body) {
-    updates.manager_id = typeof body.managerId === "string" && body.managerId !== "NONE" ? body.managerId.trim() : null;
+    updates.manager_id = typeof body.managerId === "string" && body.managerId !== "NONE" ? body.managerId.trim() || null : null;
+    await setCampusManager(campusId, updates.manager_id);
   }
   const { data: updated, error } = await supabaseServer.from("campuses").update(updates).eq("id", campusId).select().single();
   if (error) throw error;
   if ("manager_id" in updates && updates.manager_id) {
-    await supabaseServer.from("users").update({ campus_id: campusId }).eq("id", updates.manager_id);
+    const { error: linkErr } = await supabaseServer.from("users").update({ campus_id: campusId }).eq("id", updates.manager_id);
+    if (linkErr) throw linkErr;
   }
   await recordAdminAudit(
     SUPER_ADMIN_EMAIL,
@@ -116481,10 +116802,6 @@ async function handleAssignCampusManager(body, adminId, clientIp, res) {
       message: "Campus ID is required."
     });
   }
-  const { data: currentCampus } = await supabaseServer.from("campuses").select("id, manager_id").eq("id", campusId).maybeSingle();
-  if (currentCampus?.manager_id && currentCampus.manager_id !== managerId) {
-    await supabaseServer.from("users").update({ campus_id: null, "updatedAt": (/* @__PURE__ */ new Date()).toISOString() }).eq("id", currentCampus.manager_id);
-  }
   let managerName = "Unassigned";
   if (managerId) {
     const { data: mgr } = await supabaseServer.from("users").select("id, name, email, role").eq("id", managerId).maybeSingle();
@@ -116496,8 +116813,10 @@ async function handleAssignCampusManager(body, adminId, clientIp, res) {
       });
     }
     managerName = mgr.name || mgr.email;
-    await supabaseServer.from("users").update({ campus_id: campusId, "updatedAt": (/* @__PURE__ */ new Date()).toISOString() }).eq("id", managerId);
+    const { error: linkErr } = await supabaseServer.from("users").update({ campus_id: campusId, "updatedAt": (/* @__PURE__ */ new Date()).toISOString() }).eq("id", managerId);
+    if (linkErr) throw linkErr;
   }
+  await setCampusManager(campusId, managerId);
   const { data: updated, error } = await supabaseServer.from("campuses").update({ manager_id: managerId, updated_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", campusId).select("id, name, code, manager_id").single();
   if (error) throw error;
   await recordAdminAudit(
@@ -116647,7 +116966,9 @@ async function handleProvisionManager(body, adminId, clientIp, res) {
       message: "Manager full name is required."
     });
   }
-  const { data: existingUser } = await supabaseServer.from("users").select("id, role").eq("email", email).maybeSingle();
+  const { data: existingUser, error: lookupErr } = await supabaseServer.from("users").select("id, email, role").eq("email", email).maybeSingle();
+  if (lookupErr) throw lookupErr;
+  if (existingUser && refuseRoleOverwrite(existingUser, "CAMPUS_MANAGER", res)) return;
   let userId;
   if (existingUser) {
     userId = existingUser.id;
@@ -116671,7 +116992,7 @@ async function handleProvisionManager(body, adminId, clientIp, res) {
     userId = created.id;
   }
   if (campusId) {
-    await supabaseServer.from("campuses").update({ manager_id: userId }).eq("id", campusId);
+    await setCampusManager(campusId, userId);
   }
   let cmProfile;
   try {
@@ -116742,22 +117063,8 @@ async function handleUpdateManager(body, adminId, clientIp, res) {
       message: "Manager ID is required."
     });
   }
-  const { data: targetUser, error: findErr } = await supabaseServer.from("users").select("id, email, name, role, status, campus_id").eq("id", managerId).maybeSingle();
-  if (findErr) throw findErr;
-  if (!targetUser) {
-    return sendJson(res, 404, {
-      success: false,
-      error: "Manager Not Found",
-      message: "Campus manager does not exist."
-    });
-  }
-  if ((targetUser.email || "").toLowerCase().trim() === SUPER_ADMIN_EMAIL) {
-    return sendJson(res, 403, {
-      success: false,
-      error: "Operation Forbidden",
-      message: "Forbidden: Super Administrator account cannot be modified as a Campus Manager."
-    });
-  }
+  const targetUser = await findCampusManager(managerId, res);
+  if (!targetUser) return;
   const name = typeof body.name === "string" ? body.name.trim() : targetUser.name;
   const campusId = "campusId" in body ? typeof body.campusId === "string" && body.campusId !== "NONE" ? body.campusId.trim() : null : targetUser.campus_id;
   const { error: updErr } = await supabaseServer.from("users").update({
@@ -116769,7 +117076,7 @@ async function handleUpdateManager(body, adminId, clientIp, res) {
   if ("campusId" in body && campusId !== targetUser.campus_id) {
     await supabaseServer.from("campuses").update({ manager_id: null, updated_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("manager_id", managerId);
     if (campusId) {
-      await supabaseServer.from("campuses").update({ manager_id: managerId, updated_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", campusId);
+      await setCampusManager(campusId, managerId);
     }
   }
   let cmProfile;
@@ -116888,11 +117195,12 @@ async function handleAssignManagerCampus(body, adminId, clientIp, res) {
       message: "Manager ID is required."
     });
   }
+  if (!await findCampusManager(managerId, res)) return;
   await supabaseServer.from("campuses").update({ manager_id: null, updated_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("manager_id", managerId);
   const { data: user, error: uErr } = await supabaseServer.from("users").update({ campus_id: campusId, "updatedAt": (/* @__PURE__ */ new Date()).toISOString() }).eq("id", managerId).select("id, email, name, role, campus_id").single();
   if (uErr) throw uErr;
   if (campusId) {
-    await supabaseServer.from("campuses").update({ manager_id: managerId, updated_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", campusId);
+    await setCampusManager(campusId, managerId);
   }
   await ensureCampusManagerProfile({
     userId: managerId,
@@ -116928,6 +117236,7 @@ async function handleToggleManagerStatus(body, adminId, clientIp, res) {
       message: "Manager ID is required."
     });
   }
+  if (!await findCampusManager(managerId, res)) return;
   const { data: user, error } = await supabaseServer.from("users").update({ status, "updatedAt": (/* @__PURE__ */ new Date()).toISOString() }).eq("id", managerId).select("id, email, name, status, role").single();
   if (error) throw error;
   await ensureCampusManagerProfile({
@@ -116999,16 +117308,19 @@ async function handleProvisionMentor(body, adminId, clientIp, res) {
     });
   }
   let userId;
-  const { data: existingUser } = await supabaseServer.from("users").select("id").eq("email", email).maybeSingle();
+  const { data: existingUser, error: lookupErr } = await supabaseServer.from("users").select("id, email, role").eq("email", email).maybeSingle();
+  if (lookupErr) throw lookupErr;
+  if (existingUser && refuseRoleOverwrite(existingUser, "MENTOR", res)) return;
   if (existingUser) {
     userId = existingUser.id;
-    await supabaseServer.from("users").update({
+    const { error: updErr } = await supabaseServer.from("users").update({
       name,
       role: "MENTOR",
       status: "ACTIVE",
       campus_id: campusId,
       "updatedAt": (/* @__PURE__ */ new Date()).toISOString()
     }).eq("id", userId);
+    if (updErr) throw updErr;
   } else {
     const { data: created, error: crtErr } = await supabaseServer.from("users").insert({
       email,
@@ -117236,16 +117548,19 @@ async function handleEnrollStudent(body, adminId, clientIp, res) {
     });
   }
   let userId;
-  const { data: existingUser } = await supabaseServer.from("users").select("id, role").eq("email", email).maybeSingle();
+  const { data: existingUser, error: lookupErr } = await supabaseServer.from("users").select("id, email, role").eq("email", email).maybeSingle();
+  if (lookupErr) throw lookupErr;
+  if (existingUser && refuseRoleOverwrite(existingUser, "STUDENT", res)) return;
   if (existingUser) {
     userId = existingUser.id;
-    await supabaseServer.from("users").update({
+    const { error: updErr } = await supabaseServer.from("users").update({
       name,
       role: "STUDENT",
       status: "ACTIVE",
       campus_id: campusId,
       "updatedAt": (/* @__PURE__ */ new Date()).toISOString()
     }).eq("id", userId);
+    if (updErr) throw updErr;
   } else {
     const { data: created, error: crtErr } = await supabaseServer.from("users").insert({
       email,
@@ -117438,7 +117753,8 @@ async function handleDeleteStudent(body, req, adminId, clientIp, res) {
   }
   let authUidToDelete = null;
   if (canonicalUserId) {
-    const { data: userRow } = await supabaseServer.from("users").select('id, name, role, email, "authUid"').eq("id", canonicalUserId).maybeSingle();
+    const { data: userRow, error: userRowErr } = await supabaseServer.from("users").select('id, name, role, email, "authUid"').eq("id", canonicalUserId).maybeSingle();
+    if (userRowErr) throw userRowErr;
     if (userRow) {
       if (userRow.role && userRow.role !== "STUDENT") {
         return sendJson(res, 403, {
@@ -117452,22 +117768,37 @@ async function handleDeleteStudent(body, req, adminId, clientIp, res) {
       studentName = userRow.name || studentName;
     }
   }
-  if (canonicalStudentId) {
-    await supabaseServer.from("mentor_students").delete().eq("student_id", canonicalStudentId);
-  }
-  if (canonicalUserId) {
-    await supabaseServer.from("Submission").delete().eq("userId", canonicalUserId);
-    await supabaseServer.from("UserProgress").delete().eq("userId", canonicalUserId);
-  }
-  if (canonicalStudentId) {
-    await supabaseServer.from("students").delete().eq("id", canonicalStudentId);
-  }
-  if (canonicalUserId) {
-    await supabaseServer.from("users").delete().eq("id", canonicalUserId);
+  const deleteRows = async (table, column, value) => {
+    const { error } = await supabaseServer.from(table).delete().eq(column, value);
+    if (error) throw error;
+  };
+  try {
+    if (canonicalStudentId) await deleteRows("mentor_students", "student_id", canonicalStudentId);
+    if (canonicalUserId) {
+      await deleteRows("Submission", "userId", canonicalUserId);
+      await deleteRows("UserProgress", "userId", canonicalUserId);
+    }
+    if (canonicalStudentId) await deleteRows("students", "id", canonicalStudentId);
+    if (canonicalUserId) await deleteRows("users", "id", canonicalUserId);
+  } catch (deleteErr) {
+    await recordAdminAudit(
+      SUPER_ADMIN_EMAIL,
+      adminId,
+      "DELETE_STUDENT",
+      "STUDENT",
+      canonicalStudentId || canonicalUserId,
+      `${studentName} (${studentEmail})`,
+      { canonicalStudentId, canonicalUserId },
+      "FAILED",
+      formatErrorMessage(deleteErr, "Student deletion failed."),
+      clientIp
+    );
+    throw deleteErr;
   }
   if (authUidToDelete) {
     try {
-      await supabaseServer.auth.admin.deleteUser(authUidToDelete);
+      const { error: authErr } = await supabaseServer.auth.admin.deleteUser(authUidToDelete);
+      if (authErr) console.warn(`[superadmin-delete] Auth deletion note:`, authErr);
     } catch (authErr) {
       console.warn(`[superadmin-delete] Auth deletion note:`, authErr);
     }
@@ -118955,6 +119286,8 @@ async function handleCreateQuestion(body, adminId, clientIp, res) {
     null,
     clientIp
   );
+  invalidateCurriculumCache();
+  invalidateJudgeSuiteCache(slug);
   const visibleCount = ptcRows.filter((c) => !c.isHidden).length;
   const hiddenCount = ptcRows.filter((c) => c.isHidden).length;
   return sendJson(res, 201, {
@@ -119103,61 +119436,34 @@ async function handleUpdateQuestion(body, adminId, clientIp, res) {
   if (typeof body.order === "number" && !isNaN(body.order)) {
     updates.order = body.order;
   }
-  let currentExamples = existing.examples || [];
+  const content = await loadQuestionContent(existing);
   if (Array.isArray(body.examples)) {
-    currentExamples = body.examples.map((ex, idx) => ({
+    content.examples = body.examples.map((ex, idx) => ({
       label: ex.label || `Example ${idx + 1}`,
       input: ex.input || "",
       output: ex.output || ex.expectedOutput || "",
       explanation: ex.explanation || ""
     }));
-    updates.examples = currentExamples;
-    await supabaseServer.from("ProblemExample").delete().eq("problemId", existing.id);
-    const peRows = body.examples.map((ex, idx) => ({
-      id: `pe-${existing.id}-${idx + 1}`,
-      problemId: existing.id,
-      input: ex.input || "",
-      expectedOutput: ex.output || ex.expectedOutput || "",
-      explanation: ex.explanation || null,
-      displayOrder: idx + 1,
-      createdAt: (/* @__PURE__ */ new Date()).toISOString(),
-      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-    }));
-    if (peRows.length > 0) {
-      await supabaseServer.from("ProblemExample").insert(peRows);
-    }
   }
-  let currentTestCases = [];
-  if (Array.isArray(body.testCases) && body.testCases.length > 0) {
-    await supabaseServer.from("ProblemTestCase").delete().eq("problemId", existing.id);
-    await supabaseServer.from("TestCase").delete().eq("problemId", existing.id);
-    const ptcRows = body.testCases.map((tc, idx) => ({
-      id: `ptc-${existing.id}-${idx + 1}`,
-      problemId: existing.id,
-      input: tc.input,
-      expectedOutput: tc.expectedOutput,
-      isHidden: Boolean(tc.isHidden),
-      displayOrder: tc.displayOrder || tc.testIndex || idx + 1,
-      points: typeof tc.points === "number" ? tc.points : 10,
-      explanation: tc.explanation || tc.description || null,
-      createdAt: (/* @__PURE__ */ new Date()).toISOString(),
-      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-    }));
-    await supabaseServer.from("ProblemTestCase").insert(ptcRows);
-    const legacyRows = body.testCases.map((tc, idx) => ({
-      id: `tc-${existing.id}-${idx + 1}`,
-      problemId: existing.id,
-      testIndex: tc.testIndex || tc.displayOrder || idx + 1,
-      input: tc.input,
-      expectedOutput: tc.expectedOutput,
-      explanation: tc.explanation || tc.description || null,
-      isHidden: Boolean(tc.isHidden)
-    }));
-    await supabaseServer.from("TestCase").insert(legacyRows);
-    currentTestCases = ptcRows;
+  const testsChanged = Array.isArray(body.testCases) && body.testCases.length > 0;
+  if (testsChanged) {
+    content.testCases = toTestCaseRows(existing.id, body.testCases);
+  }
+  if (body.starterCodes && typeof body.starterCodes === "object") {
+    content.starterCodes = { ...body.starterCodes };
+  }
+  const changeSummary = typeof body.changeSummary === "string" && body.changeSummary.trim() ? body.changeSummary.trim() : "Updated question details";
+  const { updated, version: nextVer } = await saveQuestion({
+    existing,
+    updates,
+    content,
+    actorId: adminId,
+    changeSummary
+  });
+  if (testsChanged) {
     registerCustomSuite(existing.slug, {
       title: updates.title || existing.title,
-      testCases: ptcRows.map((r) => ({
+      testCases: content.testCases.map((r) => ({
         testIndex: r.displayOrder,
         input: r.input,
         expectedOutput: r.expectedOutput,
@@ -119165,43 +119471,6 @@ async function handleUpdateQuestion(body, adminId, clientIp, res) {
       }))
     });
   }
-  let currentStarterCodes = existing.starterCodes || {};
-  if (body.starterCodes && typeof body.starterCodes === "object") {
-    currentStarterCodes = { ...body.starterCodes };
-    updates.starterCodes = currentStarterCodes;
-    await supabaseServer.from("ProblemStarterCode").delete().eq("problemId", existing.id);
-    const pscRows = Object.entries(body.starterCodes).map(([lang, code]) => ({
-      id: `psc-${existing.id}-${lang}`,
-      problemId: existing.id,
-      language: lang,
-      code: String(code),
-      createdAt: (/* @__PURE__ */ new Date()).toISOString(),
-      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-    }));
-    if (pscRows.length > 0) {
-      await supabaseServer.from("ProblemStarterCode").insert(pscRows);
-    }
-  }
-  const { data: updated, error: updErr } = await supabaseServer.from("Problem").update(updates).eq("id", existing.id).select().single();
-  if (updErr) throw updErr;
-  const { data: revList } = await supabaseServer.from("ProblemRevision").select("version").eq("problemId", existing.id);
-  const maxVer = (revList || []).reduce((max, r) => Math.max(max, r.version || 0), 0);
-  const nextVer = maxVer + 1;
-  const changeSummary = typeof body.changeSummary === "string" && body.changeSummary.trim() ? body.changeSummary.trim() : "Updated question details";
-  await supabaseServer.from("ProblemRevision").insert({
-    id: `rev-${existing.id}-${nextVer}`,
-    problemId: existing.id,
-    version: nextVer,
-    snapshot: {
-      problem: updated,
-      examples: currentExamples,
-      testCases: currentTestCases,
-      starterCodes: currentStarterCodes
-    },
-    changedBy: adminId,
-    changeSummary,
-    createdAt: (/* @__PURE__ */ new Date()).toISOString()
-  });
   await recordAdminAudit(
     SUPER_ADMIN_EMAIL,
     adminId,
@@ -119214,15 +119483,9 @@ async function handleUpdateQuestion(body, adminId, clientIp, res) {
     null,
     clientIp
   );
-  let finalCases = currentTestCases;
-  if (finalCases.length === 0) {
-    const { data: dbCases } = await supabaseServer.from("ProblemTestCase").select("*").eq("problemId", existing.id);
-    finalCases = dbCases || [];
-    if (finalCases.length === 0) {
-      const { data: lCases } = await supabaseServer.from("TestCase").select("*").eq("problemId", existing.id);
-      finalCases = lCases || [];
-    }
-  }
+  invalidateCurriculumCache();
+  invalidateJudgeSuiteCache(existing.slug);
+  const finalCases = content.testCases;
   const visibleCount = finalCases.filter((c) => !c.isHidden).length;
   const hiddenCount = finalCases.filter((c) => c.isHidden).length;
   return sendJson(res, 200, {
@@ -119388,6 +119651,8 @@ async function handleDuplicateQuestion(body, adminId, clientIp, res) {
     null,
     clientIp
   );
+  invalidateCurriculumCache();
+  invalidateJudgeSuiteCache(duplicateSlug);
   return sendJson(res, 201, {
     success: true,
     message: `Question duplicated as "${newTitle}".`,
@@ -119475,6 +119740,8 @@ async function handleToggleQuestionStatus(body, adminId, clientIp, res) {
     null,
     clientIp
   );
+  invalidateCurriculumCache();
+  invalidateJudgeSuiteCache(existing.slug);
   return sendJson(res, 200, {
     success: true,
     message: `Question "${existing.title}" is now ${nextStatus}.`,
@@ -119532,6 +119799,8 @@ async function handleRestoreQuestion(body, adminId, clientIp, res) {
     null,
     clientIp
   );
+  invalidateCurriculumCache();
+  invalidateJudgeSuiteCache(existing.slug);
   return sendJson(res, 200, {
     success: true,
     message: `Question "${existing.title}" has been restored to draft.`,
@@ -119571,6 +119840,8 @@ async function handleDeleteQuestion(body, req, adminId, clientIp, res) {
   const { error: delErr } = await supabaseServer.from("Problem").delete().eq("id", existing.id);
   if (delErr) throw delErr;
   unregisterCustomSuite(existing.slug);
+  invalidateJudgeSuiteCache(existing.slug);
+  invalidateCurriculumCache();
   await recordAdminAudit(
     SUPER_ADMIN_EMAIL,
     adminId,
@@ -119853,9 +120124,7 @@ async function handleRestoreQuestionRevision(body, adminId, clientIp, res) {
   }
   const snapshot = targetRevision.snapshot || {};
   const snapProb = snapshot.problem || {};
-  const snapExamples = Array.isArray(snapshot.examples) ? snapshot.examples : [];
-  const snapCases = Array.isArray(snapshot.testCases) ? snapshot.testCases : [];
-  const snapStarterCodes = snapshot.starterCodes || {};
+  const { content, keptCurrentTests } = await contentFromSnapshot(question, snapshot);
   const restoredUpdates = {
     title: snapProb.title || question.title,
     difficulty: snapProb.difficulty || question.difficulty,
@@ -119866,52 +120135,20 @@ async function handleRestoreQuestionRevision(body, adminId, clientIp, res) {
     explanation: snapProb.explanation || question.explanation,
     timeLimitMs: snapProb.timeLimitMs || question.timeLimitMs || 2e3,
     memoryLimitMb: snapProb.memoryLimitMb || question.memoryLimitMb || 256,
-    examples: snapProb.examples || question.examples,
-    starterCodes: snapStarterCodes,
     updatedBy: adminId,
     updatedAt: (/* @__PURE__ */ new Date()).toISOString()
   };
-  const { data: updatedProb, error: probUpdErr } = await supabaseServer.from("Problem").update(restoredUpdates).eq("id", question.id).select().single();
-  if (probUpdErr) throw probUpdErr;
-  await supabaseServer.from("ProblemExample").delete().eq("problemId", question.id);
-  const peRows = snapExamples.map((ex, idx) => ({
-    id: `pe-${question.id}-${idx + 1}`,
-    problemId: question.id,
-    input: ex.input || "",
-    expectedOutput: ex.expectedOutput || ex.output || "",
-    explanation: ex.explanation || null,
-    displayOrder: ex.displayOrder || idx + 1,
-    createdAt: (/* @__PURE__ */ new Date()).toISOString(),
-    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-  }));
-  if (peRows.length > 0) {
-    await supabaseServer.from("ProblemExample").insert(peRows);
-  }
-  await supabaseServer.from("ProblemTestCase").delete().eq("problemId", question.id);
-  await supabaseServer.from("TestCase").delete().eq("problemId", question.id);
-  const ptcRows = snapCases.map((tc, idx) => ({
-    id: `ptc-${question.id}-${idx + 1}`,
-    problemId: question.id,
-    input: tc.input,
-    expectedOutput: tc.expectedOutput,
-    isHidden: Boolean(tc.isHidden),
-    displayOrder: tc.displayOrder || tc.testIndex || idx + 1,
-    points: tc.points ?? 10,
-    explanation: tc.explanation || tc.description || null,
-    createdAt: (/* @__PURE__ */ new Date()).toISOString(),
-    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-  }));
-  await supabaseServer.from("ProblemTestCase").insert(ptcRows);
-  const legacyTcRows = snapCases.map((tc, idx) => ({
-    id: `tc-${question.id}-${idx + 1}`,
-    problemId: question.id,
-    testIndex: tc.testIndex || tc.displayOrder || idx + 1,
-    input: tc.input,
-    expectedOutput: tc.expectedOutput,
-    explanation: tc.explanation || tc.description || null,
-    isHidden: Boolean(tc.isHidden)
-  }));
-  await supabaseServer.from("TestCase").insert(legacyTcRows);
+  const { updated: updatedProb, version: nextVer } = await saveQuestion({
+    existing: question,
+    updates: restoredUpdates,
+    content,
+    actorId: adminId,
+    changeSummary: `Restored from revision v${targetRevision.version}`
+  });
+  const peRows = toExampleRows(question.id, content.examples);
+  const ptcRows = content.testCases;
+  invalidateCurriculumCache();
+  invalidateJudgeSuiteCache(question.slug);
   registerCustomSuite(question.slug, {
     title: restoredUpdates.title,
     testCases: ptcRows.map((r) => ({
@@ -119920,34 +120157,6 @@ async function handleRestoreQuestionRevision(body, adminId, clientIp, res) {
       expectedOutput: r.expectedOutput,
       isHidden: r.isHidden
     }))
-  });
-  await supabaseServer.from("ProblemStarterCode").delete().eq("problemId", question.id);
-  const pscRows = Object.entries(snapStarterCodes).map(([lang, code]) => ({
-    id: `psc-${question.id}-${lang}`,
-    problemId: question.id,
-    language: lang,
-    code: String(code),
-    createdAt: (/* @__PURE__ */ new Date()).toISOString(),
-    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-  }));
-  if (pscRows.length > 0) {
-    await supabaseServer.from("ProblemStarterCode").insert(pscRows);
-  }
-  const maxVer = (revList || []).reduce((max, r) => Math.max(max, r.version || 0), 0);
-  const nextVer = maxVer + 1;
-  await supabaseServer.from("ProblemRevision").insert({
-    id: `rev-${question.id}-${nextVer}`,
-    problemId: question.id,
-    version: nextVer,
-    snapshot: {
-      problem: updatedProb,
-      examples: peRows,
-      testCases: ptcRows,
-      starterCodes: snapStarterCodes
-    },
-    changedBy: adminId,
-    changeSummary: `Restored from revision v${targetRevision.version}`,
-    createdAt: (/* @__PURE__ */ new Date()).toISOString()
   });
   await recordAdminAudit(
     SUPER_ADMIN_EMAIL,
@@ -119963,12 +120172,12 @@ async function handleRestoreQuestionRevision(body, adminId, clientIp, res) {
   );
   return sendJson(res, 200, {
     success: true,
-    message: `Question "${question.title}" successfully restored from revision v${targetRevision.version}.`,
+    message: `Question "${question.title}" successfully restored from revision v${targetRevision.version}.${keptCurrentTests ? " That revision has no saved tests, so the current tests were kept." : ""}`,
     data: {
       ...updatedProb,
       examples: peRows,
       testCases: ptcRows,
-      starterCodes: snapStarterCodes,
+      starterCodes: content.starterCodes,
       restoredFromVersion: targetRevision.version,
       currentVersion: nextVer
     }
@@ -120693,7 +120902,7 @@ async function handleToggleLearningUnitStatus(body, adminId, clientIp, res) {
 async function handleListBelts(res) {
   const [beltsRes, problemsRes] = await Promise.all([
     supabaseServer.from("Belt").select("*").order("order", { ascending: true }),
-    supabaseServer.from("Problem").select("id, beltId, isActive, slug, status, approvalStatus")
+    supabaseServer.from("Problem").select("id, beltId, learningUnitId, isActive, slug, status, approvalStatus")
   ]);
   let rawBelts = beltsRes.data || [];
   if (rawBelts.length === 0) {
@@ -120707,11 +120916,11 @@ async function handleListBelts(res) {
       createdAt: (/* @__PURE__ */ new Date("2026-09-01T00:00:00.000Z")).toISOString()
     }));
   }
-  const allProblems = problemsRes.data || [];
+  const allProblems = (problemsRes.data || []).filter((p2) => !p2.learningUnitId && Boolean(p2.beltId));
   const belts = rawBelts.map((b2) => {
     const bOrder = b2.order;
     const beltProbs = allProblems.filter(
-      (p2) => p2.beltId === b2.id || p2.beltId === `mock-belt-${bOrder}` || p2.slug && p2.slug.startsWith(`belt-${bOrder}-`)
+      (p2) => p2.beltId === b2.id || p2.beltId === `mock-belt-${bOrder}`
     );
     let beltPub = 0;
     let beltDraft = 0;
@@ -120800,6 +121009,7 @@ async function handleUpdateBelt(body, adminId, clientIp, res) {
     null,
     clientIp
   );
+  invalidateCurriculumCache();
   return sendJson(res, 200, {
     success: true,
     message: "Belt updated successfully.",

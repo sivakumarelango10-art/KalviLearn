@@ -1282,9 +1282,9 @@ ${body}
   }
 });
 
-// ../KalviLearn/node_modules/ws/lib/constants.js
+// node_modules/ws/lib/constants.js
 var require_constants = __commonJS({
-  "../KalviLearn/node_modules/ws/lib/constants.js"(exports, module2) {
+  "node_modules/ws/lib/constants.js"(exports, module2) {
     "use strict";
     var BINARY_TYPES = ["nodebuffer", "arraybuffer", "fragments"];
     var hasBlob = typeof Blob !== "undefined";
@@ -1305,9 +1305,9 @@ var require_constants = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/ws/lib/buffer-util.js
+// node_modules/ws/lib/buffer-util.js
 var require_buffer_util = __commonJS({
-  "../KalviLearn/node_modules/ws/lib/buffer-util.js"(exports, module2) {
+  "node_modules/ws/lib/buffer-util.js"(exports, module2) {
     "use strict";
     var { EMPTY_BUFFER } = require_constants();
     var FastBuffer = Buffer[Symbol.species];
@@ -1380,9 +1380,9 @@ var require_buffer_util = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/ws/lib/limiter.js
+// node_modules/ws/lib/limiter.js
 var require_limiter = __commonJS({
-  "../KalviLearn/node_modules/ws/lib/limiter.js"(exports, module2) {
+  "node_modules/ws/lib/limiter.js"(exports, module2) {
     "use strict";
     var kDone = Symbol("kDone");
     var kRun = Symbol("kRun");
@@ -1430,9 +1430,9 @@ var require_limiter = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/ws/lib/permessage-deflate.js
+// node_modules/ws/lib/permessage-deflate.js
 var require_permessage_deflate = __commonJS({
-  "../KalviLearn/node_modules/ws/lib/permessage-deflate.js"(exports, module2) {
+  "node_modules/ws/lib/permessage-deflate.js"(exports, module2) {
     "use strict";
     var zlib = __require("zlib");
     var bufferUtil = require_buffer_util();
@@ -1813,9 +1813,9 @@ var require_permessage_deflate = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/ws/lib/validation.js
+// node_modules/ws/lib/validation.js
 var require_validation = __commonJS({
-  "../KalviLearn/node_modules/ws/lib/validation.js"(exports, module2) {
+  "node_modules/ws/lib/validation.js"(exports, module2) {
     "use strict";
     var { isUtf8 } = __require("buffer");
     var { hasBlob } = require_constants();
@@ -2014,9 +2014,9 @@ var require_validation = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/ws/lib/receiver.js
+// node_modules/ws/lib/receiver.js
 var require_receiver = __commonJS({
-  "../KalviLearn/node_modules/ws/lib/receiver.js"(exports, module2) {
+  "node_modules/ws/lib/receiver.js"(exports, module2) {
     "use strict";
     var { Writable } = __require("stream");
     var PerMessageDeflate2 = require_permessage_deflate();
@@ -2637,9 +2637,9 @@ var require_receiver = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/ws/lib/sender.js
+// node_modules/ws/lib/sender.js
 var require_sender = __commonJS({
-  "../KalviLearn/node_modules/ws/lib/sender.js"(exports, module2) {
+  "node_modules/ws/lib/sender.js"(exports, module2) {
     "use strict";
     var { Duplex } = __require("stream");
     var { randomFillSync } = __require("crypto");
@@ -3130,9 +3130,9 @@ var require_sender = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/ws/lib/event-target.js
+// node_modules/ws/lib/event-target.js
 var require_event_target = __commonJS({
-  "../KalviLearn/node_modules/ws/lib/event-target.js"(exports, module2) {
+  "node_modules/ws/lib/event-target.js"(exports, module2) {
     "use strict";
     var { kForOnEventAttribute, kListener } = require_constants();
     var kCode = Symbol("kCode");
@@ -3359,9 +3359,9 @@ var require_event_target = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/ws/lib/extension.js
+// node_modules/ws/lib/extension.js
 var require_extension = __commonJS({
-  "../KalviLearn/node_modules/ws/lib/extension.js"(exports, module2) {
+  "node_modules/ws/lib/extension.js"(exports, module2) {
     "use strict";
     var { tokenChars } = require_validation();
     function push(dest, name, elem) {
@@ -3512,9 +3512,9 @@ var require_extension = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/ws/lib/websocket.js
+// node_modules/ws/lib/websocket.js
 var require_websocket = __commonJS({
-  "../KalviLearn/node_modules/ws/lib/websocket.js"(exports, module2) {
+  "node_modules/ws/lib/websocket.js"(exports, module2) {
     "use strict";
     var EventEmitter = __require("events");
     var https = __require("https");
@@ -4421,9 +4421,9 @@ var require_websocket = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/ws/lib/stream.js
+// node_modules/ws/lib/stream.js
 var require_stream = __commonJS({
-  "../KalviLearn/node_modules/ws/lib/stream.js"(exports, module2) {
+  "node_modules/ws/lib/stream.js"(exports, module2) {
     "use strict";
     var WebSocket3 = require_websocket();
     var { Duplex } = __require("stream");
@@ -4519,9 +4519,9 @@ var require_stream = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/ws/lib/subprotocol.js
+// node_modules/ws/lib/subprotocol.js
 var require_subprotocol = __commonJS({
-  "../KalviLearn/node_modules/ws/lib/subprotocol.js"(exports, module2) {
+  "node_modules/ws/lib/subprotocol.js"(exports, module2) {
     "use strict";
     var { tokenChars } = require_validation();
     function parse(header) {
@@ -4564,9 +4564,9 @@ var require_subprotocol = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/ws/lib/websocket-server.js
+// node_modules/ws/lib/websocket-server.js
 var require_websocket_server = __commonJS({
-  "../KalviLearn/node_modules/ws/lib/websocket-server.js"(exports, module2) {
+  "node_modules/ws/lib/websocket-server.js"(exports, module2) {
     "use strict";
     var EventEmitter = __require("events");
     var http = __require("http");
@@ -4965,7 +4965,7 @@ var require_websocket_server = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/ws/wrapper.mjs
+// node_modules/ws/wrapper.mjs
 var wrapper_exports = {};
 __export(wrapper_exports, {
   PerMessageDeflate: () => import_permessage_deflate.default,
@@ -4980,7 +4980,7 @@ __export(wrapper_exports, {
 });
 var import_stream, import_extension, import_permessage_deflate, import_receiver, import_sender, import_subprotocol, import_websocket, import_websocket_server, wrapper_default;
 var init_wrapper = __esm({
-  "../KalviLearn/node_modules/ws/wrapper.mjs"() {
+  "node_modules/ws/wrapper.mjs"() {
     import_stream = __toESM(require_stream(), 1);
     import_extension = __toESM(require_extension(), 1);
     import_permessage_deflate = __toESM(require_permessage_deflate(), 1);
@@ -4993,7 +4993,7 @@ var init_wrapper = __esm({
   }
 });
 
-// ../KalviLearn/node_modules/pyodide/pyodide.mjs
+// node_modules/pyodide/pyodide.mjs
 var pyodide_exports = {};
 __export(pyodide_exports, {
   loadPyodide: () => dt,
@@ -5356,7 +5356,7 @@ async function dt(e = {}) {
 }
 var Q, o, R, W, N, I, S, ee, te, F, v, b, E, A, re, M, f, $, x, se, B, L, w, T, _, O, pe, G, ge, Y, U;
 var init_pyodide = __esm({
-  "../KalviLearn/node_modules/pyodide/pyodide.mjs"() {
+  "node_modules/pyodide/pyodide.mjs"() {
     Q = Object.defineProperty;
     o = (e, t) => Q(e, "name", { value: t, configurable: true });
     R = ((e) => typeof __require < "u" ? __require : typeof Proxy < "u" ? new Proxy(e, { get: (t, n) => (typeof __require < "u" ? __require : t)[n] }) : e)(function(e) {
@@ -5986,7 +5986,7 @@ var init_codeRunnerCore = __esm({
   }
 });
 
-// ../KalviLearn/node_modules/tslib/tslib.es6.mjs
+// node_modules/tslib/tslib.es6.mjs
 var tslib_es6_exports = {};
 __export(tslib_es6_exports, {
   __addDisposableResource: () => __addDisposableResource,
@@ -6425,7 +6425,7 @@ function __rewriteRelativeImportExtension(path, preserveJsx) {
 }
 var extendStatics, __assign, __createBinding, __setModuleDefault, ownKeys, _SuppressedError, tslib_es6_default;
 var init_tslib_es6 = __esm({
-  "../KalviLearn/node_modules/tslib/tslib.es6.mjs"() {
+  "node_modules/tslib/tslib.es6.mjs"() {
     extendStatics = function(d, b2) {
       extendStatics = Object.setPrototypeOf || { __proto__: [] } instanceof Array && function(d2, b3) {
         d2.__proto__ = b3;
@@ -6511,9 +6511,9 @@ var init_tslib_es6 = __esm({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/functions-js/dist/main/helper.js
+// node_modules/@supabase/functions-js/dist/main/helper.js
 var require_helper = __commonJS({
-  "../KalviLearn/node_modules/@supabase/functions-js/dist/main/helper.js"(exports) {
+  "node_modules/@supabase/functions-js/dist/main/helper.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.resolveFetch = void 0;
@@ -6527,9 +6527,9 @@ var require_helper = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/functions-js/dist/main/types.js
+// node_modules/@supabase/functions-js/dist/main/types.js
 var require_types = __commonJS({
-  "../KalviLearn/node_modules/@supabase/functions-js/dist/main/types.js"(exports) {
+  "node_modules/@supabase/functions-js/dist/main/types.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.FunctionRegion = exports.FunctionsHttpError = exports.FunctionsRelayError = exports.FunctionsFetchError = exports.FunctionsError = void 0;
@@ -6587,9 +6587,9 @@ var require_types = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/functions-js/dist/main/FunctionsClient.js
+// node_modules/@supabase/functions-js/dist/main/FunctionsClient.js
 var require_FunctionsClient = __commonJS({
-  "../KalviLearn/node_modules/@supabase/functions-js/dist/main/FunctionsClient.js"(exports) {
+  "node_modules/@supabase/functions-js/dist/main/FunctionsClient.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.FunctionsClient = void 0;
@@ -6873,9 +6873,9 @@ var require_FunctionsClient = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/functions-js/dist/main/index.js
+// node_modules/@supabase/functions-js/dist/main/index.js
 var require_main = __commonJS({
-  "../KalviLearn/node_modules/@supabase/functions-js/dist/main/index.js"(exports) {
+  "node_modules/@supabase/functions-js/dist/main/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.FunctionRegion = exports.FunctionsRelayError = exports.FunctionsHttpError = exports.FunctionsFetchError = exports.FunctionsError = exports.FunctionsClient = void 0;
@@ -6902,9 +6902,9 @@ var require_main = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/realtime-js/dist/main/lib/websocket-factory.js
+// node_modules/@supabase/realtime-js/dist/main/lib/websocket-factory.js
 var require_websocket_factory = __commonJS({
-  "../KalviLearn/node_modules/@supabase/realtime-js/dist/main/lib/websocket-factory.js"(exports) {
+  "node_modules/@supabase/realtime-js/dist/main/lib/websocket-factory.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.WebSocketFactory = void 0;
@@ -7013,9 +7013,9 @@ Suggested solution: ${env.workaround}`;
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/realtime-js/dist/main/lib/version.js
+// node_modules/@supabase/realtime-js/dist/main/lib/version.js
 var require_version = __commonJS({
-  "../KalviLearn/node_modules/@supabase/realtime-js/dist/main/lib/version.js"(exports) {
+  "node_modules/@supabase/realtime-js/dist/main/lib/version.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.version = void 0;
@@ -7023,9 +7023,9 @@ var require_version = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/realtime-js/dist/main/lib/constants.js
+// node_modules/@supabase/realtime-js/dist/main/lib/constants.js
 var require_constants2 = __commonJS({
-  "../KalviLearn/node_modules/@supabase/realtime-js/dist/main/lib/constants.js"(exports) {
+  "node_modules/@supabase/realtime-js/dist/main/lib/constants.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.CONNECTION_STATE = exports.TRANSPORTS = exports.CHANNEL_EVENTS = exports.CHANNEL_STATES = exports.SOCKET_STATES = exports.MAX_PUSH_BUFFER_SIZE = exports.WS_CLOSE_NORMAL = exports.POSTGRES_CHANGES_WAIT_ERROR_GRACE = exports.DEFAULT_POSTGRES_CHANGES_WAIT_TIMEOUT = exports.DEFAULT_TIMEOUT = exports.VERSION = exports.DEFAULT_VSN = exports.VSN_2_0_0 = exports.VSN_1_0_0 = exports.DEFAULT_VERSION = void 0;
@@ -7073,9 +7073,9 @@ var require_constants2 = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/realtime-js/dist/main/lib/serializer.js
+// node_modules/@supabase/realtime-js/dist/main/lib/serializer.js
 var require_serializer = __commonJS({
-  "../KalviLearn/node_modules/@supabase/realtime-js/dist/main/lib/serializer.js"(exports) {
+  "node_modules/@supabase/realtime-js/dist/main/lib/serializer.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var Serializer = class {
@@ -7227,9 +7227,9 @@ var require_serializer = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/realtime-js/dist/main/lib/transformers.js
+// node_modules/@supabase/realtime-js/dist/main/lib/transformers.js
 var require_transformers = __commonJS({
-  "../KalviLearn/node_modules/@supabase/realtime-js/dist/main/lib/transformers.js"(exports) {
+  "node_modules/@supabase/realtime-js/dist/main/lib/transformers.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.httpEndpointURL = exports.toTimestampString = exports.toArray = exports.toJson = exports.toNumber = exports.toBoolean = exports.convertCell = exports.convertColumn = exports.convertChangeData = exports.PostgresTypes = void 0;
@@ -7406,9 +7406,9 @@ var require_transformers = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/phoenix/priv/static/phoenix.cjs.js
+// node_modules/@supabase/phoenix/priv/static/phoenix.cjs.js
 var require_phoenix_cjs = __commonJS({
-  "../KalviLearn/node_modules/@supabase/phoenix/priv/static/phoenix.cjs.js"(exports, module2) {
+  "node_modules/@supabase/phoenix/priv/static/phoenix.cjs.js"(exports, module2) {
     "use strict";
     var __defProp2 = Object.defineProperty;
     var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
@@ -9258,9 +9258,9 @@ var require_phoenix_cjs = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/realtime-js/dist/main/phoenix/presenceAdapter.js
+// node_modules/@supabase/realtime-js/dist/main/phoenix/presenceAdapter.js
 var require_presenceAdapter = __commonJS({
-  "../KalviLearn/node_modules/@supabase/realtime-js/dist/main/phoenix/presenceAdapter.js"(exports) {
+  "node_modules/@supabase/realtime-js/dist/main/phoenix/presenceAdapter.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var phoenix_1 = require_phoenix_cjs();
@@ -9358,9 +9358,9 @@ var require_presenceAdapter = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/realtime-js/dist/main/RealtimePresence.js
+// node_modules/@supabase/realtime-js/dist/main/RealtimePresence.js
 var require_RealtimePresence = __commonJS({
-  "../KalviLearn/node_modules/@supabase/realtime-js/dist/main/RealtimePresence.js"(exports) {
+  "node_modules/@supabase/realtime-js/dist/main/RealtimePresence.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.REALTIME_PRESENCE_LISTEN_EVENTS = void 0;
@@ -9402,9 +9402,9 @@ var require_RealtimePresence = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/realtime-js/dist/main/lib/normalizeChannelError.js
+// node_modules/@supabase/realtime-js/dist/main/lib/normalizeChannelError.js
 var require_normalizeChannelError = __commonJS({
-  "../KalviLearn/node_modules/@supabase/realtime-js/dist/main/lib/normalizeChannelError.js"(exports) {
+  "node_modules/@supabase/realtime-js/dist/main/lib/normalizeChannelError.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.normalizeChannelError = normalizeChannelError;
@@ -9428,9 +9428,9 @@ var require_normalizeChannelError = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/realtime-js/dist/main/phoenix/channelAdapter.js
+// node_modules/@supabase/realtime-js/dist/main/phoenix/channelAdapter.js
 var require_channelAdapter = __commonJS({
-  "../KalviLearn/node_modules/@supabase/realtime-js/dist/main/phoenix/channelAdapter.js"(exports) {
+  "node_modules/@supabase/realtime-js/dist/main/phoenix/channelAdapter.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var constants_1 = require_constants2();
@@ -9535,9 +9535,9 @@ var require_channelAdapter = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/realtime-js/dist/main/RealtimePostgresFilterBuilder.js
+// node_modules/@supabase/realtime-js/dist/main/RealtimePostgresFilterBuilder.js
 var require_RealtimePostgresFilterBuilder = __commonJS({
-  "../KalviLearn/node_modules/@supabase/realtime-js/dist/main/RealtimePostgresFilterBuilder.js"(exports) {
+  "node_modules/@supabase/realtime-js/dist/main/RealtimePostgresFilterBuilder.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.postgresChangesFilter = exports.RealtimePostgresFilterBuilder = void 0;
@@ -9659,9 +9659,9 @@ var require_RealtimePostgresFilterBuilder = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/realtime-js/dist/main/RealtimeChannel.js
+// node_modules/@supabase/realtime-js/dist/main/RealtimeChannel.js
 var require_RealtimeChannel = __commonJS({
-  "../KalviLearn/node_modules/@supabase/realtime-js/dist/main/RealtimeChannel.js"(exports) {
+  "node_modules/@supabase/realtime-js/dist/main/RealtimeChannel.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.REALTIME_CHANNEL_STATES = exports.REALTIME_SUBSCRIBE_STATES = exports.REALTIME_LISTEN_TYPES = exports.REALTIME_POSTGRES_CHANGES_LISTEN_EVENT = exports.postgresChangesFilter = exports.RealtimePostgresFilterBuilder = void 0;
@@ -10414,9 +10414,9 @@ var require_RealtimeChannel = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/realtime-js/dist/main/phoenix/socketAdapter.js
+// node_modules/@supabase/realtime-js/dist/main/phoenix/socketAdapter.js
 var require_socketAdapter = __commonJS({
-  "../KalviLearn/node_modules/@supabase/realtime-js/dist/main/phoenix/socketAdapter.js"(exports) {
+  "node_modules/@supabase/realtime-js/dist/main/phoenix/socketAdapter.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var phoenix_1 = require_phoenix_cjs();
@@ -10535,9 +10535,9 @@ var require_socketAdapter = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/realtime-js/dist/main/RealtimeClient.js
+// node_modules/@supabase/realtime-js/dist/main/RealtimeClient.js
 var require_RealtimeClient = __commonJS({
-  "../KalviLearn/node_modules/@supabase/realtime-js/dist/main/RealtimeClient.js"(exports) {
+  "node_modules/@supabase/realtime-js/dist/main/RealtimeClient.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var tslib_1 = (init_tslib_es6(), __toCommonJS(tslib_es6_exports));
@@ -11211,9 +11211,9 @@ var require_RealtimeClient = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/realtime-js/dist/main/index.js
+// node_modules/@supabase/realtime-js/dist/main/index.js
 var require_main2 = __commonJS({
-  "../KalviLearn/node_modules/@supabase/realtime-js/dist/main/index.js"(exports) {
+  "node_modules/@supabase/realtime-js/dist/main/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.WebSocketFactory = exports.REALTIME_CHANNEL_STATES = exports.REALTIME_SUBSCRIBE_STATES = exports.REALTIME_PRESENCE_LISTEN_EVENTS = exports.REALTIME_POSTGRES_CHANGES_LISTEN_EVENT = exports.REALTIME_LISTEN_TYPES = exports.postgresChangesFilter = exports.RealtimePostgresFilterBuilder = exports.RealtimeClient = exports.RealtimeChannel = exports.RealtimePresence = void 0;
@@ -11250,9 +11250,9 @@ var require_main2 = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/version.js
+// node_modules/@supabase/auth-js/dist/main/lib/version.js
 var require_version2 = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/version.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/lib/version.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.version = void 0;
@@ -11260,9 +11260,9 @@ var require_version2 = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/constants.js
+// node_modules/@supabase/auth-js/dist/main/lib/constants.js
 var require_constants3 = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/constants.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/lib/constants.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.JWKS_TTL = exports.PKCE_MAX_CONCURRENT_FLOWS = exports.PKCE_FLOW_ID_PARAM = exports.BASE64URL_REGEX = exports.API_VERSIONS = exports.API_VERSION_HEADER_NAME = exports.NETWORK_FAILURE = exports.DEFAULT_HEADERS = exports.AUDIENCE = exports.STORAGE_KEY = exports.GOTRUE_URL = exports.REFRESH_FAILURE_COOLDOWN_MS = exports.EXPIRY_MARGIN_MS = exports.AUTO_REFRESH_TICK_THRESHOLD = exports.AUTO_REFRESH_TICK_DURATION_MS = void 0;
@@ -11294,9 +11294,9 @@ var require_constants3 = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/errors.js
+// node_modules/@supabase/auth-js/dist/main/lib/errors.js
 var require_errors = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/errors.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/lib/errors.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.AuthInvalidJwtError = exports.AuthWeakPasswordError = exports.AuthRefreshDiscardedError = exports.AuthRetryableFetchError = exports.AuthPKCECodeVerifierMissingError = exports.AuthPKCEGrantCodeExchangeError = exports.AuthImplicitGrantRedirectError = exports.AuthInvalidCredentialsError = exports.AuthInvalidTokenResponseError = exports.AuthSessionMissingError = exports.CustomAuthError = exports.AuthUnknownError = exports.AuthApiError = exports.AuthError = void 0;
@@ -11452,9 +11452,9 @@ var require_errors = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/base64url.js
+// node_modules/@supabase/auth-js/dist/main/lib/base64url.js
 var require_base64url = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/base64url.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/lib/base64url.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.byteToBase64URL = byteToBase64URL;
@@ -11642,9 +11642,9 @@ var require_base64url = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/helpers.js
+// node_modules/@supabase/auth-js/dist/main/lib/helpers.js
 var require_helpers = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/helpers.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/lib/helpers.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.pkceVerifierSlotKey = exports.Deferred = exports.removeItemAsync = exports.getItemAsync = exports.setItemAsync = exports.looksLikeFetchResponse = exports.resolveFetch = exports.supportsLocalStorage = exports.isBrowser = void 0;
@@ -12058,9 +12058,9 @@ var require_helpers = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/fetch.js
+// node_modules/@supabase/auth-js/dist/main/lib/fetch.js
 var require_fetch = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/fetch.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/lib/fetch.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.handleError = handleError2;
@@ -12245,9 +12245,9 @@ var require_fetch = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/types.js
+// node_modules/@supabase/auth-js/dist/main/lib/types.js
 var require_types2 = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/types.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/lib/types.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.SIGN_OUT_SCOPES = void 0;
@@ -12255,9 +12255,9 @@ var require_types2 = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/GoTrueAdminApi.js
+// node_modules/@supabase/auth-js/dist/main/GoTrueAdminApi.js
 var require_GoTrueAdminApi = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/GoTrueAdminApi.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/GoTrueAdminApi.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var tslib_1 = (init_tslib_es6(), __toCommonJS(tslib_es6_exports));
@@ -13341,9 +13341,9 @@ var require_GoTrueAdminApi = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/local-storage.js
+// node_modules/@supabase/auth-js/dist/main/lib/local-storage.js
 var require_local_storage = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/local-storage.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/lib/local-storage.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.memoryLocalStorageAdapter = memoryLocalStorageAdapter;
@@ -13363,9 +13363,9 @@ var require_local_storage = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/locks.js
+// node_modules/@supabase/auth-js/dist/main/lib/locks.js
 var require_locks = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/locks.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/lib/locks.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.ProcessLockAcquireTimeoutError = exports.NavigatorLockAcquireTimeoutError = exports.LockAcquireTimeoutError = exports.internals = void 0;
@@ -13539,9 +13539,9 @@ var require_locks = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/polyfills.js
+// node_modules/@supabase/auth-js/dist/main/lib/polyfills.js
 var require_polyfills = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/polyfills.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/lib/polyfills.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.polyfillGlobalThis = polyfillGlobalThis;
@@ -13566,9 +13566,9 @@ var require_polyfills = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/web3/ethereum.js
+// node_modules/@supabase/auth-js/dist/main/lib/web3/ethereum.js
 var require_ethereum = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/web3/ethereum.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/lib/web3/ethereum.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getAddress = getAddress;
@@ -13644,9 +13644,9 @@ ${suffix}`;
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/webauthn.errors.js
+// node_modules/@supabase/auth-js/dist/main/lib/webauthn.errors.js
 var require_webauthn_errors = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/webauthn.errors.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/lib/webauthn.errors.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.WebAuthnUnknownError = exports.WebAuthnError = void 0;
@@ -13835,9 +13835,9 @@ var require_webauthn_errors = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/webauthn.js
+// node_modules/@supabase/auth-js/dist/main/lib/webauthn.js
 var require_webauthn = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/lib/webauthn.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/lib/webauthn.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.WebAuthnApi = exports.DEFAULT_REQUEST_OPTIONS = exports.DEFAULT_CREATION_OPTIONS = exports.webAuthnAbortService = exports.WebAuthnAbortService = exports.identifyAuthenticationError = exports.identifyRegistrationError = exports.isWebAuthnError = exports.WebAuthnError = void 0;
@@ -14394,9 +14394,9 @@ var require_webauthn = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/GoTrueClient.js
+// node_modules/@supabase/auth-js/dist/main/GoTrueClient.js
 var require_GoTrueClient = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/GoTrueClient.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/GoTrueClient.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var tslib_1 = (init_tslib_es6(), __toCommonJS(tslib_es6_exports));
@@ -19610,9 +19610,9 @@ var require_GoTrueClient = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/AuthAdminApi.js
+// node_modules/@supabase/auth-js/dist/main/AuthAdminApi.js
 var require_AuthAdminApi = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/AuthAdminApi.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/AuthAdminApi.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var tslib_1 = (init_tslib_es6(), __toCommonJS(tslib_es6_exports));
@@ -19622,9 +19622,9 @@ var require_AuthAdminApi = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/AuthClient.js
+// node_modules/@supabase/auth-js/dist/main/AuthClient.js
 var require_AuthClient = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/AuthClient.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/AuthClient.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var tslib_1 = (init_tslib_es6(), __toCommonJS(tslib_es6_exports));
@@ -19634,9 +19634,9 @@ var require_AuthClient = __commonJS({
   }
 });
 
-// ../KalviLearn/node_modules/@supabase/auth-js/dist/main/index.js
+// node_modules/@supabase/auth-js/dist/main/index.js
 var require_main3 = __commonJS({
-  "../KalviLearn/node_modules/@supabase/auth-js/dist/main/index.js"(exports) {
+  "node_modules/@supabase/auth-js/dist/main/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.processLock = exports.lockInternals = exports.NavigatorLockAcquireTimeoutError = exports.navigatorLock = exports.AuthClient = exports.AuthAdminApi = exports.GoTrueClient = exports.GoTrueAdminApi = void 0;
@@ -103542,6 +103542,140 @@ var serverTestCases = {
         "isHidden": true
       }
     ]
+  },
+  "finding-the-runner-up-on-the-leaderboard": {
+    "title": "Finding the Runner-Up on the Leaderboard",
+    "slug": "finding-the-runner-up-on-the-leaderboard",
+    "id": "prob-finding-runner-up-leaderboard",
+    "testCases": [
+      {
+        "testIndex": 1,
+        "input": "5\n2 3 6 6 5",
+        "expectedOutput": "5",
+        "isHidden": false
+      },
+      {
+        "testIndex": 2,
+        "input": "6\n10 20 9 10 20 8",
+        "expectedOutput": "10",
+        "isHidden": false
+      },
+      {
+        "testIndex": 3,
+        "input": "2\n-1 0",
+        "expectedOutput": "-1",
+        "isHidden": false
+      },
+      {
+        "testIndex": 4,
+        "input": "4\n-10 -20 -10 -30",
+        "expectedOutput": "-20",
+        "isHidden": true
+      },
+      {
+        "testIndex": 5,
+        "input": "7\n100 100 100 100 100 100 99",
+        "expectedOutput": "99",
+        "isHidden": true
+      },
+      {
+        "testIndex": 6,
+        "input": "5\n-100 0 100 50 -100",
+        "expectedOutput": "50",
+        "isHidden": true
+      },
+      {
+        "testIndex": 7,
+        "input": "6\n-100 -50 -100 -20 -20 -50",
+        "expectedOutput": "-50",
+        "isHidden": true
+      },
+      {
+        "testIndex": 8,
+        "input": "5\n5 4 3 2 1",
+        "expectedOutput": "4",
+        "isHidden": true
+      },
+      {
+        "testIndex": 9,
+        "input": "5\n1 2 2 3 3",
+        "expectedOutput": "2",
+        "isHidden": true
+      },
+      {
+        "testIndex": 10,
+        "input": "2\n-100 100",
+        "expectedOutput": "-100",
+        "isHidden": true
+      }
+    ]
+  },
+  "prob-finding-runner-up-leaderboard": {
+    "title": "Finding the Runner-Up on the Leaderboard",
+    "slug": "finding-the-runner-up-on-the-leaderboard",
+    "id": "prob-finding-runner-up-leaderboard",
+    "testCases": [
+      {
+        "testIndex": 1,
+        "input": "5\n2 3 6 6 5",
+        "expectedOutput": "5",
+        "isHidden": false
+      },
+      {
+        "testIndex": 2,
+        "input": "6\n10 20 9 10 20 8",
+        "expectedOutput": "10",
+        "isHidden": false
+      },
+      {
+        "testIndex": 3,
+        "input": "2\n-1 0",
+        "expectedOutput": "-1",
+        "isHidden": false
+      },
+      {
+        "testIndex": 4,
+        "input": "4\n-10 -20 -10 -30",
+        "expectedOutput": "-20",
+        "isHidden": true
+      },
+      {
+        "testIndex": 5,
+        "input": "7\n100 100 100 100 100 100 99",
+        "expectedOutput": "99",
+        "isHidden": true
+      },
+      {
+        "testIndex": 6,
+        "input": "5\n-100 0 100 50 -100",
+        "expectedOutput": "50",
+        "isHidden": true
+      },
+      {
+        "testIndex": 7,
+        "input": "6\n-100 -50 -100 -20 -20 -50",
+        "expectedOutput": "-50",
+        "isHidden": true
+      },
+      {
+        "testIndex": 8,
+        "input": "5\n5 4 3 2 1",
+        "expectedOutput": "4",
+        "isHidden": true
+      },
+      {
+        "testIndex": 9,
+        "input": "5\n1 2 2 3 3",
+        "expectedOutput": "2",
+        "isHidden": true
+      },
+      {
+        "testIndex": 10,
+        "input": "2\n-100 100",
+        "expectedOutput": "-100",
+        "isHidden": true
+      }
+    ]
   }
 };
 var serverTestCases_default = serverTestCases;
@@ -146104,7 +146238,7 @@ function resolveLearnServerSuite(identifier) {
 // src/server/feedbackAuth.ts
 import crypto2 from "crypto";
 
-// ../KalviLearn/node_modules/@supabase/supabase-js/dist/index.mjs
+// node_modules/@supabase/supabase-js/dist/index.mjs
 var dist_exports = {};
 __export(dist_exports, {
   FunctionRegion: () => import_functions_js.FunctionRegion,
@@ -146118,16 +146252,16 @@ __export(dist_exports, {
   createClient: () => createClient
 });
 
-// ../KalviLearn/node_modules/@supabase/supabase-js/dist/tracingRegistry.mjs
+// node_modules/@supabase/supabase-js/dist/tracingRegistry.mjs
 var EXTRACTOR_KEY = Symbol.for("@supabase/supabase-js.traceContextExtractor");
 function getTraceContextExtractor() {
   return globalThis[EXTRACTOR_KEY];
 }
 
-// ../KalviLearn/node_modules/@supabase/supabase-js/dist/index.mjs
+// node_modules/@supabase/supabase-js/dist/index.mjs
 var import_functions_js = __toESM(require_main(), 1);
 
-// ../KalviLearn/node_modules/@supabase/postgrest-js/dist/index.mjs
+// node_modules/@supabase/postgrest-js/dist/index.mjs
 var PostgrestError = class extends Error {
   /**
   * @example
@@ -150025,10 +150159,10 @@ var PostgrestClient = class PostgrestClient2 {
   }
 };
 
-// ../KalviLearn/node_modules/@supabase/supabase-js/dist/index.mjs
+// node_modules/@supabase/supabase-js/dist/index.mjs
 var import_realtime_js = __toESM(require_main2(), 1);
 
-// ../KalviLearn/node_modules/iceberg-js/dist/index.mjs
+// node_modules/iceberg-js/dist/index.mjs
 var IcebergError = class extends Error {
   constructor(message, opts) {
     super(message);
@@ -150561,7 +150695,7 @@ var IcebergRestCatalog = class {
   }
 };
 
-// ../KalviLearn/node_modules/@supabase/storage-js/dist/index.mjs
+// node_modules/@supabase/storage-js/dist/index.mjs
 function _typeof2(o2) {
   "@babel/helpers - typeof";
   return _typeof2 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(o$1) {
@@ -153379,7 +153513,7 @@ var StorageClient = class extends StorageBucketApi {
   }
 };
 
-// ../KalviLearn/node_modules/@supabase/supabase-js/dist/index.mjs
+// node_modules/@supabase/supabase-js/dist/index.mjs
 var import_auth_js = __toESM(require_main3(), 1);
 __reExport(dist_exports, __toESM(require_main2(), 1));
 __reExport(dist_exports, __toESM(require_main3(), 1));
@@ -154266,6 +154400,9 @@ var RateLimiter = class {
 var IS_STRICT_PRODUCTION = process.env.VERCEL_ENV === "production" || process.env.NODE_ENV === "production" && !process.env.VERCEL_ENV;
 var supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || (IS_STRICT_PRODUCTION ? "" : "https://iavxnhwbgoarnexmyxpn.supabase.co");
 var serverSecretKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+function hasPrivilegedServerKey() {
+  return Boolean(serverSecretKey && serverSecretKey.trim());
+}
 var supabaseAnonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY || "sb_publishable_UFx1PWpHPXwzyVLhO4DMmQ_0CG9_h40";
 var CONFIG_ERROR = IS_STRICT_PRODUCTION && (!supabaseUrl || !serverSecretKey) ? `Server misconfigured: missing ${[!supabaseUrl && "SUPABASE_URL", !serverSecretKey && "SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY)"].filter(Boolean).join(" and ")} in the deployment environment.` : null;
 if (CONFIG_ERROR) console.error(`[auth] ${CONFIG_ERROR} Every authenticated request will be refused until it is set.`);
@@ -154390,6 +154527,30 @@ async function authenticateFeedbackRequest(authHeader) {
       };
     }
   }
+  const jwtParts = token.split(".");
+  if (jwtParts.length !== 3 || !jwtParts[0] || !jwtParts[1] || !jwtParts[2]) {
+    return {
+      authenticated: false,
+      statusCode: 401,
+      error: "Invalid or malformed authentication token format."
+    };
+  }
+  try {
+    const header = JSON.parse(Buffer.from(jwtParts[0], "base64url").toString("utf8"));
+    if (header && (header.alg === "none" || !header.alg)) {
+      return {
+        authenticated: false,
+        statusCode: 401,
+        error: "Unsigned authentication tokens are strictly forbidden."
+      };
+    }
+  } catch {
+    return {
+      authenticated: false,
+      statusCode: 401,
+      error: "Invalid authentication token header encoding."
+    };
+  }
   if (CONFIG_ERROR) {
     return {
       authenticated: false,
@@ -154488,6 +154649,37 @@ async function authenticateFeedbackRequest(authHeader) {
   }
 }
 
+// src/lib/featureFlags.ts
+var practiceArchiveEnabledOverride = null;
+function isPracticeArchiveEnabled() {
+  if (practiceArchiveEnabledOverride !== null) {
+    return practiceArchiveEnabledOverride;
+  }
+  if (typeof process !== "undefined" && process.env) {
+    if (process.env.PRACTICE_ARCHIVE_ENABLED !== void 0) {
+      return process.env.PRACTICE_ARCHIVE_ENABLED === "true";
+    }
+    if (process.env.VITE_PRACTICE_ARCHIVE_ENABLED !== void 0) {
+      return process.env.VITE_PRACTICE_ARCHIVE_ENABLED === "true";
+    }
+  }
+  if (typeof import.meta !== "undefined" && import.meta.env) {
+    const viteVal = import.meta.env.VITE_PRACTICE_ARCHIVE_ENABLED || import.meta.env.PRACTICE_ARCHIVE_ENABLED;
+    if (viteVal !== void 0) {
+      return viteVal === "true" || viteVal === true;
+    }
+  }
+  return false;
+}
+var PRACTICE_ARCHIVE_ENABLED = isPracticeArchiveEnabled();
+
+// src/server/practiceVisibility.ts
+function isOpenToStudents(problem, isBuiltIn) {
+  if (problem.isActive !== false && (!problem.status || problem.status === "PUBLISHED")) return true;
+  const isArchivedDuplicate = Boolean(problem.canonicalProblemId) && (!problem.status || problem.status === "ARCHIVED" || problem.status === "PUBLISHED");
+  return isArchivedDuplicate && !isPracticeArchiveEnabled() && isBuiltIn;
+}
+
 // src/server/judge/testRepository.ts
 var practiceBank = serverTestCases || serverTestCases_default || serverTestCases_exports;
 var codingBank = codingTestCases;
@@ -154520,6 +154712,8 @@ function toSuite(source, key, raw) {
 function has(source, key) {
   return Object.prototype.hasOwnProperty.call(BANKS[source], key);
 }
+var judgeSuiteCache = /* @__PURE__ */ new Map();
+var JUDGE_CACHE_TTL_MS = 60 * 1e3;
 function resolveQuestion(identifier) {
   const id = (identifier || "").trim();
   if (customBank[id]) {
@@ -154600,25 +154794,47 @@ function resolveQuestion(identifier) {
   return { error: "not_found" };
 }
 async function resolveQuestionAsync(identifier) {
-  const memoryResult = resolveQuestion(identifier);
-  if ("suite" in memoryResult) {
-    return memoryResult;
-  }
   const id = (identifier || "").trim();
-  const targetSlug = id.startsWith("custom:") ? id.slice("custom:".length) : id;
+  if (/^(learn:|coding:|coding-)/.test(id)) {
+    const builtIn = resolveQuestion(id);
+    if ("suite" in builtIn && (builtIn.suite.source === "learn" || builtIn.suite.source === "coding")) return builtIn;
+  }
+  const targetSlug = id.startsWith("custom:") ? id.slice("custom:".length) : id.startsWith("practice:") ? id.slice("practice:".length) : id;
+  const cached = judgeSuiteCache.get(targetSlug) || judgeSuiteCache.get(id);
+  if (cached && Date.now() - cached.timestamp < JUDGE_CACHE_TTL_MS) {
+    return { suite: cached.suite };
+  }
+  if (!hasPrivilegedServerKey() && !supabaseServer?.__isMocked) {
+    return resolveQuestion(identifier);
+  }
   try {
     let problem = null;
-    const { data: bySlug } = await supabaseServer.from("Problem").select("id, slug, title, isActive, status").eq("slug", targetSlug).maybeSingle();
+    const { data: bySlug, error: slugErr } = await supabaseServer.from("Problem").select("id, slug, title, isActive, status, approvalStatus, canonicalProblemId, timeLimitMs, memoryLimitMb").eq("slug", targetSlug).maybeSingle();
+    if (slugErr) {
+      console.warn(`[testRepository] Error querying Problem by slug "${targetSlug}":`, slugErr.message);
+      return { error: "db_unavailable" };
+    }
     if (bySlug) {
       problem = bySlug;
     } else {
-      const { data: byId } = await supabaseServer.from("Problem").select("id, slug, title, isActive, status").eq("id", targetSlug).maybeSingle();
+      const { data: byId, error: idErr } = await supabaseServer.from("Problem").select("id, slug, title, isActive, status, approvalStatus, canonicalProblemId, timeLimitMs, memoryLimitMb").eq("id", targetSlug).maybeSingle();
+      if (idErr) {
+        console.warn(`[testRepository] Error querying Problem by id "${targetSlug}":`, idErr.message);
+        return { error: "db_unavailable" };
+      }
       problem = byId;
     }
-    if (problem && problem.isActive !== false && (!problem.status || problem.status === "PUBLISHED")) {
-      let testCases = null;
+    if (problem) {
+      if (!isOpenToStudents(problem, has("practice", problem.slug))) {
+        return { error: "not_found" };
+      }
       const { data: ptcCases, error: ptcErr } = await supabaseServer.from("ProblemTestCase").select("displayOrder, input, expectedOutput, isHidden").eq("problemId", problem.id).order("displayOrder", { ascending: true });
-      if (!ptcErr && ptcCases && ptcCases.length > 0) {
+      if (ptcErr) {
+        console.warn(`[testRepository] Error querying ProblemTestCase for "${problem.id}":`, ptcErr.message);
+        return { error: "db_unavailable" };
+      }
+      let testCases = null;
+      if (ptcCases && ptcCases.length > 0) {
         testCases = ptcCases.map((tc, i) => ({
           testIndex: tc.displayOrder ?? i + 1,
           input: tc.input,
@@ -154627,7 +154843,11 @@ async function resolveQuestionAsync(identifier) {
         }));
       } else {
         const { data: legacyCases, error: tcErr } = await supabaseServer.from("TestCase").select("testIndex, input, expectedOutput, isHidden").eq("problemId", problem.id).order("testIndex", { ascending: true });
-        if (!tcErr && legacyCases && legacyCases.length > 0) {
+        if (tcErr) {
+          console.warn(`[testRepository] Error querying legacy TestCase for "${problem.id}":`, tcErr.message);
+          return { error: "db_unavailable" };
+        }
+        if (legacyCases && legacyCases.length > 0) {
           testCases = legacyCases.map((tc, i) => ({
             testIndex: tc.testIndex ?? i + 1,
             input: tc.input,
@@ -154641,14 +154861,18 @@ async function resolveQuestionAsync(identifier) {
           title: problem.title,
           testCases
         };
-        customBank[problem.slug] = rawSuite;
-        return { suite: toSuite("custom", problem.slug, rawSuite) };
+        const suite = { ...toSuite("practice", problem.slug, rawSuite), fromDatabase: true };
+        judgeSuiteCache.set(problem.slug, { suite, timestamp: Date.now() });
+        judgeSuiteCache.set(problem.id, { suite, timestamp: Date.now() });
+        return { suite };
       }
+      return resolveQuestion(problem.slug);
     }
   } catch (err) {
-    console.warn(`[testRepository] Failed to query database for question "${identifier}":`, err);
+    console.warn(`[testRepository] Exception querying database for question "${identifier}":`, err);
+    return { error: "db_unavailable" };
   }
-  return memoryResult;
+  return resolveQuestion(identifier);
 }
 
 // src/server/judge/learnQuestionLanguages.json
@@ -158475,6 +158699,15 @@ async function executeQuestion(req) {
     );
   }
   if (!suite) {
+    if ("error" in resolved && resolved.error === "db_unavailable") {
+      return failure(
+        "SYSTEM_ERROR",
+        "Database Unavailable",
+        "The judge database is temporarily unavailable. Please retry shortly.",
+        total,
+        base
+      );
+    }
     const ambiguous = "error" in resolved && resolved.error === "ambiguous";
     return failure(
       "SYSTEM_ERROR",
@@ -158484,12 +158717,12 @@ async function executeQuestion(req) {
       base
     );
   }
-  if (suite.source === "practice") {
+  if (suite.source === "practice" && !suite.fromDatabase) {
     if (suite.testCases.length !== 10 || suite.visibleCount !== 3 || suite.hiddenCount !== 7) {
       console.error(`[judge] invalid suite ${suite.questionId}: ${suite.visibleCount} visible / ${suite.hiddenCount} hidden`);
       return failure("SYSTEM_ERROR", "Invalid Question Configuration", "This question is misconfigured on the server.", total, base);
     }
-  } else if (suite.source === "custom") {
+  } else if (suite.source === "custom" || suite.fromDatabase) {
     if (suite.testCases.length < 1) {
       console.error(`[judge] invalid suite ${suite.questionId}: custom question has no test cases`);
       return failure("SYSTEM_ERROR", "Invalid Question Configuration", "This question has no test cases configured on the server.", total, base);
@@ -158643,16 +158876,21 @@ function pruneIdempotencyCache() {
     idempotencyCache.delete(oldest);
   }
 }
-async function resolveProblemId(slug) {
-  const cachedId = problemIdCache.get(slug);
-  if (cachedId) return cachedId;
-  const { data } = await supabaseServer.from("Problem").select("id").eq("slug", slug).maybeSingle();
+async function resolvePracticeProblem(slug) {
+  const cached = problemIdCache.get(slug);
+  if (cached) return cached;
+  const { data } = await supabaseServer.from("Problem").select("id, learningUnitId, beltId").eq("slug", slug).maybeSingle();
   if (data?.id) {
-    const id = String(data.id);
-    problemIdCache.set(slug, id);
-    return id;
+    if (data.learningUnitId || !data.beltId) {
+      const isolated = { status: "isolated" };
+      problemIdCache.set(slug, isolated);
+      return isolated;
+    }
+    const practice = { status: "practice", id: String(data.id) };
+    problemIdCache.set(slug, practice);
+    return practice;
   }
-  return null;
+  return { status: "not_found" };
 }
 async function persistSubmission(params) {
   const { userId, problemId, language, code, allPassed, passed, total, executionTimeMs, idempotencyKey } = params;
@@ -158785,14 +159023,16 @@ async function processSubmission(params) {
     persistence.reason = "evaluation_failed";
   } else {
     try {
-      const problemId = await resolveProblemId(questionKey);
-      if (!problemId) {
+      const resolvedProblem = await resolvePracticeProblem(questionKey);
+      if (resolvedProblem.status === "isolated") {
+        persistence.reason = "learn_practice_isolated";
+      } else if (resolvedProblem.status === "not_found") {
         persistence.reason = "question_not_registered";
         console.warn(`[api/submit] ${evalResult.questionId} has no Problem row; submission not persisted`);
       } else {
         persistence = await persistSubmission({
           userId,
-          problemId,
+          problemId: resolvedProblem.id,
           language,
           code,
           allPassed,
@@ -158973,5 +159213,6 @@ async function handler(req, res) {
 }
 export {
   handler as default,
-  resetSubmitStateForTesting
+  resetSubmitStateForTesting,
+  resolvePracticeProblem
 };
