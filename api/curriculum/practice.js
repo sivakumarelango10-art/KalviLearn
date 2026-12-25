@@ -4613,9 +4613,9 @@ var require_RealtimeClient = __commonJS({
         getItem(key) {
           return store.has(key) ? store.get(key) : null;
         },
-        key(index) {
+        key(index2) {
           var _a;
-          return (_a = Array.from(store.keys())[index]) !== null && _a !== void 0 ? _a : null;
+          return (_a = Array.from(store.keys())[index2]) !== null && _a !== void 0 ? _a : null;
         },
         removeItem(key) {
           store.delete(key);
@@ -5925,19 +5925,19 @@ var require_helpers = __commonJS({
     exports.pkceVerifierSlotKey = pkceVerifierSlotKey;
     var pkceFlowIndexKey = (storageKey) => `${storageKey}-flows-code-verifier`;
     async function getPKCEFlowIndex(storage, storageKey) {
-      const index = await (0, exports.getItemAsync)(storage, pkceFlowIndexKey(storageKey));
-      return Array.isArray(index) ? index.filter((id) => validatePKCEFlowId(id) !== null) : [];
+      const index2 = await (0, exports.getItemAsync)(storage, pkceFlowIndexKey(storageKey));
+      return Array.isArray(index2) ? index2.filter((id) => validatePKCEFlowId(id) !== null) : [];
     }
     async function storePKCEVerifier(storage, storageKey, flowId, verifier, onEvictFlow) {
       await (0, exports.setItemAsync)(storage, (0, exports.pkceVerifierSlotKey)(storageKey, flowId), verifier);
-      const index = (await getPKCEFlowIndex(storage, storageKey)).filter((id) => id !== flowId);
-      index.push(flowId);
-      while (index.length > constants_1.PKCE_MAX_CONCURRENT_FLOWS) {
-        const evicted = index.shift();
+      const index2 = (await getPKCEFlowIndex(storage, storageKey)).filter((id) => id !== flowId);
+      index2.push(flowId);
+      while (index2.length > constants_1.PKCE_MAX_CONCURRENT_FLOWS) {
+        const evicted = index2.shift();
         await (0, exports.removeItemAsync)(storage, (0, exports.pkceVerifierSlotKey)(storageKey, evicted));
         onEvictFlow === null || onEvictFlow === void 0 ? void 0 : onEvictFlow(evicted);
       }
-      await (0, exports.setItemAsync)(storage, pkceFlowIndexKey(storageKey), index);
+      await (0, exports.setItemAsync)(storage, pkceFlowIndexKey(storageKey), index2);
       await (0, exports.setItemAsync)(storage, `${storageKey}-code-verifier`, verifier);
     }
     async function retrievePKCEVerifier(storage, storageKey, flowId) {
@@ -5957,9 +5957,9 @@ var require_helpers = __commonJS({
       const slotKey = (0, exports.pkceVerifierSlotKey)(storageKey, flowId);
       const slotValue = await (0, exports.getItemAsync)(storage, slotKey);
       await (0, exports.removeItemAsync)(storage, slotKey);
-      const index = await getPKCEFlowIndex(storage, storageKey);
-      const remaining = index.filter((id) => id !== flowId);
-      if (remaining.length !== index.length) {
+      const index2 = await getPKCEFlowIndex(storage, storageKey);
+      const remaining = index2.filter((id) => id !== flowId);
+      if (remaining.length !== index2.length) {
         if (remaining.length > 0) {
           await (0, exports.setItemAsync)(storage, pkceFlowIndexKey(storageKey), remaining);
         } else {
@@ -5971,8 +5971,8 @@ var require_helpers = __commonJS({
       }
     }
     async function removeAllPKCEVerifiers(storage, storageKey) {
-      const index = await getPKCEFlowIndex(storage, storageKey);
-      for (const flowId of index) {
+      const index2 = await getPKCEFlowIndex(storage, storageKey);
+      for (const flowId of index2) {
         await (0, exports.removeItemAsync)(storage, (0, exports.pkceVerifierSlotKey)(storageKey, flowId));
       }
       await (0, exports.removeItemAsync)(storage, pkceFlowIndexKey(storageKey));
@@ -13713,6 +13713,9 @@ var require_main3 = __commonJS({
     } });
   }
 });
+
+// src/server/curriculumHandler.ts
+import { createHash } from "crypto";
 
 // src/server/httpSecurity.ts
 var DEFAULT_PRODUCTION_ORIGIN = "https://kalvilearn.vercel.app";
@@ -21809,6 +21812,9 @@ if (shouldShowDeprecationWarning()) console.warn("\u26A0\uFE0F  Node.js 20 and b
 var IS_STRICT_PRODUCTION = process.env.VERCEL_ENV === "production" || process.env.NODE_ENV === "production" && !process.env.VERCEL_ENV;
 var supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || (IS_STRICT_PRODUCTION ? "" : "https://iavxnhwbgoarnexmyxpn.supabase.co");
 var serverSecretKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+function hasPrivilegedServerKey() {
+  return Boolean(serverSecretKey && serverSecretKey.trim());
+}
 var supabaseAnonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY || "sb_publishable_UFx1PWpHPXwzyVLhO4DMmQ_0CG9_h40";
 var CONFIG_ERROR = IS_STRICT_PRODUCTION && (!supabaseUrl || !serverSecretKey) ? `Server misconfigured: missing ${[!supabaseUrl && "SUPABASE_URL", !serverSecretKey && "SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY)"].filter(Boolean).join(" and ")} in the deployment environment.` : null;
 if (CONFIG_ERROR) console.error(`[auth] ${CONFIG_ERROR} Every authenticated request will be refused until it is set.`);
@@ -65007,6 +65013,246 @@ var problems_default = [
   }
 ];
 
+// src/lib/featureFlags.ts
+var practiceArchiveEnabledOverride = null;
+function isPracticeArchiveEnabled() {
+  if (practiceArchiveEnabledOverride !== null) {
+    return practiceArchiveEnabledOverride;
+  }
+  if (typeof process !== "undefined" && process.env) {
+    if (process.env.PRACTICE_ARCHIVE_ENABLED !== void 0) {
+      return process.env.PRACTICE_ARCHIVE_ENABLED === "true";
+    }
+    if (process.env.VITE_PRACTICE_ARCHIVE_ENABLED !== void 0) {
+      return process.env.VITE_PRACTICE_ARCHIVE_ENABLED === "true";
+    }
+  }
+  if (typeof import.meta !== "undefined" && import.meta.env) {
+    const viteVal = import.meta.env.VITE_PRACTICE_ARCHIVE_ENABLED || import.meta.env.PRACTICE_ARCHIVE_ENABLED;
+    if (viteVal !== void 0) {
+      return viteVal === "true" || viteVal === true;
+    }
+  }
+  return false;
+}
+var PRACTICE_ARCHIVE_ENABLED = isPracticeArchiveEnabled();
+
+// src/lib/builtInPractice.ts
+var BUILT_IN_BELTS = problems_default;
+var index = null;
+function getIndex() {
+  if (index) return index;
+  const bySlug = /* @__PURE__ */ new Map();
+  const byOtherId = /* @__PURE__ */ new Map();
+  for (const belt of BUILT_IN_BELTS) {
+    for (const problem of belt.problems) {
+      const entry = { problem, beltOrder: belt.order };
+      bySlug.set(problem.slug, entry);
+      for (const id of [problem.id, problem.legacySlug]) if (id) byOtherId.set(id, entry);
+    }
+  }
+  return index = { bySlug, byOtherId };
+}
+function isBuiltInPracticeSlug(slug) {
+  return getIndex().bySlug.has(slug);
+}
+function findBuiltInProblem(slugOrId) {
+  const { bySlug, byOtherId } = getIndex();
+  return bySlug.get(slugOrId) || byOtherId.get(slugOrId) || null;
+}
+function toCatalogProblem(p) {
+  return {
+    id: p.id,
+    slug: p.slug,
+    title: p.title,
+    description: p.description || "",
+    inputFormat: p.inputFormat || "",
+    outputFormat: p.outputFormat || "",
+    explanation: p.explanation || void 0,
+    difficulty: p.difficulty,
+    order: p.order
+  };
+}
+function toBuiltInDetail({ problem, beltOrder }) {
+  return {
+    ...toCatalogProblem(problem),
+    beltOrder,
+    exampleExplanation: problem.exampleExplanation || void 0,
+    examples: problem.examples || [],
+    starterCodes: problem.starterCodes || {},
+    testCases: (problem.testCases || []).map(
+      (tc, i) => tc.isHidden ? { testIndex: tc.testIndex || i + 1, isHidden: true } : { testIndex: tc.testIndex || i + 1, isHidden: false, input: tc.input || "", expectedOutput: tc.expectedOutput || "" }
+    )
+  };
+}
+function getBuiltInCatalog() {
+  const archiveEnabled = isPracticeArchiveEnabled();
+  return {
+    belts: BUILT_IN_BELTS.map((b) => ({
+      order: b.order,
+      name: b.name,
+      title: b.title,
+      description: b.description || "",
+      color: b.color,
+      problems: b.problems.filter((p) => !archiveEnabled || p.isActive !== false).map(toCatalogProblem)
+    }))
+  };
+}
+
+// src/server/questionContent.ts
+var isFilledObject = (value) => !!value && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length > 0;
+async function loadQuestionContent(problem) {
+  let examples = Array.isArray(problem.examples) ? problem.examples : [];
+  if (examples.length === 0) {
+    const { data, error } = await supabaseServer.from("ProblemExample").select("*").eq("problemId", problem.id).order("displayOrder", { ascending: true });
+    if (error) throw error;
+    examples = (data || []).map((ex, idx) => ({
+      label: `Example ${idx + 1}`,
+      input: ex.input || "",
+      output: ex.expectedOutput || "",
+      explanation: ex.explanation || ""
+    }));
+  }
+  let starterCodes = isFilledObject(problem.starterCodes) ? problem.starterCodes : {};
+  if (!isFilledObject(starterCodes)) {
+    const { data, error } = await supabaseServer.from("ProblemStarterCode").select("*").eq("problemId", problem.id);
+    if (error) throw error;
+    starterCodes = Object.fromEntries((data || []).map((row) => [row.language, String(row.code ?? "")]));
+  }
+  const { data: cases, error: casesErr } = await supabaseServer.from("ProblemTestCase").select("*").eq("problemId", problem.id).order("displayOrder", { ascending: true });
+  if (casesErr) throw casesErr;
+  let testCases = cases || [];
+  if (testCases.length === 0) {
+    const { data: legacy, error: legacyErr } = await supabaseServer.from("TestCase").select("*").eq("problemId", problem.id).order("testIndex", { ascending: true });
+    if (legacyErr) throw legacyErr;
+    testCases = legacy || [];
+  }
+  return { examples, testCases: toTestCaseRows(problem.id, testCases), starterCodes };
+}
+function toTestCaseRows(problemId, testCases) {
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  return testCases.map((tc, idx) => ({
+    id: `ptc-${problemId}-${idx + 1}`,
+    problemId,
+    input: tc.input,
+    expectedOutput: tc.expectedOutput,
+    isHidden: Boolean(tc.isHidden),
+    displayOrder: tc.displayOrder || tc.testIndex || idx + 1,
+    points: typeof tc.points === "number" ? tc.points : 10,
+    explanation: tc.explanation || tc.description || null,
+    createdAt: now,
+    updatedAt: now
+  }));
+}
+
+// src/server/practiceVisibility.ts
+function isOpenToStudents(problem, isBuiltIn) {
+  if (problem.isActive !== false && (!problem.status || problem.status === "PUBLISHED")) return true;
+  const isArchivedDuplicate = Boolean(problem.canonicalProblemId) && (!problem.status || problem.status === "ARCHIVED" || problem.status === "PUBLISHED");
+  return isArchivedDuplicate && !isPracticeArchiveEnabled() && isBuiltIn;
+}
+
+// src/server/studentPractice.ts
+var PAGE_SIZE = 1e3;
+var LIST_COLUMNS = "id, slug, title, description, inputFormat, outputFormat, explanation, difficulty, order, beltId, learningUnitId, canonicalProblemId, isActive, status";
+function canReadPracticeDatabase() {
+  return hasPrivilegedServerKey() || Boolean(supabaseServer?.__isMocked);
+}
+async function readAllProblems() {
+  const rows = [];
+  for (; ; ) {
+    const { data, error, count } = await supabaseServer.from("Problem").select(LIST_COLUMNS, { count: "exact" }).order("id", { ascending: true }).range(rows.length, rows.length + PAGE_SIZE - 1);
+    if (error) throw error;
+    rows.push(...data || []);
+    if (!data || data.length === 0 || rows.length >= (count ?? Infinity)) return rows;
+  }
+}
+async function readBelts() {
+  const { data, error } = await supabaseServer.from("Belt").select("id, order, name, title, description, color");
+  if (error) throw error;
+  const orderById = /* @__PURE__ */ new Map();
+  const belts = /* @__PURE__ */ new Map();
+  for (const b of getBuiltInCatalog().belts) {
+    orderById.set(`belt-${b.order}`, b.order);
+    belts.set(b.order, { ...b, problems: [] });
+  }
+  for (const b of data || []) {
+    orderById.set(String(b.id), b.order);
+    const builtIn = belts.get(b.order);
+    belts.set(b.order, {
+      order: b.order,
+      name: b.name || builtIn?.name || `Belt ${b.order}`,
+      title: b.title || builtIn?.title || "",
+      description: b.description || "",
+      color: b.color || builtIn?.color || "#10B981",
+      problems: []
+    });
+  }
+  return {
+    belts: [...belts.values()].sort((a, b) => a.order - b.order),
+    orderOf: (row) => orderById.get(String(row.beltId)) ?? findBuiltInProblem(row.slug)?.beltOrder
+  };
+}
+function isShown(row) {
+  return !row.learningUnitId && Boolean(row.beltId) && isOpenToStudents(row, isBuiltInPracticeSlug(row.slug));
+}
+async function getStudentCatalog() {
+  const [rows, { belts, orderOf }] = await Promise.all([readAllProblems(), readBelts()]);
+  const beltByOrder = new Map(belts.map((b) => [b.order, b]));
+  const stored = /* @__PURE__ */ new Set();
+  for (const row of rows) {
+    stored.add(row.slug);
+    stored.add(row.id);
+    if (!isShown(row)) continue;
+    beltByOrder.get(orderOf(row))?.problems.push(toCatalogProblem(row));
+  }
+  for (const builtIn of getBuiltInCatalog().belts) {
+    const missing = builtIn.problems.filter((p) => !stored.has(p.slug) && !stored.has(p.id));
+    beltByOrder.get(builtIn.order)?.problems.push(...missing);
+  }
+  for (const belt of belts) belt.problems.sort((a, b) => a.order - b.order || a.slug.localeCompare(b.slug));
+  return { belts };
+}
+async function findRow(slugOrId) {
+  for (const column of ["slug", "id"]) {
+    const { data, error } = await supabaseServer.from("Problem").select("*").eq(column, slugOrId).maybeSingle();
+    if (error) throw error;
+    if (data) return data;
+  }
+  return null;
+}
+async function getStudentProblem(slugOrId, followCanonical = true) {
+  const builtIn = findBuiltInProblem(slugOrId);
+  let row = await findRow(slugOrId);
+  if (!row && builtIn && builtIn.problem.slug !== slugOrId) row = await findRow(builtIn.problem.slug);
+  const isClosed = row ? !isShown(row) : !builtIn || isPracticeArchiveEnabled() && builtIn.problem.isActive === false;
+  if (isClosed) {
+    const canonicalId = (row || builtIn?.problem)?.canonicalProblemId;
+    return followCanonical && canonicalId && isPracticeArchiveEnabled() ? getStudentProblem(canonicalId, false) : null;
+  }
+  if (!row) return toBuiltInDetail(builtIn);
+  const [content, { orderOf }] = await Promise.all([loadQuestionContent(row), readBelts()]);
+  const beltOrder = orderOf(row);
+  if (beltOrder === void 0) return null;
+  const stored = content.testCases.map(
+    (tc) => tc.isHidden ? { testIndex: tc.displayOrder, isHidden: true } : { testIndex: tc.displayOrder, isHidden: false, input: tc.input, expectedOutput: tc.expectedOutput }
+  );
+  const ownBuiltIn = findBuiltInProblem(row.slug);
+  return {
+    ...toCatalogProblem(row),
+    beltOrder,
+    exampleExplanation: row.exampleExplanation || void 0,
+    examples: content.examples.map((ex) => ({
+      input: ex.input ?? "",
+      output: ex.output ?? ex.expectedOutput ?? "",
+      explanation: ex.explanation || void 0
+    })),
+    starterCodes: content.starterCodes,
+    // Stored without tests: the judge then uses the built-in tests of the same question.
+    testCases: stored.length > 0 ? stored : ownBuiltIn ? toBuiltInDetail(ownBuiltIn).testCases : []
+  };
+}
+
 // src/server/curriculumHandler.ts
 var ipLimiter = new RateLimiter(180, 6e4);
 function resetCurriculumRateLimitsForTesting() {
@@ -65163,6 +65409,38 @@ function sendFallbackResponse(req, res, cacheKey, options) {
   });
   return sendJson(res, 200, fallbackPayload);
 }
+async function sendStudentView(req, res, slug) {
+  const cacheKey = `student:${slug || "all"}`;
+  let entry = cacheMap.get(cacheKey);
+  if (!entry || Date.now() - entry.timestamp >= CACHE_TTL_MS) {
+    try {
+      if (!canReadPracticeDatabase()) throw new Error("no database access configured");
+      const data = slug ? await getStudentProblem(slug) : await getStudentCatalog();
+      if (!data) {
+        res.setHeader("Cache-Control", "no-store");
+        return sendJson(res, 404, { success: false, error: "Question not found" });
+      }
+      const payload = { success: true, data };
+      const hash = createHash("sha1").update(JSON.stringify(payload)).digest("base64url");
+      entry = { etag: `W/"student-${hash}"`, version: hash, timestamp: Date.now(), payload };
+      cacheMap.set(cacheKey, entry);
+    } catch (err) {
+      console.warn("[curriculumHandler] Student view uses the built-in questions:", err?.message || err);
+      res.setHeader("Cache-Control", "no-store");
+      const builtIn = slug ? findBuiltInProblem(slug) : null;
+      if (slug && !builtIn) return sendJson(res, 503, { success: false, error: "Questions are temporarily unavailable" });
+      return sendJson(res, 200, { success: true, fallback: true, data: builtIn ? toBuiltInDetail(builtIn) : getBuiltInCatalog() });
+    }
+  }
+  res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=60");
+  res.setHeader("ETag", entry.etag);
+  if (req.headers["if-none-match"] === entry.etag) {
+    res.statusCode = 304;
+    res.end();
+    return;
+  }
+  return sendJson(res, 200, entry.payload);
+}
 async function handler(req, res) {
   applyCors(req, res, {
     methods: "GET, OPTIONS",
@@ -65194,6 +65472,7 @@ async function handler(req, res) {
     });
   }
   const slugParam = hasSlugParam ? rawSlugParam : null;
+  if (parsedUrl.searchParams.get("view") === "student") return sendStudentView(req, res, slugParam);
   const pageParam = parseInt(parsedUrl.searchParams.get("page") || "1", 10);
   const limitParam = parsedUrl.searchParams.get("limit");
   const limit = limitParam === "all" ? 0 : parseInt(limitParam || "50", 10);

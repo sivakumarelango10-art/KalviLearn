@@ -114034,6 +114034,119 @@ var problems_default = [
   }
 ];
 
+// src/server/questionContent.ts
+var isFilledObject = (value) => !!value && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length > 0;
+async function loadQuestionContent(problem) {
+  let examples = Array.isArray(problem.examples) ? problem.examples : [];
+  if (examples.length === 0) {
+    const { data, error } = await supabaseServer.from("ProblemExample").select("*").eq("problemId", problem.id).order("displayOrder", { ascending: true });
+    if (error) throw error;
+    examples = (data || []).map((ex, idx) => ({
+      label: `Example ${idx + 1}`,
+      input: ex.input || "",
+      output: ex.expectedOutput || "",
+      explanation: ex.explanation || ""
+    }));
+  }
+  let starterCodes = isFilledObject(problem.starterCodes) ? problem.starterCodes : {};
+  if (!isFilledObject(starterCodes)) {
+    const { data, error } = await supabaseServer.from("ProblemStarterCode").select("*").eq("problemId", problem.id);
+    if (error) throw error;
+    starterCodes = Object.fromEntries((data || []).map((row) => [row.language, String(row.code ?? "")]));
+  }
+  const { data: cases, error: casesErr } = await supabaseServer.from("ProblemTestCase").select("*").eq("problemId", problem.id).order("displayOrder", { ascending: true });
+  if (casesErr) throw casesErr;
+  let testCases = cases || [];
+  if (testCases.length === 0) {
+    const { data: legacy, error: legacyErr } = await supabaseServer.from("TestCase").select("*").eq("problemId", problem.id).order("testIndex", { ascending: true });
+    if (legacyErr) throw legacyErr;
+    testCases = legacy || [];
+  }
+  return { examples, testCases: toTestCaseRows(problem.id, testCases), starterCodes };
+}
+function toTestCaseRows(problemId, testCases) {
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  return testCases.map((tc, idx) => ({
+    id: `ptc-${problemId}-${idx + 1}`,
+    problemId,
+    input: tc.input,
+    expectedOutput: tc.expectedOutput,
+    isHidden: Boolean(tc.isHidden),
+    displayOrder: tc.displayOrder || tc.testIndex || idx + 1,
+    points: typeof tc.points === "number" ? tc.points : 10,
+    explanation: tc.explanation || tc.description || null,
+    createdAt: now,
+    updatedAt: now
+  }));
+}
+async function saveQuestion(input) {
+  const { existing, updates, content, actorId, changeSummary } = input;
+  const next = { ...existing, ...updates };
+  const { data: saved, error: saveErr } = await supabaseServer.rpc("save_question_atomic", {
+    p_id: existing.id,
+    p_slug: next.slug,
+    p_title: next.title,
+    p_difficulty: next.difficulty,
+    p_status: next.status || (next.isActive ? "PUBLISHED" : "DRAFT"),
+    p_is_active: Boolean(next.isActive),
+    p_order: next.order ?? 0,
+    p_learning_unit_id: next.learningUnitId ?? null,
+    p_belt_id: next.beltId ?? null,
+    p_subdivision: next.subdivision ?? null,
+    p_description: next.description ?? "",
+    p_input_format: next.inputFormat ?? "",
+    p_output_format: next.outputFormat ?? "",
+    p_explanation: next.explanation ?? null,
+    p_time_limit_ms: next.timeLimitMs || 2e3,
+    p_memory_limit_mb: next.memoryLimitMb || 256,
+    p_examples: content.examples,
+    p_starter_codes: content.starterCodes,
+    p_test_cases: content.testCases,
+    p_admin_id: actorId,
+    p_change_summary: changeSummary
+  });
+  if (saveErr || !saved?.success) {
+    console.error("[question-save] save_question_atomic failed:", saveErr);
+    throw new Error(
+      `The question was not saved and its existing tests are unchanged. ${saveErr?.message || "Please try again."}`
+    );
+  }
+  const { data: updated, error: updErr } = await supabaseServer.from("Problem").update({ ...updates, examples: content.examples, starterCodes: content.starterCodes }).eq("id", existing.id).select().single();
+  if (updErr) throw updErr;
+  return { updated, version: Number(saved.version) };
+}
+async function contentFromSnapshot(problem, snapshot) {
+  const current = await loadQuestionContent(problem);
+  const hasTests = Array.isArray(snapshot?.testCases) && snapshot.testCases.length > 0;
+  const examples = Array.isArray(snapshot?.examples) ? snapshot.examples.map((ex, idx) => ({
+    label: ex.label || `Example ${idx + 1}`,
+    input: ex.input || "",
+    output: ex.output || ex.expectedOutput || "",
+    explanation: ex.explanation || ""
+  })) : current.examples;
+  return {
+    content: {
+      examples,
+      testCases: hasTests ? toTestCaseRows(problem.id, snapshot.testCases) : current.testCases,
+      starterCodes: isFilledObject(snapshot?.starterCodes) ? snapshot.starterCodes : current.starterCodes
+    },
+    keptCurrentTests: !hasTests && current.testCases.length > 0
+  };
+}
+function toExampleRows(problemId, examples) {
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  return examples.map((ex, idx) => ({
+    id: `pe-${problemId}-${idx + 1}`,
+    problemId,
+    input: ex.input || "",
+    expectedOutput: ex.expectedOutput || ex.output || "",
+    explanation: ex.explanation || null,
+    displayOrder: idx + 1,
+    createdAt: now,
+    updatedAt: now
+  }));
+}
+
 // src/server/curriculumHandler.ts
 var ipLimiter = new RateLimiter(180, 6e4);
 var cacheMap = /* @__PURE__ */ new Map();
@@ -114698,119 +114811,6 @@ function normalizeLanguage(raw) {
   if (l === "cpp" || l === "c++") return "cpp";
   if (l === "python" || l === "py") return "python";
   return null;
-}
-
-// src/server/questionContent.ts
-var isFilledObject = (value) => !!value && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length > 0;
-async function loadQuestionContent(problem) {
-  let examples = Array.isArray(problem.examples) ? problem.examples : [];
-  if (examples.length === 0) {
-    const { data, error } = await supabaseServer.from("ProblemExample").select("*").eq("problemId", problem.id).order("displayOrder", { ascending: true });
-    if (error) throw error;
-    examples = (data || []).map((ex, idx) => ({
-      label: `Example ${idx + 1}`,
-      input: ex.input || "",
-      output: ex.expectedOutput || "",
-      explanation: ex.explanation || ""
-    }));
-  }
-  let starterCodes = isFilledObject(problem.starterCodes) ? problem.starterCodes : {};
-  if (!isFilledObject(starterCodes)) {
-    const { data, error } = await supabaseServer.from("ProblemStarterCode").select("*").eq("problemId", problem.id);
-    if (error) throw error;
-    starterCodes = Object.fromEntries((data || []).map((row) => [row.language, String(row.code ?? "")]));
-  }
-  const { data: cases, error: casesErr } = await supabaseServer.from("ProblemTestCase").select("*").eq("problemId", problem.id).order("displayOrder", { ascending: true });
-  if (casesErr) throw casesErr;
-  let testCases = cases || [];
-  if (testCases.length === 0) {
-    const { data: legacy, error: legacyErr } = await supabaseServer.from("TestCase").select("*").eq("problemId", problem.id).order("testIndex", { ascending: true });
-    if (legacyErr) throw legacyErr;
-    testCases = legacy || [];
-  }
-  return { examples, testCases: toTestCaseRows(problem.id, testCases), starterCodes };
-}
-function toTestCaseRows(problemId, testCases) {
-  const now = (/* @__PURE__ */ new Date()).toISOString();
-  return testCases.map((tc, idx) => ({
-    id: `ptc-${problemId}-${idx + 1}`,
-    problemId,
-    input: tc.input,
-    expectedOutput: tc.expectedOutput,
-    isHidden: Boolean(tc.isHidden),
-    displayOrder: tc.displayOrder || tc.testIndex || idx + 1,
-    points: typeof tc.points === "number" ? tc.points : 10,
-    explanation: tc.explanation || tc.description || null,
-    createdAt: now,
-    updatedAt: now
-  }));
-}
-async function saveQuestion(input) {
-  const { existing, updates, content, actorId, changeSummary } = input;
-  const next = { ...existing, ...updates };
-  const { data: saved, error: saveErr } = await supabaseServer.rpc("save_question_atomic", {
-    p_id: existing.id,
-    p_slug: next.slug,
-    p_title: next.title,
-    p_difficulty: next.difficulty,
-    p_status: next.status || (next.isActive ? "PUBLISHED" : "DRAFT"),
-    p_is_active: Boolean(next.isActive),
-    p_order: next.order ?? 0,
-    p_learning_unit_id: next.learningUnitId ?? null,
-    p_belt_id: next.beltId ?? null,
-    p_subdivision: next.subdivision ?? null,
-    p_description: next.description ?? "",
-    p_input_format: next.inputFormat ?? "",
-    p_output_format: next.outputFormat ?? "",
-    p_explanation: next.explanation ?? null,
-    p_time_limit_ms: next.timeLimitMs || 2e3,
-    p_memory_limit_mb: next.memoryLimitMb || 256,
-    p_examples: content.examples,
-    p_starter_codes: content.starterCodes,
-    p_test_cases: content.testCases,
-    p_admin_id: actorId,
-    p_change_summary: changeSummary
-  });
-  if (saveErr || !saved?.success) {
-    console.error("[question-save] save_question_atomic failed:", saveErr);
-    throw new Error(
-      `The question was not saved and its existing tests are unchanged. ${saveErr?.message || "Please try again."}`
-    );
-  }
-  const { data: updated, error: updErr } = await supabaseServer.from("Problem").update({ ...updates, examples: content.examples, starterCodes: content.starterCodes }).eq("id", existing.id).select().single();
-  if (updErr) throw updErr;
-  return { updated, version: Number(saved.version) };
-}
-async function contentFromSnapshot(problem, snapshot) {
-  const current = await loadQuestionContent(problem);
-  const hasTests = Array.isArray(snapshot?.testCases) && snapshot.testCases.length > 0;
-  const examples = Array.isArray(snapshot?.examples) ? snapshot.examples.map((ex, idx) => ({
-    label: ex.label || `Example ${idx + 1}`,
-    input: ex.input || "",
-    output: ex.output || ex.expectedOutput || "",
-    explanation: ex.explanation || ""
-  })) : current.examples;
-  return {
-    content: {
-      examples,
-      testCases: hasTests ? toTestCaseRows(problem.id, snapshot.testCases) : current.testCases,
-      starterCodes: isFilledObject(snapshot?.starterCodes) ? snapshot.starterCodes : current.starterCodes
-    },
-    keptCurrentTests: !hasTests && current.testCases.length > 0
-  };
-}
-function toExampleRows(problemId, examples) {
-  const now = (/* @__PURE__ */ new Date()).toISOString();
-  return examples.map((ex, idx) => ({
-    id: `pe-${problemId}-${idx + 1}`,
-    problemId,
-    input: ex.input || "",
-    expectedOutput: ex.expectedOutput || ex.output || "",
-    explanation: ex.explanation || null,
-    displayOrder: idx + 1,
-    createdAt: now,
-    updatedAt: now
-  }));
 }
 
 // src/server/questionSorting.ts

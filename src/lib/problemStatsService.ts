@@ -2,6 +2,7 @@ import { supabase } from './supabase'
 import { registerCacheClearer } from './cacheRegistry'
 import problemsData from '../data/problems.json'
 import { isPracticeArchiveEnabled } from './featureFlags'
+import { loadPracticeCatalog } from './practiceCatalog'
 
 export interface BeltStat {
   order: number
@@ -101,13 +102,17 @@ export function clearProblemStatsCache(): void {
 
 /**
  * Fetches authoritative total problem count.
- * Queries Supabase Problem table for active, published, and approved questions with a 30s cache.
+ * Counts the questions on the Practice pages, so the total always matches what students see there. Without that list, it
+ * queries Supabase Problem table for active, published, and approved questions with a 30s cache.
  * Gracefully falls back to the authoritative local catalog if the database is offline or unmigrated.
  */
 export async function fetchTotalProblemCount(forceRefresh = false): Promise<number> {
   if (!forceRefresh && cachedDbProblemCount && Date.now() - cachedDbProblemCount.timestamp < DB_COUNT_CACHE_TTL_MS) {
     return cachedDbProblemCount.count
   }
+
+  const catalog = await loadPracticeCatalog()
+  if (catalog) return catalog.belts.reduce((sum, b) => sum + b.problems.length, 0)
 
   try {
     const archiveEnabled = isPracticeArchiveEnabled()
@@ -146,6 +151,18 @@ export async function fetchAuthoritativeBeltsWithProblems(_forceRefresh = false)
   color: string
   Problem: Array<{ id: string; slug: string }>
 }>> {
+  const catalog = await loadPracticeCatalog()
+  if (catalog) {
+    return catalog.belts.map(({ order, name, title, color, problems }) => ({
+      id: `belt-${order}`,
+      order,
+      name,
+      title,
+      color,
+      Problem: problems.map((p) => ({ id: p.id, slug: p.slug })),
+    }))
+  }
+
   const archiveEnabled = isPracticeArchiveEnabled()
   return problemsData.map((b) => ({
     id: `belt-${b.order}`,
@@ -227,9 +244,10 @@ export async function fetchAuthoritativeProblemStats(
   // Deduplicate solved problems across languages and submission records
   const uniqueSolvedProblemKeys = new Set<string>()
   const archiveEnabled = isPracticeArchiveEnabled()
-  const validProblemSet = new Set(
-    (archiveEnabled ? ALL_ACTIVE_PRACTICE_PROBLEMS : ALL_PRACTICE_PROBLEMS).map((p) => p.slug)
-  )
+  const validProblemSet = new Set([
+    ...(archiveEnabled ? ALL_ACTIVE_PRACTICE_PROBLEMS : ALL_PRACTICE_PROBLEMS).map((p) => p.slug),
+    ...beltResult.flatMap((b) => b.Problem.map((p) => p.slug)),
+  ])
 
   function registerSolvedProblem(rawKey: string) {
     if (archiveEnabled) {

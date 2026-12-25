@@ -1,7 +1,10 @@
+import { createHash } from 'crypto'
 import type { IncomingMessage, ServerResponse } from 'http'
 import { applyCors, RateLimiter } from './httpSecurity'
 import { supabaseServer } from './feedbackAuth'
 import problemsData from '../data/problems.json'
+import { findBuiltInProblem, getBuiltInCatalog, toBuiltInDetail } from '../lib/builtInPractice'
+import { canReadPracticeDatabase, getStudentCatalog, getStudentProblem } from './studentPractice'
 
 // Rate limiter: 180 requests/minute per IP for curriculum browsing
 const ipLimiter = new RateLimiter(180, 60_000)
@@ -276,6 +279,44 @@ function sendFallbackResponse(
   return sendJson(res, 200, fallbackPayload)
 }
 
+// ─── Student View (?view=student) ────────────────────────────────────────────
+
+/** The questions the Practice pages show: the whole catalogue, or one question with its visible tests. */
+async function sendStudentView(req: IncomingMessage, res: ServerResponse, slug: string | null) {
+  const cacheKey = `student:${slug || 'all'}`
+  let entry = cacheMap.get(cacheKey)
+  if (!entry || Date.now() - entry.timestamp >= CACHE_TTL_MS) {
+    try {
+      if (!canReadPracticeDatabase()) throw new Error('no database access configured')
+      const data = slug ? await getStudentProblem(slug) : await getStudentCatalog()
+      if (!data) {
+        res.setHeader('Cache-Control', 'no-store')
+        return sendJson(res, 404, { success: false, error: 'Question not found' })
+      }
+      const payload = { success: true, data }
+      const hash = createHash('sha1').update(JSON.stringify(payload)).digest('base64url')
+      entry = { etag: `W/"student-${hash}"`, version: hash, timestamp: Date.now(), payload }
+      cacheMap.set(cacheKey, entry)
+    } catch (err: any) {
+      // Never cached, so the pages return to the database as soon as it answers again.
+      console.warn('[curriculumHandler] Student view uses the built-in questions:', err?.message || err)
+      res.setHeader('Cache-Control', 'no-store')
+      const builtIn = slug ? findBuiltInProblem(slug) : null
+      if (slug && !builtIn) return sendJson(res, 503, { success: false, error: 'Questions are temporarily unavailable' })
+      return sendJson(res, 200, { success: true, fallback: true, data: builtIn ? toBuiltInDetail(builtIn) : getBuiltInCatalog() })
+    }
+  }
+
+  res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=60')
+  res.setHeader('ETag', entry.etag)
+  if (req.headers['if-none-match'] === entry.etag) {
+    res.statusCode = 304
+    res.end()
+    return
+  }
+  return sendJson(res, 200, entry.payload)
+}
+
 // ─── Main Request Handler ───────────────────────────────────────────────────
 
 export default async function handler(
@@ -320,6 +361,8 @@ export default async function handler(
   }
 
   const slugParam = hasSlugParam ? rawSlugParam : null
+  if (parsedUrl.searchParams.get('view') === 'student') return sendStudentView(req, res, slugParam)
+
   const pageParam = parseInt(parsedUrl.searchParams.get('page') || '1', 10)
   const limitParam = parsedUrl.searchParams.get('limit')
   const limit = limitParam === 'all' ? 0 : parseInt(limitParam || '50', 10)

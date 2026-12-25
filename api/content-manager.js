@@ -70846,14 +70846,6 @@ function invalidateJudgeSuiteCache(slugOrId) {
   }
 }
 
-// src/server/curriculumHandler.ts
-var ipLimiter = new RateLimiter(180, 6e4);
-var cacheMap = /* @__PURE__ */ new Map();
-var CACHE_TTL_MS = 60 * 1e3;
-function invalidateCurriculumCache() {
-  cacheMap.clear();
-}
-
 // src/server/questionContent.ts
 var isFilledObject = (value) => !!value && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length > 0;
 async function loadQuestionContent(problem) {
@@ -70965,6 +70957,14 @@ function toExampleRows(problemId, examples) {
     createdAt: now,
     updatedAt: now
   }));
+}
+
+// src/server/curriculumHandler.ts
+var ipLimiter = new RateLimiter(180, 6e4);
+var cacheMap = /* @__PURE__ */ new Map();
+var CACHE_TTL_MS = 60 * 1e3;
+function invalidateCurriculumCache() {
+  cacheMap.clear();
 }
 
 // src/server/sandboxHost.ts

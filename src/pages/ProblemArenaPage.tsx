@@ -20,11 +20,14 @@ import {
   X,
 } from 'lucide-react'
 import {
-  getCurriculum,
-  getProblemByLanguageAndSlug,
   normalizeLanguageSlug,
   ProgrammingLanguage,
+  type LanguageBelt,
+  type LanguageCurriculum,
+  type LanguageProblem,
 } from '@/data/curriculum/index'
+import { toLanguageCurriculum, toWorkspaceQuestion } from '@/lib/practiceCatalog'
+import { usePracticeCatalog, usePracticeProblem } from '@/hooks/usePracticeCatalog'
 import { findLearnQuestionBySlug } from '@/data/learn/coding'
 import { executeCode, isAuthoritativeAccept, TestCaseExecution, type RunResult, executeCustomCode } from '@/lib/runner/codeRunner'
 import {
@@ -43,7 +46,6 @@ import { outputsMatch, validateJsonInput } from '@/lib/judge/compare'
 
 export const ProblemArenaPage: React.FC = () => {
   const { lang, slug } = useParams<{ lang?: string; slug?: string }>()
-  const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const langParam = searchParams.get('lang')
 
@@ -52,49 +54,16 @@ export const ProblemArenaPage: React.FC = () => {
     return normalizeLanguageSlug(lang || langParam || localStorage.getItem('kalvi_preferred_language'))
   }, [lang, langParam])
 
-  const curriculum = useMemo(() => getCurriculum(currentLanguage), [currentLanguage])
-
   // 1. Redirection for old bookmarks to Learn questions (/practice/<slug> or /practice/:lang/<slug>)
   const learnQuestion = useMemo(() => (slug ? findLearnQuestionBySlug(slug) : undefined), [slug])
 
-  // Find problem within this language's curriculum
-  const currentProblemData = useMemo(() => {
-    if (learnQuestion) return null
-
-    const targetProblem = getProblemByLanguageAndSlug(currentLanguage, slug || '')
-    if (!targetProblem) {
-      return null
-    }
-
-    let targetBelt = curriculum.belts[0]
-    let targetBeltIndex = 0
-    let targetProblemIndex = 0
-
-    for (let bIdx = 0; bIdx < curriculum.belts.length; bIdx++) {
-      const currentBelt = curriculum.belts[bIdx]
-      const problemIdx = currentBelt.problems.findIndex((problemItem) => problemItem.slug === targetProblem.slug)
-      if (problemIdx !== -1) {
-        targetBelt = currentBelt
-        targetBeltIndex = bIdx
-        targetProblemIndex = problemIdx
-        break
-      }
-    }
-
-    // Next problem resolution in the same language track
-    let nextSlug: string | null = null
-    if (targetProblemIndex + 1 < targetBelt.problems.length) {
-      nextSlug = targetBelt.problems[targetProblemIndex + 1].slug
-    } else if (targetBeltIndex + 1 < curriculum.belts.length) {
-      nextSlug = curriculum.belts[targetBeltIndex + 1].problems[0].slug
-    }
-
-    return {
-      belt: targetBelt,
-      problem: targetProblem,
-      nextSlug,
-    }
-  }, [curriculum, currentLanguage, slug, learnQuestion])
+  const catalog = usePracticeCatalog()
+  const { status, problem, retry } = usePracticeProblem(learnQuestion ? undefined : slug)
+  const curriculum = useMemo(() => toLanguageCurriculum(catalog, currentLanguage), [catalog, currentLanguage])
+  const question = useMemo(
+    () => (problem ? toWorkspaceQuestion(catalog, problem, currentLanguage) : null),
+    [catalog, problem, currentLanguage]
+  )
 
   // Redirect if this was a Learn question
   if (learnQuestion) {
@@ -107,19 +76,76 @@ export const ProblemArenaPage: React.FC = () => {
   }
 
   // If not a Practice problem, render not found card
-  if (!currentProblemData) {
+  if (!slug || status === 'missing') {
     return <ProblemNotFoundCard slug={slug} language={currentLanguage} />
   }
 
-  const currentBelt = currentProblemData.belt
-  const currentProblem = currentProblemData.problem
-  const nextProblemSlug = currentProblemData.nextSlug
-  const authoritativeTotalCount = currentProblem.testCases?.length || 10
-  const visibleCount = useMemo(() => {
-    if (!currentProblem.testCases || currentProblem.testCases.length === 0) return 3
-    const count = currentProblem.testCases.filter((tc) => !tc.isHidden).length
-    return count > 0 ? count : 3
+  if (status === 'unavailable') {
+    return (
+      <div role="alert" className="min-h-[75vh] w-full flex flex-col items-center justify-center gap-4 p-4 bg-neutral-900 text-center">
+        <p className="text-sm text-neutral-300">This question could not be loaded. Check your connection and try again.</p>
+        <button
+          type="button"
+          onClick={retry}
+          className="px-4 py-2 rounded-xl bg-white text-neutral-900 text-xs font-semibold hover:bg-neutral-200 transition-colors"
+        >
+          Try again
+        </button>
+      </div>
+    )
+  }
+
+  if (!question) {
+    return (
+      <div role="status" aria-label="Loading question" className="min-h-[75vh] w-full flex items-center justify-center bg-neutral-900">
+        <div className="w-8 h-8 border-2 border-neutral-600 border-t-white rounded-full animate-spin" />
+      </div>
+    )
+  }
+
+  return (
+    <ProblemArenaWorkspace
+      slug={slug}
+      currentLanguage={currentLanguage}
+      curriculum={curriculum}
+      currentBelt={question.belt}
+      currentProblem={question.problem}
+      nextProblemSlug={question.nextSlug}
+    />
+  )
+}
+
+interface ProblemArenaWorkspaceProps {
+  slug: string
+  currentLanguage: ProgrammingLanguage
+  curriculum: LanguageCurriculum
+  currentBelt: LanguageBelt
+  currentProblem: LanguageProblem
+  nextProblemSlug: string | null
+}
+
+const ProblemArenaWorkspace: React.FC<ProblemArenaWorkspaceProps> = ({
+  slug,
+  currentLanguage,
+  curriculum,
+  currentBelt,
+  currentProblem,
+  nextProblemSlug,
+}) => {
+  const navigate = useNavigate()
+
+  // Admins choose how many tests a question has and which are visible, so the numbers come from the question itself.
+  const { allCaseIndexes, visibleCaseIndexes } = useMemo(() => {
+    const cases = currentProblem.testCases.map((tc, idx) => ({ index: tc.testIndex || idx + 1, isHidden: tc.isHidden }))
+    if (cases.length === 0) return { allCaseIndexes: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], visibleCaseIndexes: [1, 2, 3] }
+    return {
+      allCaseIndexes: cases.map((c) => c.index),
+      visibleCaseIndexes: cases.filter((c) => !c.isHidden).map((c) => c.index),
+    }
   }, [currentProblem])
+  const authoritativeTotalCount = allCaseIndexes.length
+  const visibleCount = visibleCaseIndexes.length
+  const firstCaseTab = allCaseIndexes[0]
 
   // State
   const [activeTab, setActiveTab] = useState<'description' | 'submissions' | 'help'>('description')
@@ -141,7 +167,7 @@ export const ProblemArenaPage: React.FC = () => {
   const [compilationError, setCompilationError] = useState<string | null>(null)
   // True when `compilationError` is a server/infrastructure failure rather than an error in the student's code.
   const [errorIsSystem, setErrorIsSystem] = useState(false)
-  const [activeCaseTab, setActiveCaseTab] = useState<number | string>(1)
+  const [activeCaseTab, setActiveCaseTab] = useState<number | string>(firstCaseTab)
   const [showSuccessModal, setShowSuccessModal] = useState(false)
   const [submissionFailed, setSubmissionFailed] = useState<{ passed: number; total: number } | null>(null)
   const [recentSubmissions, setRecentSubmissions] = useState<SubmissionRecord[]>([])
@@ -210,7 +236,7 @@ export const ProblemArenaPage: React.FC = () => {
       if (renumbered.length > 0) {
         setActiveCaseTab(renumbered[renumbered.length - 1].id)
       } else {
-        setActiveCaseTab(1)
+        setActiveCaseTab(firstCaseTab)
       }
     }
   }
@@ -249,6 +275,14 @@ export const ProblemArenaPage: React.FC = () => {
   // Server-issued id of the evaluation currently being displayed; events for any other evaluation are ignored.
   const activeSubmissionIdRef = useRef<string | null>(null)
 
+  // A result that arrives after the workspace has closed is saved, but nothing is shown for it any more.
+  useEffect(
+    () => () => {
+      contextVersionRef.current += 1
+    },
+    []
+  )
+
   // Initialize code on problem or language change
   useEffect(() => {
     contextVersionRef.current += 1
@@ -268,7 +302,7 @@ export const ProblemArenaPage: React.FC = () => {
     setCompilationError(null)
     setShowSuccessModal(false)
     setSubmissionFailed(null)
-    setActiveCaseTab(1)
+    setActiveCaseTab(firstCaseTab)
 
     // Load submission history for this problem and language
     const userState = getUserState()
@@ -379,7 +413,7 @@ export const ProblemArenaPage: React.FC = () => {
     const executedLanguage = currentLanguage
 
     if (typeof activeCaseTab === 'string') {
-      setActiveCaseTab(1)
+      setActiveCaseTab(firstCaseTab)
     }
 
     if (isSubmit) {
@@ -396,17 +430,16 @@ export const ProblemArenaPage: React.FC = () => {
     setJudgePhase('connecting')
     // Immediate, honest scope: Run executes the visible cases, Submit the full suite. Nothing is marked
     // passed/failed until the server reports that specific case.
-    const allIndexes = (currentProblem.testCases || []).map((tc, idx) => tc.testIndex || idx + 1)
     setRunScope({
       mode: isSubmit ? 'submit' : 'run',
-      caseIndexes: isSubmit ? allIndexes : allIndexes.filter((i) => i <= visibleCount),
+      caseIndexes: isSubmit ? allCaseIndexes : visibleCaseIndexes,
       judgeTotal: authoritativeTotalCount,
     })
 
     // Read current code directly from Monaco editor ref if mounted, avoiding any stale React state
     const currentCode = editorRef.current?.getValue() ?? code
 
-    const visibleCases = (currentProblem.testCases || []).slice(0, visibleCount).map((tc, idx) => ({
+    const visibleCases = currentProblem.testCases.filter((tc) => !tc.isHidden).map((tc, idx) => ({
       testIndex: tc.testIndex || idx + 1,
       input: tc.input || '',
       expectedOutput: tc.expectedOutput || '',
@@ -540,7 +573,7 @@ export const ProblemArenaPage: React.FC = () => {
     setExecutionSummary(null)
     setCompilationError(null)
     setSubmissionFailed(null)
-    setActiveCaseTab(1)
+    setActiveCaseTab(firstCaseTab)
     setShowResetConfirmModal(false)
   }
 
@@ -568,16 +601,6 @@ export const ProblemArenaPage: React.FC = () => {
 
   const handleCancel = () => {
     setShowSuccessModal(false)
-  }
-
-  // Check if requested slug is invalid
-  const isProblemNotFound = useMemo(() => {
-    if (!slug) return false
-    return !getProblemByLanguageAndSlug(currentLanguage, slug)
-  }, [currentLanguage, slug])
-
-  if (isProblemNotFound) {
-    return <ProblemNotFoundCard slug={slug} language={currentLanguage} />
   }
 
   return (
@@ -751,7 +774,7 @@ export const ProblemArenaPage: React.FC = () => {
                   </h3>
                   {((currentProblem.examples && currentProblem.examples.length > 0)
                     ? currentProblem.examples
-                    : currentProblem.testCases.slice(0, 3)
+                    : currentProblem.testCases.filter((tc) => !tc.isHidden).slice(0, 3)
                   ).map((ex: any, idx: number) => {
                     const inputVal = ex.input ?? ''
                     const outputVal = ex.output ?? ex.expectedOutput ?? ''
@@ -896,8 +919,8 @@ export const ProblemArenaPage: React.FC = () => {
                 <span className="text-xs font-semibold text-neutral-400 mr-1.5 flex-shrink-0">
                   Test Cases:
                 </span>
-                {Array.from({ length: authoritativeTotalCount }, (_, i) => i + 1).map((caseNum) => {
-                  const isVisible = caseNum <= visibleCount
+                {allCaseIndexes.map((caseNum) => {
+                  const isVisible = visibleCaseIndexes.includes(caseNum)
                   const tcResult = testResults?.[caseNum] ?? null
                   const inScope = runScope?.caseIndexes.includes(caseNum) ?? false
                   const executing = isRunning || isSubmitting
@@ -1083,7 +1106,7 @@ export const ProblemArenaPage: React.FC = () => {
                   )
                 }
 
-                const isHiddenCase = numCaseTab > visibleCount
+                const isHiddenCase = !visibleCaseIndexes.includes(numCaseTab)
                 const tcResult = activeResult
                 const caseNotRun = !!runScope && !runScope.caseIndexes.includes(numCaseTab)
 
@@ -1095,7 +1118,8 @@ export const ProblemArenaPage: React.FC = () => {
                           <Lock className="w-3.5 h-3.5 text-neutral-400 flex-shrink-0" />
                           <span>Hidden Test Case #{activeCaseTab}</span>
                           <span className="text-[10px] font-normal text-neutral-500">
-                            • {numCaseTab - visibleCount} of {authoritativeTotalCount - visibleCount} Hidden Tests
+                            • {allCaseIndexes.filter((i) => i <= numCaseTab && !visibleCaseIndexes.includes(i)).length} of{' '}
+                            {authoritativeTotalCount - visibleCount} Hidden Tests
                           </span>
                         </div>
                         <p className="text-[11px] text-neutral-400 leading-relaxed">
@@ -1160,8 +1184,7 @@ export const ProblemArenaPage: React.FC = () => {
                   )
                 }
 
-                // Visible Test Case (1, 2, 3)
-                const visibleTestCase = currentProblem.testCases[numCaseTab - 1]
+                const visibleTestCase = currentProblem.testCases[allCaseIndexes.indexOf(numCaseTab)]
 
                 return (
                   <div className="space-y-3">

@@ -2,7 +2,7 @@ import { codingTestCases } from '../data/codingTestCases'
 import * as practiceModule from '../data/serverTestCases'
 import { resolveLearnServerSuite } from '../../../server/learn/coding/hidden/index'
 import { supabaseServer, hasPrivilegedServerKey } from '../feedbackAuth'
-import { isPracticeArchiveEnabled } from '../../lib/featureFlags'
+import { isOpenToStudents } from '../practiceVisibility'
 
 /**
  * Authoritative, server-only judge test repository for BOTH question banks:
@@ -221,18 +221,6 @@ export function getServerTests(identifier: string): QuestionSuite | null {
 }
 
 /**
- * Whether students can open this database question, and may therefore run code against it.
- * Archived duplicates (status ARCHIVED with a canonical question) stay on the Practice pages until the practice archive
- * is switched on. Questions an admin took offline (DRAFT, PENDING_REVIEW, ARCHIVED without a canonical one) are not runnable.
- */
-function isOpenToStudents(problem: { slug: string; isActive?: boolean; status?: string | null; canonicalProblemId?: string | null }): boolean {
-  if (problem.isActive !== false && (!problem.status || problem.status === 'PUBLISHED')) return true
-  const isArchivedDuplicate =
-    Boolean(problem.canonicalProblemId) && (!problem.status || problem.status === 'ARCHIVED' || problem.status === 'PUBLISHED')
-  return isArchivedDuplicate && !isPracticeArchiveEnabled() && has('practice', problem.slug)
-}
-
-/**
  * Asynchronous authoritative resolution path for the code judge.
  *
  * Inversion Hierarchy:
@@ -305,7 +293,7 @@ export async function resolveQuestionAsync(
     }
 
     if (problem) {
-      if (!isOpenToStudents(problem)) {
+      if (!isOpenToStudents(problem, has('practice', problem.slug))) {
         return { error: 'not_found' }
       }
 

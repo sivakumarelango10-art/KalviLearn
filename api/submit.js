@@ -154673,6 +154673,13 @@ function isPracticeArchiveEnabled() {
 }
 var PRACTICE_ARCHIVE_ENABLED = isPracticeArchiveEnabled();
 
+// src/server/practiceVisibility.ts
+function isOpenToStudents(problem, isBuiltIn) {
+  if (problem.isActive !== false && (!problem.status || problem.status === "PUBLISHED")) return true;
+  const isArchivedDuplicate = Boolean(problem.canonicalProblemId) && (!problem.status || problem.status === "ARCHIVED" || problem.status === "PUBLISHED");
+  return isArchivedDuplicate && !isPracticeArchiveEnabled() && isBuiltIn;
+}
+
 // src/server/judge/testRepository.ts
 var practiceBank = serverTestCases || serverTestCases_default || serverTestCases_exports;
 var codingBank = codingTestCases;
@@ -154786,11 +154793,6 @@ function resolveQuestion(identifier) {
   }
   return { error: "not_found" };
 }
-function isOpenToStudents(problem) {
-  if (problem.isActive !== false && (!problem.status || problem.status === "PUBLISHED")) return true;
-  const isArchivedDuplicate = Boolean(problem.canonicalProblemId) && (!problem.status || problem.status === "ARCHIVED" || problem.status === "PUBLISHED");
-  return isArchivedDuplicate && !isPracticeArchiveEnabled() && has("practice", problem.slug);
-}
 async function resolveQuestionAsync(identifier) {
   const id = (identifier || "").trim();
   if (/^(learn:|coding:|coding-)/.test(id)) {
@@ -154823,7 +154825,7 @@ async function resolveQuestionAsync(identifier) {
       problem = byId;
     }
     if (problem) {
-      if (!isOpenToStudents(problem)) {
+      if (!isOpenToStudents(problem, has("practice", problem.slug))) {
         return { error: "not_found" };
       }
       const { data: ptcCases, error: ptcErr } = await supabaseServer.from("ProblemTestCase").select("displayOrder, input, expectedOutput, isHidden").eq("problemId", problem.id).order("displayOrder", { ascending: true });

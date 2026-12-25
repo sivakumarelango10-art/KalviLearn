@@ -12,7 +12,8 @@ import {
   BookOpen,
   Code2,
 } from 'lucide-react'
-import problemsData from '@/data/problems.json'
+import { getBuiltInCatalog } from '@/lib/builtInPractice'
+import { usePracticeCatalog } from '@/hooks/usePracticeCatalog'
 import {
   getUserState,
   subscribeProgress,
@@ -76,6 +77,7 @@ const MONACO_LANG_MAP: Record<LanguageKey, string> = {
 
 export const RevisePage: React.FC = () => {
   const navigate = useNavigate()
+  const catalog = usePracticeCatalog()
   const [progressMap, setProgressMap] = useState<Record<string, UserProgressRecord>>({})
   const [languageProgress, setLanguageProgress] = useState<Record<string, LanguageProgressSummary>>({})
   const [submissions, setSubmissions] = useState<SubmissionRecord[]>([])
@@ -102,7 +104,11 @@ export const RevisePage: React.FC = () => {
   const solvedProblems = useMemo(() => {
     const list: SolvedProblemItem[] = []
 
-    for (const belt of problemsData) {
+    // A solved question stays here for revision after an admin takes it off the Practice pages.
+    const shown = new Set(catalog.belts.flatMap((b) => b.problems.map((p) => p.slug)))
+    const noLongerShown = getBuiltInCatalog().belts.map((b) => ({ ...b, problems: b.problems.filter((p) => !shown.has(p.slug)) }))
+
+    for (const belt of [...catalog.belts, ...noLongerShown]) {
       for (const p of belt.problems) {
         const solutions: Partial<Record<LanguageKey, ProblemSolution>> = {}
         const solvedLangs: LanguageKey[] = []
@@ -165,7 +171,7 @@ export const RevisePage: React.FC = () => {
             description: p.description,
             inputFormat: p.inputFormat,
             outputFormat: p.outputFormat,
-            explanation: (p as { explanation?: string }).explanation,
+            explanation: p.explanation,
             beltName: belt.name,
             beltColor: belt.color,
             solvedLanguages: solvedLangs,
@@ -178,7 +184,7 @@ export const RevisePage: React.FC = () => {
     }
 
     return list
-  }, [languageProgress, progressMap, submissions])
+  }, [catalog, languageProgress, progressMap, submissions])
 
   // Count per language for badges
   const counts = useMemo(() => {
