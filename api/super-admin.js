@@ -27976,6 +27976,30 @@ async function authenticateFeedbackRequest(authHeader) {
       };
     }
   }
+  const jwtParts = token.split(".");
+  if (jwtParts.length !== 3 || !jwtParts[0] || !jwtParts[1] || !jwtParts[2]) {
+    return {
+      authenticated: false,
+      statusCode: 401,
+      error: "Invalid or malformed authentication token format."
+    };
+  }
+  try {
+    const header = JSON.parse(Buffer.from(jwtParts[0], "base64url").toString("utf8"));
+    if (header && (header.alg === "none" || !header.alg)) {
+      return {
+        authenticated: false,
+        statusCode: 401,
+        error: "Unsigned authentication tokens are strictly forbidden."
+      };
+    }
+  } catch {
+    return {
+      authenticated: false,
+      statusCode: 401,
+      error: "Invalid authentication token header encoding."
+    };
+  }
   if (CONFIG_ERROR) {
     return {
       authenticated: false,
@@ -70785,6 +70809,30 @@ for (const [topicId, questions] of Object.entries(HIDDEN_BY_TOPIC)) {
   }
 }
 
+// src/lib/featureFlags.ts
+var practiceArchiveEnabledOverride = null;
+function isPracticeArchiveEnabled() {
+  if (practiceArchiveEnabledOverride !== null) {
+    return practiceArchiveEnabledOverride;
+  }
+  if (typeof process !== "undefined" && process.env) {
+    if (process.env.PRACTICE_ARCHIVE_ENABLED !== void 0) {
+      return process.env.PRACTICE_ARCHIVE_ENABLED === "true";
+    }
+    if (process.env.VITE_PRACTICE_ARCHIVE_ENABLED !== void 0) {
+      return process.env.VITE_PRACTICE_ARCHIVE_ENABLED === "true";
+    }
+  }
+  if (typeof import.meta !== "undefined" && import.meta.env) {
+    const viteVal = import.meta.env.VITE_PRACTICE_ARCHIVE_ENABLED || import.meta.env.PRACTICE_ARCHIVE_ENABLED;
+    if (viteVal !== void 0) {
+      return viteVal === "true" || viteVal === true;
+    }
+  }
+  return false;
+}
+var PRACTICE_ARCHIVE_ENABLED = isPracticeArchiveEnabled();
+
 // src/server/judge/testRepository.ts
 var customBank = {};
 function registerCustomSuite(slug, suite) {
@@ -70793,663 +70841,17 @@ function registerCustomSuite(slug, suite) {
 function unregisterCustomSuite(slug) {
   delete customBank[slug];
 }
-
-// src/server/sandboxHost.ts
-import { fork } from "node:child_process";
-import { existsSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-var HARD_TIMEOUT_MS = 1e4;
-var HEAP_MB = 192;
-var PYTHON_MAX_RUNS = 200;
-var PYTHON_MAX_HEAP_MB = 150;
-var PYTHON_MAX_RSS_MB = 350;
-var pythonWorker = null;
-var pythonLock = false;
-var pythonWaiters = [];
-function killPythonWorker() {
-  if (pythonWorker) {
-    try {
-      if (pythonWorker.child.exitCode === null && !pythonWorker.child.killed) {
-        pythonWorker.child.kill("SIGKILL");
-      }
-    } catch {
-    }
-    pythonWorker = null;
+var judgeSuiteCache = /* @__PURE__ */ new Map();
+var JUDGE_CACHE_TTL_MS = 60 * 1e3;
+function invalidateJudgeSuiteCache(slugOrId) {
+  if (slugOrId) {
+    const raw = slugOrId.trim();
+    judgeSuiteCache.delete(raw);
+    const normalized = raw.startsWith("practice:") ? raw.slice("practice:".length) : raw.startsWith("coding:") ? raw.slice("coding:".length) : raw;
+    judgeSuiteCache.delete(normalized);
+  } else {
+    judgeSuiteCache.clear();
   }
-}
-async function acquirePythonLock() {
-  if (!pythonLock) {
-    pythonLock = true;
-    return;
-  }
-  await new Promise((resolve) => pythonWaiters.push(resolve));
-  pythonLock = true;
-}
-function releasePythonLock() {
-  pythonLock = false;
-  const next = pythonWaiters.shift();
-  if (next) next();
-}
-function exists(name) {
-  try {
-    const file = fileURLToPath(new URL(name, import.meta.url));
-    return existsSync(file) ? file : null;
-  } catch {
-    return null;
-  }
-}
-function resolveEntry() {
-  const fromDevServer = process.env.KALVI_SANDBOX_ENTRY;
-  if (fromDevServer && existsSync(fromDevServer)) return { file: fromDevServer, compiled: true };
-  const sibling = exists("./_sandbox-worker.mjs");
-  if (sibling) return { file: sibling, compiled: true };
-  const underTsx = process.execArgv.some((arg) => arg.includes("tsx"));
-  const source = exists("./sandboxWorker.ts");
-  if (underTsx && source) return { file: source, compiled: false };
-  return null;
-}
-function getOrCreatePythonWorker(entry) {
-  if (pythonWorker && pythonWorker.entryFile === entry.file && !pythonWorker.child.killed && pythonWorker.child.exitCode === null && pythonWorker.child.connected) {
-    return pythonWorker.child;
-  }
-  killPythonWorker();
-  const execArgv = entry.compiled ? [] : [...process.execArgv];
-  execArgv.push(`--max-old-space-size=${HEAP_MB}`, "--disallow-code-generation-from-strings");
-  const child = fork(entry.file, [], {
-    env: {},
-    execArgv,
-    stdio: ["ignore", "ignore", "ignore", "ipc"],
-    serialization: "json"
-  });
-  child.on("error", (err) => {
-    console.error("[sandboxHost] python worker process error:", err);
-  });
-  child.unref();
-  pythonWorker = { child, entryFile: entry.file, runCount: 0 };
-  return child;
-}
-function runPythonJob(entry, job, onCase) {
-  return new Promise((resolve) => {
-    const child = getOrCreatePythonWorker(entry);
-    const currentState = pythonWorker;
-    let settled = false;
-    let gotResult = false;
-    const completed = [];
-    const cleanup = () => {
-      clearTimeout(timer);
-      child.removeListener("message", onMessage);
-      child.removeListener("error", onError);
-      child.removeListener("exit", onExit);
-    };
-    const finish = (outcome) => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      resolve(outcome);
-    };
-    const failed = (reason, message) => {
-      killPythonWorker();
-      finish({ kind: "sandbox_failed", reason, message, completed: [...completed] });
-    };
-    const timer = setTimeout(() => failed("timeout", "Time Limit Exceeded"), HARD_TIMEOUT_MS);
-    const onMessage = (msg) => {
-      if (msg?.type === "case" && typeof msg.index === "number" && msg.result) {
-        const caseResult = msg.result;
-        completed[msg.index] = caseResult;
-        onCase?.(msg.index, caseResult);
-        return;
-      }
-      if (msg?.type === "done" && msg.result) {
-        gotResult = true;
-        if (currentState) {
-          currentState.runCount++;
-          const heapMb = (msg.memory?.heapUsed || 0) / (1024 * 1024);
-          const rssMb = (msg.memory?.rss || 0) / (1024 * 1024);
-          if (currentState.runCount >= PYTHON_MAX_RUNS || heapMb > PYTHON_MAX_HEAP_MB || rssMb > PYTHON_MAX_RSS_MB) {
-            killPythonWorker();
-          }
-        }
-        finish(msg.result);
-      }
-    };
-    const onError = () => {
-      failed("crash", "Runtime Error: the program terminated abnormally");
-    };
-    const onExit = (code, signal) => {
-      if (gotResult) return;
-      if (code === 134 || signal === "SIGABRT" || signal === "SIGKILL") {
-        failed("memory", "Memory Limit Exceeded");
-      } else {
-        failed("crash", "Runtime Error: the program terminated abnormally");
-      }
-    };
-    child.on("message", onMessage);
-    child.once("error", onError);
-    child.once("exit", onExit);
-    try {
-      child.send(job);
-    } catch {
-      failed("crash", "Runtime Error: failed to dispatch job to sandbox worker");
-    }
-  });
-}
-function runEphemeralJob(entry, job, onCase) {
-  return new Promise((resolve) => {
-    const execArgv = entry.compiled ? [] : [...process.execArgv];
-    execArgv.push(`--max-old-space-size=${HEAP_MB}`, "--disallow-code-generation-from-strings");
-    const child = fork(entry.file, [], {
-      env: {},
-      execArgv,
-      stdio: ["ignore", "ignore", "ignore", "ipc"],
-      serialization: "json"
-    });
-    let settled = false;
-    let gotResult = false;
-    const completed = [];
-    const finish = (outcome) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      try {
-        if (child.exitCode === null && !child.killed) child.kill("SIGKILL");
-      } catch {
-      }
-      resolve(outcome);
-    };
-    const failed = (reason, message) => {
-      try {
-        if (child.exitCode === null && !child.killed) child.kill("SIGKILL");
-      } catch {
-      }
-      finish({ kind: "sandbox_failed", reason, message, completed: [...completed] });
-    };
-    const timer = setTimeout(() => failed("timeout", "Time Limit Exceeded"), HARD_TIMEOUT_MS);
-    child.on("message", (msg) => {
-      if (msg?.type === "case" && typeof msg.index === "number" && msg.result) {
-        const caseResult = msg.result;
-        completed[msg.index] = caseResult;
-        onCase?.(msg.index, caseResult);
-        return;
-      }
-      if (msg?.type === "done" && msg.result) {
-        gotResult = true;
-        finish(msg.result);
-      }
-    });
-    child.once("error", () => failed("crash", "Runtime Error: the program terminated abnormally"));
-    child.once("exit", (code, signal) => {
-      if (gotResult) return;
-      if (code === 134 || signal === "SIGABRT" || signal === "SIGKILL") {
-        failed("memory", "Memory Limit Exceeded");
-      } else {
-        failed("crash", "Runtime Error: the program terminated abnormally");
-      }
-    });
-    try {
-      child.send(job);
-    } catch {
-      failed("crash", "Runtime Error: failed to dispatch job to sandbox worker");
-    }
-  });
-}
-async function runInSandbox(job, onCase) {
-  const entry = resolveEntry();
-  if (!entry) {
-    if (process.env.NODE_ENV === "production" && process.env.SANDBOX_ALLOW_INPROCESS !== "1") {
-      console.error("[sandbox] child entry not found; refusing to execute submitted code in-process");
-      return { kind: "sandbox_failed", reason: "unavailable", message: "Code execution is temporarily unavailable." };
-    }
-    console.warn("[sandbox] no child entry available outside production; executing in-process (development only)");
-    const { runSubmissionJob: runSubmissionJob2 } = await Promise.resolve().then(() => (init_codeRunnerCore(), codeRunnerCore_exports));
-    return await runSubmissionJob2(job, onCase);
-  }
-  const isPython = job.language.toLowerCase() === "python";
-  if (isPython) {
-    await acquirePythonLock();
-    try {
-      return await runPythonJob(entry, job, onCase);
-    } finally {
-      releasePythonLock();
-    }
-  }
-  return await runEphemeralJob(entry, job, onCase);
-}
-
-// src/server/judge/native.ts
-import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, rmSync, existsSync as existsSync2 } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-var OUTPUT_CAP = 1 << 20;
-var CONCURRENCY = 4;
-function timeLimitMs(language) {
-  const base = Number(process.env.NATIVE_JUDGE_TIME_LIMIT_MS || 3e3);
-  return language === "java" ? base + 2e3 : base;
-}
-function childEnv() {
-  const keep = ["PATH", "Path", "SystemRoot", "SYSTEMROOT", "windir", "TEMP", "TMP", "JAVA_HOME", "LANG"];
-  const env = {};
-  for (const k2 of keep) if (process.env[k2]) env[k2] = process.env[k2];
-  env.PYTHONIOENCODING = "utf-8";
-  env.PYTHONDONTWRITEBYTECODE = "1";
-  return env;
-}
-var runtimeCache = /* @__PURE__ */ new Map();
-function probe(candidates, args) {
-  for (const cmd of candidates) {
-    try {
-      const r = spawnSync(cmd, args, { stdio: "pipe", timeout: 8e3, env: childEnv() });
-      if (r.status === 0 && /\d+\.\d+/.test(`${r.stdout}${r.stderr}`)) return cmd;
-    } catch {
-    }
-  }
-  return null;
-}
-function runtime(tool) {
-  if (!runtimeCache.has(tool)) {
-    const found = tool === "python" ? probe(process.platform === "win32" ? ["python", "py", "python3"] : ["python3", "python"], ["--version"]) : tool === "java" ? probe(["java"], ["-version"]) : tool === "javac" ? probe(["javac"], ["-version"]) : probe(["g++"], ["--version"]);
-    runtimeCache.set(tool, found);
-  }
-  return runtimeCache.get(tool) ?? null;
-}
-function nativeLanguage(language) {
-  const l = (language || "").toLowerCase();
-  if (l === "python" || l === "py") return "python";
-  if (l === "java") return "java";
-  if (l === "cpp" || l === "c++") return "cpp";
-  return null;
-}
-function nativeEnabled() {
-  if (process.env.KALVI_NATIVE_JUDGE === "0") return false;
-  if (process.env.KALVI_NATIVE_JUDGE === "1") return true;
-  return process.env.NODE_ENV !== "production";
-}
-function nativeAvailable(language) {
-  const lang = nativeLanguage(language);
-  if (!lang || !nativeEnabled()) return false;
-  if (lang === "python") return !!runtime("python");
-  if (lang === "java") return !!runtime("java") && !!runtime("javac");
-  return !!runtime("g++");
-}
-function exec(cmd, args, cwd, stdin, limitMs) {
-  return new Promise((resolve) => {
-    const t0 = Date.now();
-    let stdout = "";
-    let stderr = "";
-    let timedOut = false;
-    let overflow = false;
-    let child;
-    try {
-      child = spawn(cmd, args, { cwd, env: childEnv(), windowsHide: true });
-    } catch (err) {
-      return resolve({ code: -1, stdout: "", stderr: String(err), timedOut: false, overflow: false, ms: 0 });
-    }
-    const timer = setTimeout(() => {
-      timedOut = true;
-      child.kill("SIGKILL");
-    }, limitMs);
-    const cap = (which) => (d) => {
-      if (which === "out") stdout += d;
-      else stderr += d;
-      if (stdout.length > OUTPUT_CAP || stderr.length > OUTPUT_CAP) {
-        overflow = true;
-        child.kill("SIGKILL");
-      }
-    };
-    child.stdout.on("data", cap("out"));
-    child.stderr.on("data", cap("err"));
-    child.stdin.on("error", () => {
-    });
-    child.stdin.end(stdin);
-    child.on("error", (err) => {
-      clearTimeout(timer);
-      resolve({ code: -1, stdout, stderr: String(err), timedOut, overflow, ms: Date.now() - t0 });
-    });
-    child.on("close", (code) => {
-      clearTimeout(timer);
-      resolve({ code, stdout: stdout.replace(/\r\n/g, "\n"), stderr, timedOut, overflow, ms: Date.now() - t0 });
-    });
-  });
-}
-function tidy(stderr, dir) {
-  const lines = stderr.split(dir).join("").replace(/\r\n/g, "\n").trim().split("\n");
-  return lines.slice(-4).join("\n");
-}
-function javaMainClass(code) {
-  return code.match(/public\s+(?:final\s+)?class\s+([A-Za-z_$][\w$]*)/)?.[1] || "Main";
-}
-var nativeEngine = {
-  name: "native",
-  async run(job, onCase) {
-    const lang = nativeLanguage(job.language);
-    if (!lang || !nativeAvailable(job.language)) return { kind: "unavailable", message: "Code execution is temporarily unavailable." };
-    const dir = mkdtempSync(join(tmpdir(), "kalvi-judge-"));
-    try {
-      let cmd;
-      let args;
-      if (lang === "python") {
-        writeFileSync(join(dir, "main.py"), job.code);
-        cmd = runtime("python");
-        args = ["-I", "main.py"];
-      } else if (lang === "java") {
-        const cls = javaMainClass(job.code);
-        writeFileSync(join(dir, `${cls}.java`), job.code);
-        const c = await exec(runtime("javac"), ["-encoding", "UTF-8", "-nowarn", `${cls}.java`], dir, "", 3e4);
-        if (c.code !== 0) return { kind: "compile_error", error: tidy(c.stderr || c.stdout || "Compilation Error", dir) };
-        cmd = runtime("java");
-        args = ["-Xmx128m", "-Xss8m", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-Dfile.encoding=UTF-8", "-cp", ".", cls];
-      } else {
-        writeFileSync(join(dir, "main.cpp"), job.code);
-        const exe = process.platform === "win32" ? "main.exe" : "main";
-        const c = await exec(runtime("g++"), ["-std=c++17", "-O2", "-o", exe, "main.cpp"], dir, "", 3e4);
-        if (c.code !== 0 || !existsSync2(join(dir, exe))) return { kind: "compile_error", error: tidy(c.stderr || "Compilation Error", dir) };
-        cmd = join(dir, exe);
-        args = [];
-      }
-      const limit = timeLimitMs(lang);
-      const classify = (r) => {
-        if (r.timedOut) return { output: r.stdout, kind: "timeout", error: "Time Limit Exceeded", ms: r.ms };
-        if (r.overflow) return { output: "", kind: "runtime_error", error: "Output Limit Exceeded", ms: r.ms };
-        if (r.code !== 0) {
-          const memory = /MemoryError|OutOfMemoryError|bad_alloc/.test(r.stderr);
-          return { output: r.stdout, kind: memory ? "memory" : "runtime_error", error: tidy(r.stderr, dir) || `Exited with code ${r.code}`, ms: r.ms };
-        }
-        return { output: r.stdout, kind: "ok", ms: r.ms };
-      };
-      const results = new Array(job.inputs.length);
-      const record = (i, result) => {
-        results[i] = result;
-        onCase?.(i, result);
-      };
-      if (!job.inputs.length) return { kind: "ran", cases: [] };
-      const r0 = await exec(cmd, args, dir, job.inputs[0], limit);
-      if (lang === "python" && r0.code !== 0 && /^\s*(SyntaxError|IndentationError|TabError)\b/m.test(r0.stderr)) {
-        return { kind: "compile_error", error: tidy(r0.stderr, dir) };
-      }
-      record(0, classify(r0));
-      let next = 1;
-      const worker = async () => {
-        while (next < job.inputs.length) {
-          const i = next++;
-          record(i, classify(await exec(cmd, args, dir, job.inputs[i], limit)));
-        }
-      };
-      await Promise.all(Array.from({ length: Math.min(CONCURRENCY, job.inputs.length - 1) }, worker));
-      return { kind: "ran", cases: results };
-    } finally {
-      rmSync(dir, {
-        recursive: true,
-        force: true,
-        maxRetries: 5,
-        retryDelay: 100
-      });
-    }
-  }
-};
-
-// src/server/judge/engines.ts
-function classifyLocal(error) {
-  if (!error) return "ok";
-  if (/time limit exceeded/i.test(error)) return "timeout";
-  if (/memory limit exceeded/i.test(error)) return "memory";
-  return "runtime_error";
-}
-var isSyntaxError = (error) => !!error && (error.includes("SyntaxError") || /syntax error|compilation error/i.test(error));
-var localEngine = {
-  name: "local",
-  async run(job, onCase) {
-    let compileError = null;
-    const outcome = await runInSandbox(job, (index, r) => {
-      if (index === 0 && isSyntaxError(r.error)) compileError = r.error || "Compilation Error";
-      if (compileError) return;
-      onCase?.(index, { output: r.output, error: r.error, ms: r.ms, kind: classifyLocal(r.error) });
-    });
-    if (outcome.kind === "precheck_failed") return { kind: "compile_error", error: outcome.error };
-    if (outcome.kind === "sandbox_failed" && outcome.reason === "unavailable") return { kind: "unavailable", message: outcome.message };
-    if (outcome.kind === "ran") {
-      const first = outcome.cases[0];
-      if (first && isSyntaxError(first.error)) return { kind: "compile_error", error: first.error || "Compilation Error" };
-      return { kind: "ran", cases: outcome.cases.map((c) => ({ output: c.output, error: c.error, ms: c.ms, kind: classifyLocal(c.error) })) };
-    }
-    const done = outcome.completed || [];
-    const failKind = outcome.reason === "memory" ? "memory" : outcome.reason === "timeout" ? "timeout" : "runtime_error";
-    const cases = job.inputs.map((_2, i) => {
-      const c = done[i];
-      if (c) return { output: c.output, error: c.error, ms: c.ms, kind: classifyLocal(c.error) };
-      const failedCase = { output: "", error: outcome.message, ms: 0, kind: failKind };
-      onCase?.(i, failedCase);
-      return failedCase;
-    });
-    return { kind: "ran", cases };
-  }
-};
-var DEFAULT_LANGUAGE_IDS = { python: 71, java: 62, cpp: 54, nodejs: 63 };
-function languageIds() {
-  try {
-    const custom = process.env.JUDGE0_LANGUAGE_IDS ? JSON.parse(process.env.JUDGE0_LANGUAGE_IDS) : {};
-    return { ...DEFAULT_LANGUAGE_IDS, ...custom };
-  } catch {
-    return DEFAULT_LANGUAGE_IDS;
-  }
-}
-function normalizeJudgeLanguage(raw) {
-  const l = (raw || "").toLowerCase();
-  if (l === "python" || l === "py") return "python";
-  if (l === "java") return "java";
-  if (l === "cpp" || l === "c++") return "cpp";
-  if (l === "nodejs" || l === "node" || l === "javascript" || l === "js") return "nodejs";
-  return null;
-}
-var b64 = (s) => Buffer.from(s, "utf8").toString("base64");
-var unb64 = (s) => s ? Buffer.from(s, "base64").toString("utf8") : "";
-function judge0Configured() {
-  return !!process.env.JUDGE0_URL;
-}
-function judge0Headers() {
-  const headers = { "Content-Type": "application/json" };
-  const token = process.env.JUDGE0_AUTH_TOKEN;
-  if (token) headers[process.env.JUDGE0_AUTH_HEADER || "X-Auth-Token"] = token;
-  if (process.env.JUDGE0_RAPIDAPI_HOST) headers["X-RapidAPI-Host"] = process.env.JUDGE0_RAPIDAPI_HOST;
-  return headers;
-}
-var sleep2 = (ms) => new Promise((r) => setTimeout(r, ms));
-var judge0Engine = {
-  name: "judge0",
-  async run(job, onCase) {
-    const base = (process.env.JUDGE0_URL || "").replace(/\/+$/, "");
-    const language = normalizeJudgeLanguage(job.language);
-    const languageId = language ? languageIds()[language] : void 0;
-    if (!base || !languageId) return { kind: "unavailable", message: "Code execution is temporarily unavailable." };
-    const deadline = Date.now() + Number(process.env.JUDGE0_DEADLINE_MS || 9e3);
-    const cpu = Number(process.env.JUDGE0_CPU_TIME_LIMIT || 2);
-    const headers = judge0Headers();
-    let tokens;
-    try {
-      const res = await fetch(`${base}/submissions/batch?base64_encoded=true`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          submissions: job.inputs.map((input) => ({
-            language_id: languageId,
-            source_code: b64(job.code),
-            stdin: b64(input),
-            cpu_time_limit: cpu,
-            wall_time_limit: cpu * 3,
-            memory_limit: 256e3
-          }))
-        }),
-        signal: AbortSignal.timeout(Math.max(1e3, deadline - Date.now()))
-      });
-      if (!res.ok) throw new Error(`judge0 batch create HTTP ${res.status}`);
-      const created = await res.json();
-      if (!Array.isArray(created) || created.length !== job.inputs.length || created.some((c) => !c.token)) {
-        throw new Error("judge0 batch create returned an unexpected payload");
-      }
-      tokens = created.map((c) => c.token);
-    } catch (err) {
-      console.error("[judge0] submit failed:", err instanceof Error ? err.message : err);
-      return { kind: "unavailable", message: "Code execution is temporarily unavailable." };
-    }
-    const results = Array.from({ length: tokens.length }, () => void 0);
-    let compileError = null;
-    let delay = 250;
-    while (results.some((r) => r === void 0) && !compileError) {
-      if (Date.now() > deadline) {
-        console.error("[judge0] deadline exceeded while polling");
-        return { kind: "unavailable", message: "The judge took too long to respond. Please try again." };
-      }
-      await sleep2(delay);
-      delay = Math.min(delay * 1.5, 1e3);
-      let submissions;
-      try {
-        const res = await fetch(
-          `${base}/submissions/batch?tokens=${tokens.join(",")}&base64_encoded=true&fields=token,status,stdout,stderr,compile_output,message,time`,
-          { headers, signal: AbortSignal.timeout(Math.max(1e3, deadline - Date.now())) }
-        );
-        if (!res.ok) throw new Error(`judge0 poll HTTP ${res.status}`);
-        submissions = (await res.json()).submissions || [];
-      } catch (err) {
-        console.error("[judge0] poll failed:", err instanceof Error ? err.message : err);
-        return { kind: "unavailable", message: "Code execution is temporarily unavailable." };
-      }
-      for (const sub of submissions) {
-        const index = tokens.indexOf(sub.token);
-        if (index < 0 || results[index] || !sub.status || sub.status.id <= 2) continue;
-        const id = sub.status.id;
-        const ms = Math.round(Number(sub.time || 0) * 1e3);
-        if (id === 6) {
-          compileError = unb64(sub.compile_output) || "Compilation Error";
-          break;
-        }
-        let caseResult;
-        if (id === 3 || id === 4) caseResult = { output: unb64(sub.stdout), kind: "ok", ms };
-        else if (id === 5) caseResult = { output: unb64(sub.stdout), kind: "timeout", error: "Time Limit Exceeded", ms };
-        else if (id >= 7 && id <= 12) {
-          const stderr = unb64(sub.stderr);
-          const memory = /memory|MemoryError|OutOfMemory|bad_alloc/i.test(stderr);
-          caseResult = {
-            output: unb64(sub.stdout),
-            kind: memory ? "memory" : "runtime_error",
-            error: (stderr || sub.status.description || "Runtime Error").trim().split("\n").slice(-3).join("\n"),
-            ms
-          };
-        } else {
-          console.error("[judge0] internal status", id, sub.status.description);
-          return { kind: "unavailable", message: "The judge encountered an internal error. Please try again." };
-        }
-        results[index] = caseResult;
-        onCase?.(index, caseResult);
-      }
-    }
-    if (compileError) return { kind: "compile_error", error: compileError.trim() };
-    return { kind: "ran", cases: results };
-  }
-};
-function selectEngine(language) {
-  if (judge0Configured()) return judge0Engine;
-  if (nativeAvailable(language)) return nativeEngine;
-  return localEngine;
-}
-
-// src/lib/judge/compare.ts
-function normalizeOutput(text) {
-  if (!text) return "";
-  return text.replace(/\r\n?/g, "\n").split("\n").map((line) => line.replace(/[ \t]+$/, "")).join("\n").trim();
-}
-var DECIMAL = /^[+-]?(\d+\.\d*|\.\d+)([eE][+-]?\d+)?$/;
-var NUMBER = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/;
-function tokensEqualWithTolerance(actual, expected) {
-  const a = actual.split(/(\s+)/);
-  const e = expected.split(/(\s+)/);
-  if (a.length !== e.length) return false;
-  for (let i = 0; i < e.length; i++) {
-    if (a[i] === e[i]) continue;
-    if (/^\s+$/.test(e[i]) || /^\s+$/.test(a[i])) return false;
-    if (!DECIMAL.test(e[i]) || !NUMBER.test(a[i])) return false;
-    const x2 = Number(a[i]);
-    const y = Number(e[i]);
-    if (!Number.isFinite(x2) || !Number.isFinite(y)) return false;
-    if (Math.abs(x2 - y) > 1e-6 * Math.max(1, Math.abs(y))) return false;
-  }
-  return true;
-}
-function parseJsonLenient(text) {
-  const trimmed = text.trim();
-  if (!trimmed) return { ok: false };
-  try {
-    return { ok: true, value: JSON.parse(trimmed) };
-  } catch {
-    try {
-      const fixed = trimmed.replace(/\bTrue\b/g, "true").replace(/\bFalse\b/g, "false").replace(/\bNone\b/g, "null");
-      return { ok: true, value: JSON.parse(fixed) };
-    } catch {
-      return { ok: false };
-    }
-  }
-}
-function jsonValuesMatch(a, e) {
-  if (a === e) return true;
-  if (a === null || e === null || a === void 0 || e === void 0) return a === e;
-  if (typeof a === "number" && typeof e === "number") {
-    if (Number.isInteger(e) && Number.isInteger(a)) return a === e;
-    return Math.abs(a - e) <= 1e-6 * Math.max(1, Math.abs(e));
-  }
-  if (typeof a !== typeof e) return false;
-  if (Array.isArray(e)) {
-    if (!Array.isArray(a)) return false;
-    if (a.length !== e.length) return false;
-    for (let i = 0; i < e.length; i++) {
-      if (!jsonValuesMatch(a[i], e[i])) return false;
-    }
-    return true;
-  }
-  if (typeof e === "object" && typeof a === "object") {
-    const keysE = Object.keys(e).sort();
-    const keysA = Object.keys(a).sort();
-    if (keysE.length !== keysA.length) return false;
-    for (let i = 0; i < keysE.length; i++) {
-      if (keysE[i] !== keysA[i]) return false;
-      const key = keysE[i];
-      if (!jsonValuesMatch(a[key], e[key])) {
-        return false;
-      }
-    }
-    return true;
-  }
-  return a === e;
-}
-function outputsMatch(actual, expected) {
-  const a = normalizeOutput(actual);
-  const e = normalizeOutput(expected);
-  if (a === e) return true;
-  const parsedE = parseJsonLenient(e);
-  if (parsedE.ok && typeof parsedE.value !== "string" && typeof parsedE.value !== "number") {
-    const parsedA = parseJsonLenient(a);
-    if (parsedA.ok) {
-      return jsonValuesMatch(parsedA.value, parsedE.value);
-    }
-  } else if (parsedE.ok && typeof parsedE.value === "string") {
-    const parsedA = parseJsonLenient(a);
-    if (parsedA.ok && typeof parsedA.value === "string" && parsedA.value === parsedE.value) {
-      return true;
-    }
-    if (a === parsedE.value) {
-      return true;
-    }
-  }
-  if (!/\d\.\d/.test(e)) return false;
-  return tokensEqualWithTolerance(a, e);
-}
-
-// src/server/judge/questionId.ts
-function normalizeLanguage(raw) {
-  if (typeof raw !== "string") return null;
-  const l = raw.trim().toLowerCase();
-  if (l === "javascript" || l === "js" || l === "node" || l === "nodejs") return "nodejs";
-  if (l === "java") return "java";
-  if (l === "cpp" || l === "c++") return "cpp";
-  if (l === "python" || l === "py") return "python";
-  return null;
 }
 
 // src/data/problems.json
@@ -114632,6 +114034,785 @@ var problems_default = [
   }
 ];
 
+// src/server/curriculumHandler.ts
+var ipLimiter = new RateLimiter(180, 6e4);
+var cacheMap = /* @__PURE__ */ new Map();
+var CACHE_TTL_MS = 60 * 1e3;
+function invalidateCurriculumCache() {
+  cacheMap.clear();
+}
+
+// src/server/sandboxHost.ts
+import { fork } from "node:child_process";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+var HARD_TIMEOUT_MS = 1e4;
+var HEAP_MB = 192;
+var PYTHON_MAX_RUNS = 200;
+var PYTHON_MAX_HEAP_MB = 150;
+var PYTHON_MAX_RSS_MB = 350;
+var pythonWorker = null;
+var pythonLock = false;
+var pythonWaiters = [];
+function killPythonWorker() {
+  if (pythonWorker) {
+    try {
+      if (pythonWorker.child.exitCode === null && !pythonWorker.child.killed) {
+        pythonWorker.child.kill("SIGKILL");
+      }
+    } catch {
+    }
+    pythonWorker = null;
+  }
+}
+async function acquirePythonLock() {
+  if (!pythonLock) {
+    pythonLock = true;
+    return;
+  }
+  await new Promise((resolve) => pythonWaiters.push(resolve));
+  pythonLock = true;
+}
+function releasePythonLock() {
+  pythonLock = false;
+  const next = pythonWaiters.shift();
+  if (next) next();
+}
+function exists(name) {
+  try {
+    const file = fileURLToPath(new URL(name, import.meta.url));
+    return existsSync(file) ? file : null;
+  } catch {
+    return null;
+  }
+}
+function resolveEntry() {
+  const fromDevServer = process.env.KALVI_SANDBOX_ENTRY;
+  if (fromDevServer && existsSync(fromDevServer)) return { file: fromDevServer, compiled: true };
+  const sibling = exists("./_sandbox-worker.mjs");
+  if (sibling) return { file: sibling, compiled: true };
+  const underTsx = process.execArgv.some((arg) => arg.includes("tsx"));
+  const source = exists("./sandboxWorker.ts");
+  if (underTsx && source) return { file: source, compiled: false };
+  return null;
+}
+function getOrCreatePythonWorker(entry) {
+  if (pythonWorker && pythonWorker.entryFile === entry.file && !pythonWorker.child.killed && pythonWorker.child.exitCode === null && pythonWorker.child.connected) {
+    return pythonWorker.child;
+  }
+  killPythonWorker();
+  const execArgv = entry.compiled ? [] : [...process.execArgv];
+  execArgv.push(`--max-old-space-size=${HEAP_MB}`, "--disallow-code-generation-from-strings");
+  const child = fork(entry.file, [], {
+    env: {},
+    execArgv,
+    stdio: ["ignore", "ignore", "ignore", "ipc"],
+    serialization: "json"
+  });
+  child.on("error", (err) => {
+    console.error("[sandboxHost] python worker process error:", err);
+  });
+  child.unref();
+  pythonWorker = { child, entryFile: entry.file, runCount: 0 };
+  return child;
+}
+function runPythonJob(entry, job, onCase) {
+  return new Promise((resolve) => {
+    const child = getOrCreatePythonWorker(entry);
+    const currentState = pythonWorker;
+    let settled = false;
+    let gotResult = false;
+    const completed = [];
+    const cleanup = () => {
+      clearTimeout(timer);
+      child.removeListener("message", onMessage);
+      child.removeListener("error", onError);
+      child.removeListener("exit", onExit);
+    };
+    const finish = (outcome) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(outcome);
+    };
+    const failed = (reason, message) => {
+      killPythonWorker();
+      finish({ kind: "sandbox_failed", reason, message, completed: [...completed] });
+    };
+    const timer = setTimeout(() => failed("timeout", "Time Limit Exceeded"), HARD_TIMEOUT_MS);
+    const onMessage = (msg) => {
+      if (msg?.type === "case" && typeof msg.index === "number" && msg.result) {
+        const caseResult = msg.result;
+        completed[msg.index] = caseResult;
+        onCase?.(msg.index, caseResult);
+        return;
+      }
+      if (msg?.type === "done" && msg.result) {
+        gotResult = true;
+        if (currentState) {
+          currentState.runCount++;
+          const heapMb = (msg.memory?.heapUsed || 0) / (1024 * 1024);
+          const rssMb = (msg.memory?.rss || 0) / (1024 * 1024);
+          if (currentState.runCount >= PYTHON_MAX_RUNS || heapMb > PYTHON_MAX_HEAP_MB || rssMb > PYTHON_MAX_RSS_MB) {
+            killPythonWorker();
+          }
+        }
+        finish(msg.result);
+      }
+    };
+    const onError = () => {
+      failed("crash", "Runtime Error: the program terminated abnormally");
+    };
+    const onExit = (code, signal) => {
+      if (gotResult) return;
+      if (code === 134 || signal === "SIGABRT" || signal === "SIGKILL") {
+        failed("memory", "Memory Limit Exceeded");
+      } else {
+        failed("crash", "Runtime Error: the program terminated abnormally");
+      }
+    };
+    child.on("message", onMessage);
+    child.once("error", onError);
+    child.once("exit", onExit);
+    try {
+      child.send(job);
+    } catch {
+      failed("crash", "Runtime Error: failed to dispatch job to sandbox worker");
+    }
+  });
+}
+function runEphemeralJob(entry, job, onCase) {
+  return new Promise((resolve) => {
+    const execArgv = entry.compiled ? [] : [...process.execArgv];
+    execArgv.push(`--max-old-space-size=${HEAP_MB}`, "--disallow-code-generation-from-strings");
+    const child = fork(entry.file, [], {
+      env: {},
+      execArgv,
+      stdio: ["ignore", "ignore", "ignore", "ipc"],
+      serialization: "json"
+    });
+    let settled = false;
+    let gotResult = false;
+    const completed = [];
+    const finish = (outcome) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try {
+        if (child.exitCode === null && !child.killed) child.kill("SIGKILL");
+      } catch {
+      }
+      resolve(outcome);
+    };
+    const failed = (reason, message) => {
+      try {
+        if (child.exitCode === null && !child.killed) child.kill("SIGKILL");
+      } catch {
+      }
+      finish({ kind: "sandbox_failed", reason, message, completed: [...completed] });
+    };
+    const timer = setTimeout(() => failed("timeout", "Time Limit Exceeded"), HARD_TIMEOUT_MS);
+    child.on("message", (msg) => {
+      if (msg?.type === "case" && typeof msg.index === "number" && msg.result) {
+        const caseResult = msg.result;
+        completed[msg.index] = caseResult;
+        onCase?.(msg.index, caseResult);
+        return;
+      }
+      if (msg?.type === "done" && msg.result) {
+        gotResult = true;
+        finish(msg.result);
+      }
+    });
+    child.once("error", () => failed("crash", "Runtime Error: the program terminated abnormally"));
+    child.once("exit", (code, signal) => {
+      if (gotResult) return;
+      if (code === 134 || signal === "SIGABRT" || signal === "SIGKILL") {
+        failed("memory", "Memory Limit Exceeded");
+      } else {
+        failed("crash", "Runtime Error: the program terminated abnormally");
+      }
+    });
+    try {
+      child.send(job);
+    } catch {
+      failed("crash", "Runtime Error: failed to dispatch job to sandbox worker");
+    }
+  });
+}
+async function runInSandbox(job, onCase) {
+  const entry = resolveEntry();
+  if (!entry) {
+    if (process.env.NODE_ENV === "production" && process.env.SANDBOX_ALLOW_INPROCESS !== "1") {
+      console.error("[sandbox] child entry not found; refusing to execute submitted code in-process");
+      return { kind: "sandbox_failed", reason: "unavailable", message: "Code execution is temporarily unavailable." };
+    }
+    console.warn("[sandbox] no child entry available outside production; executing in-process (development only)");
+    const { runSubmissionJob: runSubmissionJob2 } = await Promise.resolve().then(() => (init_codeRunnerCore(), codeRunnerCore_exports));
+    return await runSubmissionJob2(job, onCase);
+  }
+  const isPython = job.language.toLowerCase() === "python";
+  if (isPython) {
+    await acquirePythonLock();
+    try {
+      return await runPythonJob(entry, job, onCase);
+    } finally {
+      releasePythonLock();
+    }
+  }
+  return await runEphemeralJob(entry, job, onCase);
+}
+
+// src/server/judge/native.ts
+import { spawn, spawnSync } from "node:child_process";
+import { mkdtempSync, writeFileSync, rmSync, existsSync as existsSync2 } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+var OUTPUT_CAP = 1 << 20;
+var CONCURRENCY = 4;
+function timeLimitMs(language) {
+  const base = Number(process.env.NATIVE_JUDGE_TIME_LIMIT_MS || 3e3);
+  return language === "java" ? base + 2e3 : base;
+}
+function childEnv() {
+  const keep = ["PATH", "Path", "SystemRoot", "SYSTEMROOT", "windir", "TEMP", "TMP", "JAVA_HOME", "LANG"];
+  const env = {};
+  for (const k2 of keep) if (process.env[k2]) env[k2] = process.env[k2];
+  env.PYTHONIOENCODING = "utf-8";
+  env.PYTHONDONTWRITEBYTECODE = "1";
+  return env;
+}
+var runtimeCache = /* @__PURE__ */ new Map();
+function probe(candidates, args) {
+  for (const cmd of candidates) {
+    try {
+      const r = spawnSync(cmd, args, { stdio: "pipe", timeout: 8e3, env: childEnv() });
+      if (r.status === 0 && /\d+\.\d+/.test(`${r.stdout}${r.stderr}`)) return cmd;
+    } catch {
+    }
+  }
+  return null;
+}
+function runtime(tool) {
+  if (!runtimeCache.has(tool)) {
+    const found = tool === "python" ? probe(process.platform === "win32" ? ["python", "py", "python3"] : ["python3", "python"], ["--version"]) : tool === "java" ? probe(["java"], ["-version"]) : tool === "javac" ? probe(["javac"], ["-version"]) : probe(["g++"], ["--version"]);
+    runtimeCache.set(tool, found);
+  }
+  return runtimeCache.get(tool) ?? null;
+}
+function nativeLanguage(language) {
+  const l = (language || "").toLowerCase();
+  if (l === "python" || l === "py") return "python";
+  if (l === "java") return "java";
+  if (l === "cpp" || l === "c++") return "cpp";
+  return null;
+}
+function nativeEnabled() {
+  if (process.env.KALVI_NATIVE_JUDGE === "0") return false;
+  if (process.env.KALVI_NATIVE_JUDGE === "1") return true;
+  return process.env.NODE_ENV !== "production";
+}
+function nativeAvailable(language) {
+  const lang = nativeLanguage(language);
+  if (!lang || !nativeEnabled()) return false;
+  if (lang === "python") return !!runtime("python");
+  if (lang === "java") return !!runtime("java") && !!runtime("javac");
+  return !!runtime("g++");
+}
+function exec(cmd, args, cwd, stdin, limitMs) {
+  return new Promise((resolve) => {
+    const t0 = Date.now();
+    let stdout = "";
+    let stderr = "";
+    let timedOut = false;
+    let overflow = false;
+    let child;
+    try {
+      child = spawn(cmd, args, { cwd, env: childEnv(), windowsHide: true });
+    } catch (err) {
+      return resolve({ code: -1, stdout: "", stderr: String(err), timedOut: false, overflow: false, ms: 0 });
+    }
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill("SIGKILL");
+    }, limitMs);
+    const cap = (which) => (d) => {
+      if (which === "out") stdout += d;
+      else stderr += d;
+      if (stdout.length > OUTPUT_CAP || stderr.length > OUTPUT_CAP) {
+        overflow = true;
+        child.kill("SIGKILL");
+      }
+    };
+    child.stdout.on("data", cap("out"));
+    child.stderr.on("data", cap("err"));
+    child.stdin.on("error", () => {
+    });
+    child.stdin.end(stdin);
+    child.on("error", (err) => {
+      clearTimeout(timer);
+      resolve({ code: -1, stdout, stderr: String(err), timedOut, overflow, ms: Date.now() - t0 });
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      resolve({ code, stdout: stdout.replace(/\r\n/g, "\n"), stderr, timedOut, overflow, ms: Date.now() - t0 });
+    });
+  });
+}
+function tidy(stderr, dir) {
+  const lines = stderr.split(dir).join("").replace(/\r\n/g, "\n").trim().split("\n");
+  return lines.slice(-4).join("\n");
+}
+function javaMainClass(code) {
+  return code.match(/public\s+(?:final\s+)?class\s+([A-Za-z_$][\w$]*)/)?.[1] || "Main";
+}
+var nativeEngine = {
+  name: "native",
+  async run(job, onCase) {
+    const lang = nativeLanguage(job.language);
+    if (!lang || !nativeAvailable(job.language)) return { kind: "unavailable", message: "Code execution is temporarily unavailable." };
+    const dir = mkdtempSync(join(tmpdir(), "kalvi-judge-"));
+    try {
+      let cmd;
+      let args;
+      if (lang === "python") {
+        writeFileSync(join(dir, "main.py"), job.code);
+        cmd = runtime("python");
+        args = ["-I", "main.py"];
+      } else if (lang === "java") {
+        const cls = javaMainClass(job.code);
+        writeFileSync(join(dir, `${cls}.java`), job.code);
+        const c = await exec(runtime("javac"), ["-encoding", "UTF-8", "-nowarn", `${cls}.java`], dir, "", 3e4);
+        if (c.code !== 0) return { kind: "compile_error", error: tidy(c.stderr || c.stdout || "Compilation Error", dir) };
+        cmd = runtime("java");
+        args = ["-Xmx128m", "-Xss8m", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-Dfile.encoding=UTF-8", "-cp", ".", cls];
+      } else {
+        writeFileSync(join(dir, "main.cpp"), job.code);
+        const exe = process.platform === "win32" ? "main.exe" : "main";
+        const c = await exec(runtime("g++"), ["-std=c++17", "-O2", "-o", exe, "main.cpp"], dir, "", 3e4);
+        if (c.code !== 0 || !existsSync2(join(dir, exe))) return { kind: "compile_error", error: tidy(c.stderr || "Compilation Error", dir) };
+        cmd = join(dir, exe);
+        args = [];
+      }
+      const limit = timeLimitMs(lang);
+      const classify = (r) => {
+        if (r.timedOut) return { output: r.stdout, kind: "timeout", error: "Time Limit Exceeded", ms: r.ms };
+        if (r.overflow) return { output: "", kind: "runtime_error", error: "Output Limit Exceeded", ms: r.ms };
+        if (r.code !== 0) {
+          const memory = /MemoryError|OutOfMemoryError|bad_alloc/.test(r.stderr);
+          return { output: r.stdout, kind: memory ? "memory" : "runtime_error", error: tidy(r.stderr, dir) || `Exited with code ${r.code}`, ms: r.ms };
+        }
+        return { output: r.stdout, kind: "ok", ms: r.ms };
+      };
+      const results = new Array(job.inputs.length);
+      const record = (i, result) => {
+        results[i] = result;
+        onCase?.(i, result);
+      };
+      if (!job.inputs.length) return { kind: "ran", cases: [] };
+      const r0 = await exec(cmd, args, dir, job.inputs[0], limit);
+      if (lang === "python" && r0.code !== 0 && /^\s*(SyntaxError|IndentationError|TabError)\b/m.test(r0.stderr)) {
+        return { kind: "compile_error", error: tidy(r0.stderr, dir) };
+      }
+      record(0, classify(r0));
+      let next = 1;
+      const worker = async () => {
+        while (next < job.inputs.length) {
+          const i = next++;
+          record(i, classify(await exec(cmd, args, dir, job.inputs[i], limit)));
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(CONCURRENCY, job.inputs.length - 1) }, worker));
+      return { kind: "ran", cases: results };
+    } finally {
+      rmSync(dir, {
+        recursive: true,
+        force: true,
+        maxRetries: 5,
+        retryDelay: 100
+      });
+    }
+  }
+};
+
+// src/server/judge/engines.ts
+function classifyLocal(error) {
+  if (!error) return "ok";
+  if (/time limit exceeded/i.test(error)) return "timeout";
+  if (/memory limit exceeded/i.test(error)) return "memory";
+  return "runtime_error";
+}
+var isSyntaxError = (error) => !!error && (error.includes("SyntaxError") || /syntax error|compilation error/i.test(error));
+var localEngine = {
+  name: "local",
+  async run(job, onCase) {
+    let compileError = null;
+    const outcome = await runInSandbox(job, (index, r) => {
+      if (index === 0 && isSyntaxError(r.error)) compileError = r.error || "Compilation Error";
+      if (compileError) return;
+      onCase?.(index, { output: r.output, error: r.error, ms: r.ms, kind: classifyLocal(r.error) });
+    });
+    if (outcome.kind === "precheck_failed") return { kind: "compile_error", error: outcome.error };
+    if (outcome.kind === "sandbox_failed" && outcome.reason === "unavailable") return { kind: "unavailable", message: outcome.message };
+    if (outcome.kind === "ran") {
+      const first = outcome.cases[0];
+      if (first && isSyntaxError(first.error)) return { kind: "compile_error", error: first.error || "Compilation Error" };
+      return { kind: "ran", cases: outcome.cases.map((c) => ({ output: c.output, error: c.error, ms: c.ms, kind: classifyLocal(c.error) })) };
+    }
+    const done = outcome.completed || [];
+    const failKind = outcome.reason === "memory" ? "memory" : outcome.reason === "timeout" ? "timeout" : "runtime_error";
+    const cases = job.inputs.map((_2, i) => {
+      const c = done[i];
+      if (c) return { output: c.output, error: c.error, ms: c.ms, kind: classifyLocal(c.error) };
+      const failedCase = { output: "", error: outcome.message, ms: 0, kind: failKind };
+      onCase?.(i, failedCase);
+      return failedCase;
+    });
+    return { kind: "ran", cases };
+  }
+};
+var DEFAULT_LANGUAGE_IDS = { python: 71, java: 62, cpp: 54, nodejs: 63 };
+function languageIds() {
+  try {
+    const custom = process.env.JUDGE0_LANGUAGE_IDS ? JSON.parse(process.env.JUDGE0_LANGUAGE_IDS) : {};
+    return { ...DEFAULT_LANGUAGE_IDS, ...custom };
+  } catch {
+    return DEFAULT_LANGUAGE_IDS;
+  }
+}
+function normalizeJudgeLanguage(raw) {
+  const l = (raw || "").toLowerCase();
+  if (l === "python" || l === "py") return "python";
+  if (l === "java") return "java";
+  if (l === "cpp" || l === "c++") return "cpp";
+  if (l === "nodejs" || l === "node" || l === "javascript" || l === "js") return "nodejs";
+  return null;
+}
+var b64 = (s) => Buffer.from(s, "utf8").toString("base64");
+var unb64 = (s) => s ? Buffer.from(s, "base64").toString("utf8") : "";
+function judge0Configured() {
+  return !!process.env.JUDGE0_URL;
+}
+function judge0Headers() {
+  const headers = { "Content-Type": "application/json" };
+  const token = process.env.JUDGE0_AUTH_TOKEN;
+  if (token) headers[process.env.JUDGE0_AUTH_HEADER || "X-Auth-Token"] = token;
+  if (process.env.JUDGE0_RAPIDAPI_HOST) headers["X-RapidAPI-Host"] = process.env.JUDGE0_RAPIDAPI_HOST;
+  return headers;
+}
+var sleep2 = (ms) => new Promise((r) => setTimeout(r, ms));
+var judge0Engine = {
+  name: "judge0",
+  async run(job, onCase) {
+    const base = (process.env.JUDGE0_URL || "").replace(/\/+$/, "");
+    const language = normalizeJudgeLanguage(job.language);
+    const languageId = language ? languageIds()[language] : void 0;
+    if (!base || !languageId) return { kind: "unavailable", message: "Code execution is temporarily unavailable." };
+    const deadline = Date.now() + Number(process.env.JUDGE0_DEADLINE_MS || 9e3);
+    const cpu = Number(process.env.JUDGE0_CPU_TIME_LIMIT || 2);
+    const headers = judge0Headers();
+    let tokens;
+    try {
+      const res = await fetch(`${base}/submissions/batch?base64_encoded=true`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          submissions: job.inputs.map((input) => ({
+            language_id: languageId,
+            source_code: b64(job.code),
+            stdin: b64(input),
+            cpu_time_limit: cpu,
+            wall_time_limit: cpu * 3,
+            memory_limit: 256e3
+          }))
+        }),
+        signal: AbortSignal.timeout(Math.max(1e3, deadline - Date.now()))
+      });
+      if (!res.ok) throw new Error(`judge0 batch create HTTP ${res.status}`);
+      const created = await res.json();
+      if (!Array.isArray(created) || created.length !== job.inputs.length || created.some((c) => !c.token)) {
+        throw new Error("judge0 batch create returned an unexpected payload");
+      }
+      tokens = created.map((c) => c.token);
+    } catch (err) {
+      console.error("[judge0] submit failed:", err instanceof Error ? err.message : err);
+      return { kind: "unavailable", message: "Code execution is temporarily unavailable." };
+    }
+    const results = Array.from({ length: tokens.length }, () => void 0);
+    let compileError = null;
+    let delay = 250;
+    while (results.some((r) => r === void 0) && !compileError) {
+      if (Date.now() > deadline) {
+        console.error("[judge0] deadline exceeded while polling");
+        return { kind: "unavailable", message: "The judge took too long to respond. Please try again." };
+      }
+      await sleep2(delay);
+      delay = Math.min(delay * 1.5, 1e3);
+      let submissions;
+      try {
+        const res = await fetch(
+          `${base}/submissions/batch?tokens=${tokens.join(",")}&base64_encoded=true&fields=token,status,stdout,stderr,compile_output,message,time`,
+          { headers, signal: AbortSignal.timeout(Math.max(1e3, deadline - Date.now())) }
+        );
+        if (!res.ok) throw new Error(`judge0 poll HTTP ${res.status}`);
+        submissions = (await res.json()).submissions || [];
+      } catch (err) {
+        console.error("[judge0] poll failed:", err instanceof Error ? err.message : err);
+        return { kind: "unavailable", message: "Code execution is temporarily unavailable." };
+      }
+      for (const sub of submissions) {
+        const index = tokens.indexOf(sub.token);
+        if (index < 0 || results[index] || !sub.status || sub.status.id <= 2) continue;
+        const id = sub.status.id;
+        const ms = Math.round(Number(sub.time || 0) * 1e3);
+        if (id === 6) {
+          compileError = unb64(sub.compile_output) || "Compilation Error";
+          break;
+        }
+        let caseResult;
+        if (id === 3 || id === 4) caseResult = { output: unb64(sub.stdout), kind: "ok", ms };
+        else if (id === 5) caseResult = { output: unb64(sub.stdout), kind: "timeout", error: "Time Limit Exceeded", ms };
+        else if (id >= 7 && id <= 12) {
+          const stderr = unb64(sub.stderr);
+          const memory = /memory|MemoryError|OutOfMemory|bad_alloc/i.test(stderr);
+          caseResult = {
+            output: unb64(sub.stdout),
+            kind: memory ? "memory" : "runtime_error",
+            error: (stderr || sub.status.description || "Runtime Error").trim().split("\n").slice(-3).join("\n"),
+            ms
+          };
+        } else {
+          console.error("[judge0] internal status", id, sub.status.description);
+          return { kind: "unavailable", message: "The judge encountered an internal error. Please try again." };
+        }
+        results[index] = caseResult;
+        onCase?.(index, caseResult);
+      }
+    }
+    if (compileError) return { kind: "compile_error", error: compileError.trim() };
+    return { kind: "ran", cases: results };
+  }
+};
+function selectEngine(language) {
+  if (judge0Configured()) return judge0Engine;
+  if (nativeAvailable(language)) return nativeEngine;
+  return localEngine;
+}
+
+// src/lib/judge/compare.ts
+function normalizeOutput(text) {
+  if (!text) return "";
+  return text.replace(/\r\n?/g, "\n").split("\n").map((line) => line.replace(/[ \t]+$/, "")).join("\n").trim();
+}
+var DECIMAL = /^[+-]?(\d+\.\d*|\.\d+)([eE][+-]?\d+)?$/;
+var NUMBER = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/;
+function tokensEqualWithTolerance(actual, expected) {
+  const a = actual.split(/(\s+)/);
+  const e = expected.split(/(\s+)/);
+  if (a.length !== e.length) return false;
+  for (let i = 0; i < e.length; i++) {
+    if (a[i] === e[i]) continue;
+    if (/^\s+$/.test(e[i]) || /^\s+$/.test(a[i])) return false;
+    if (!DECIMAL.test(e[i]) || !NUMBER.test(a[i])) return false;
+    const x2 = Number(a[i]);
+    const y = Number(e[i]);
+    if (!Number.isFinite(x2) || !Number.isFinite(y)) return false;
+    if (Math.abs(x2 - y) > 1e-6 * Math.max(1, Math.abs(y))) return false;
+  }
+  return true;
+}
+function parseJsonLenient(text) {
+  const trimmed = text.trim();
+  if (!trimmed) return { ok: false };
+  try {
+    return { ok: true, value: JSON.parse(trimmed) };
+  } catch {
+    try {
+      const fixed = trimmed.replace(/\bTrue\b/g, "true").replace(/\bFalse\b/g, "false").replace(/\bNone\b/g, "null");
+      return { ok: true, value: JSON.parse(fixed) };
+    } catch {
+      return { ok: false };
+    }
+  }
+}
+function jsonValuesMatch(a, e) {
+  if (a === e) return true;
+  if (a === null || e === null || a === void 0 || e === void 0) return a === e;
+  if (typeof a === "number" && typeof e === "number") {
+    if (Number.isInteger(e) && Number.isInteger(a)) return a === e;
+    return Math.abs(a - e) <= 1e-6 * Math.max(1, Math.abs(e));
+  }
+  if (typeof a !== typeof e) return false;
+  if (Array.isArray(e)) {
+    if (!Array.isArray(a)) return false;
+    if (a.length !== e.length) return false;
+    for (let i = 0; i < e.length; i++) {
+      if (!jsonValuesMatch(a[i], e[i])) return false;
+    }
+    return true;
+  }
+  if (typeof e === "object" && typeof a === "object") {
+    const keysE = Object.keys(e).sort();
+    const keysA = Object.keys(a).sort();
+    if (keysE.length !== keysA.length) return false;
+    for (let i = 0; i < keysE.length; i++) {
+      if (keysE[i] !== keysA[i]) return false;
+      const key = keysE[i];
+      if (!jsonValuesMatch(a[key], e[key])) {
+        return false;
+      }
+    }
+    return true;
+  }
+  return a === e;
+}
+function outputsMatch(actual, expected) {
+  const a = normalizeOutput(actual);
+  const e = normalizeOutput(expected);
+  if (a === e) return true;
+  const parsedE = parseJsonLenient(e);
+  if (parsedE.ok && typeof parsedE.value !== "string" && typeof parsedE.value !== "number") {
+    const parsedA = parseJsonLenient(a);
+    if (parsedA.ok) {
+      return jsonValuesMatch(parsedA.value, parsedE.value);
+    }
+  } else if (parsedE.ok && typeof parsedE.value === "string") {
+    const parsedA = parseJsonLenient(a);
+    if (parsedA.ok && typeof parsedA.value === "string" && parsedA.value === parsedE.value) {
+      return true;
+    }
+    if (a === parsedE.value) {
+      return true;
+    }
+  }
+  if (!/\d\.\d/.test(e)) return false;
+  return tokensEqualWithTolerance(a, e);
+}
+
+// src/server/judge/questionId.ts
+function normalizeLanguage(raw) {
+  if (typeof raw !== "string") return null;
+  const l = raw.trim().toLowerCase();
+  if (l === "javascript" || l === "js" || l === "node" || l === "nodejs") return "nodejs";
+  if (l === "java") return "java";
+  if (l === "cpp" || l === "c++") return "cpp";
+  if (l === "python" || l === "py") return "python";
+  return null;
+}
+
+// src/server/questionContent.ts
+var isFilledObject = (value) => !!value && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length > 0;
+async function loadQuestionContent(problem) {
+  let examples = Array.isArray(problem.examples) ? problem.examples : [];
+  if (examples.length === 0) {
+    const { data, error } = await supabaseServer.from("ProblemExample").select("*").eq("problemId", problem.id).order("displayOrder", { ascending: true });
+    if (error) throw error;
+    examples = (data || []).map((ex, idx) => ({
+      label: `Example ${idx + 1}`,
+      input: ex.input || "",
+      output: ex.expectedOutput || "",
+      explanation: ex.explanation || ""
+    }));
+  }
+  let starterCodes = isFilledObject(problem.starterCodes) ? problem.starterCodes : {};
+  if (!isFilledObject(starterCodes)) {
+    const { data, error } = await supabaseServer.from("ProblemStarterCode").select("*").eq("problemId", problem.id);
+    if (error) throw error;
+    starterCodes = Object.fromEntries((data || []).map((row) => [row.language, String(row.code ?? "")]));
+  }
+  const { data: cases, error: casesErr } = await supabaseServer.from("ProblemTestCase").select("*").eq("problemId", problem.id).order("displayOrder", { ascending: true });
+  if (casesErr) throw casesErr;
+  let testCases = cases || [];
+  if (testCases.length === 0) {
+    const { data: legacy, error: legacyErr } = await supabaseServer.from("TestCase").select("*").eq("problemId", problem.id).order("testIndex", { ascending: true });
+    if (legacyErr) throw legacyErr;
+    testCases = legacy || [];
+  }
+  return { examples, testCases: toTestCaseRows(problem.id, testCases), starterCodes };
+}
+function toTestCaseRows(problemId, testCases) {
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  return testCases.map((tc, idx) => ({
+    id: `ptc-${problemId}-${idx + 1}`,
+    problemId,
+    input: tc.input,
+    expectedOutput: tc.expectedOutput,
+    isHidden: Boolean(tc.isHidden),
+    displayOrder: tc.displayOrder || tc.testIndex || idx + 1,
+    points: typeof tc.points === "number" ? tc.points : 10,
+    explanation: tc.explanation || tc.description || null,
+    createdAt: now,
+    updatedAt: now
+  }));
+}
+async function saveQuestion(input) {
+  const { existing, updates, content, actorId, changeSummary } = input;
+  const next = { ...existing, ...updates };
+  const { data: saved, error: saveErr } = await supabaseServer.rpc("save_question_atomic", {
+    p_id: existing.id,
+    p_slug: next.slug,
+    p_title: next.title,
+    p_difficulty: next.difficulty,
+    p_status: next.status || (next.isActive ? "PUBLISHED" : "DRAFT"),
+    p_is_active: Boolean(next.isActive),
+    p_order: next.order ?? 0,
+    p_learning_unit_id: next.learningUnitId ?? null,
+    p_belt_id: next.beltId ?? null,
+    p_subdivision: next.subdivision ?? null,
+    p_description: next.description ?? "",
+    p_input_format: next.inputFormat ?? "",
+    p_output_format: next.outputFormat ?? "",
+    p_explanation: next.explanation ?? null,
+    p_time_limit_ms: next.timeLimitMs || 2e3,
+    p_memory_limit_mb: next.memoryLimitMb || 256,
+    p_examples: content.examples,
+    p_starter_codes: content.starterCodes,
+    p_test_cases: content.testCases,
+    p_admin_id: actorId,
+    p_change_summary: changeSummary
+  });
+  if (saveErr || !saved?.success) {
+    console.error("[question-save] save_question_atomic failed:", saveErr);
+    throw new Error(
+      `The question was not saved and its existing tests are unchanged. ${saveErr?.message || "Please try again."}`
+    );
+  }
+  const { data: updated, error: updErr } = await supabaseServer.from("Problem").update({ ...updates, examples: content.examples, starterCodes: content.starterCodes }).eq("id", existing.id).select().single();
+  if (updErr) throw updErr;
+  return { updated, version: Number(saved.version) };
+}
+async function contentFromSnapshot(problem, snapshot) {
+  const current = await loadQuestionContent(problem);
+  const hasTests = Array.isArray(snapshot?.testCases) && snapshot.testCases.length > 0;
+  const examples = Array.isArray(snapshot?.examples) ? snapshot.examples.map((ex, idx) => ({
+    label: ex.label || `Example ${idx + 1}`,
+    input: ex.input || "",
+    output: ex.output || ex.expectedOutput || "",
+    explanation: ex.explanation || ""
+  })) : current.examples;
+  return {
+    content: {
+      examples,
+      testCases: hasTests ? toTestCaseRows(problem.id, snapshot.testCases) : current.testCases,
+      starterCodes: isFilledObject(snapshot?.starterCodes) ? snapshot.starterCodes : current.starterCodes
+    },
+    keptCurrentTests: !hasTests && current.testCases.length > 0
+  };
+}
+function toExampleRows(problemId, examples) {
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  return examples.map((ex, idx) => ({
+    id: `pe-${problemId}-${idx + 1}`,
+    problemId,
+    input: ex.input || "",
+    expectedOutput: ex.expectedOutput || ex.output || "",
+    explanation: ex.explanation || null,
+    displayOrder: idx + 1,
+    createdAt: now,
+    updatedAt: now
+  }));
+}
+
 // src/server/questionSorting.ts
 function buildBeltOrderMap(beltsData) {
   const map = /* @__PURE__ */ new Map();
@@ -115892,10 +116073,10 @@ async function handleApproveOrRejectContent(deps, actionType, body, adminId, cli
 }
 
 // src/server/superAdminHandler.ts
-var ipLimiter = new RateLimiter(120, 6e4);
+var ipLimiter2 = new RateLimiter(120, 6e4);
 var userLimiter = new RateLimiter(60, 6e4);
 function resetSuperAdminRateLimitsForTesting() {
-  ipLimiter.reset();
+  ipLimiter2.reset();
   userLimiter.reset();
 }
 var SUPER_ADMIN_EMAIL = "sgjitbros@gmail.com";
@@ -115928,6 +116109,58 @@ async function recordAdminAudit(adminEmail, adminId, action, targetType, targetI
     console.error("[superadmin-audit] Audit log write failure:", err);
   }
 }
+function refuseRoleOverwrite(existing, role, res) {
+  if (existing.email.toLowerCase().trim() === SUPER_ADMIN_EMAIL) {
+    sendJson(res, 403, {
+      success: false,
+      error: "Operation Forbidden",
+      message: "Forbidden: The Super Administrator account cannot be given another role."
+    });
+    return true;
+  }
+  const currentRole = (existing.role || "").toUpperCase();
+  if (currentRole && currentRole !== role) {
+    sendJson(res, 409, {
+      success: false,
+      error: "Account Has Another Role",
+      message: `This email already belongs to a ${currentRole} account. Change its role on the Roles & Permissions page first.`
+    });
+    return true;
+  }
+  return false;
+}
+async function findCampusManager(managerId, res) {
+  const { data: manager, error } = await supabaseServer.from("users").select("id, email, name, role, status, campus_id").eq("id", managerId).maybeSingle();
+  if (error) throw error;
+  if (!manager) {
+    sendJson(res, 404, {
+      success: false,
+      error: "Manager Not Found",
+      message: "Campus manager does not exist."
+    });
+    return null;
+  }
+  if ((manager.email || "").toLowerCase().trim() === SUPER_ADMIN_EMAIL) {
+    sendJson(res, 403, {
+      success: false,
+      error: "Operation Forbidden",
+      message: "Forbidden: Super Administrator account cannot be modified as a Campus Manager."
+    });
+    return null;
+  }
+  return manager;
+}
+async function setCampusManager(campusId, managerId) {
+  const { data: campus, error: campusErr } = await supabaseServer.from("campuses").select("id, manager_id").eq("id", campusId).maybeSingle();
+  if (campusErr) throw campusErr;
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  if (campus?.manager_id && campus.manager_id !== managerId) {
+    const { error } = await supabaseServer.from("users").update({ campus_id: null, "updatedAt": now }).eq("id", campus.manager_id).eq("campus_id", campusId);
+    if (error) throw error;
+  }
+  const { error: linkErr } = await supabaseServer.from("campuses").update({ manager_id: managerId, updated_at: now }).eq("id", campusId);
+  if (linkErr) throw linkErr;
+}
 async function handler(req, res) {
   applyCors(req, res, {
     methods: "GET, POST, PUT, DELETE, OPTIONS",
@@ -115939,7 +116172,7 @@ async function handler(req, res) {
     return;
   }
   const clientIp = getClientIp(req);
-  const ipCheck = ipLimiter.check(clientIp);
+  const ipCheck = ipLimiter2.check(clientIp);
   if (!ipCheck.allowed) {
     res.setHeader("Retry-After", String(ipCheck.retryAfter || 60));
     return sendJson(res, 429, {
@@ -116502,12 +116735,14 @@ async function handleUpdateCampus(body, adminId, clientIp, res) {
   if (typeof body.country === "string") updates.country = body.country.trim() || null;
   if (typeof body.status === "string") updates.status = body.status === "INACTIVE" ? "INACTIVE" : "ACTIVE";
   if ("managerId" in body) {
-    updates.manager_id = typeof body.managerId === "string" && body.managerId !== "NONE" ? body.managerId.trim() : null;
+    updates.manager_id = typeof body.managerId === "string" && body.managerId !== "NONE" ? body.managerId.trim() || null : null;
+    await setCampusManager(campusId, updates.manager_id);
   }
   const { data: updated, error } = await supabaseServer.from("campuses").update(updates).eq("id", campusId).select().single();
   if (error) throw error;
   if ("manager_id" in updates && updates.manager_id) {
-    await supabaseServer.from("users").update({ campus_id: campusId }).eq("id", updates.manager_id);
+    const { error: linkErr } = await supabaseServer.from("users").update({ campus_id: campusId }).eq("id", updates.manager_id);
+    if (linkErr) throw linkErr;
   }
   await recordAdminAudit(
     SUPER_ADMIN_EMAIL,
@@ -116567,10 +116802,6 @@ async function handleAssignCampusManager(body, adminId, clientIp, res) {
       message: "Campus ID is required."
     });
   }
-  const { data: currentCampus } = await supabaseServer.from("campuses").select("id, manager_id").eq("id", campusId).maybeSingle();
-  if (currentCampus?.manager_id && currentCampus.manager_id !== managerId) {
-    await supabaseServer.from("users").update({ campus_id: null, "updatedAt": (/* @__PURE__ */ new Date()).toISOString() }).eq("id", currentCampus.manager_id);
-  }
   let managerName = "Unassigned";
   if (managerId) {
     const { data: mgr } = await supabaseServer.from("users").select("id, name, email, role").eq("id", managerId).maybeSingle();
@@ -116582,8 +116813,10 @@ async function handleAssignCampusManager(body, adminId, clientIp, res) {
       });
     }
     managerName = mgr.name || mgr.email;
-    await supabaseServer.from("users").update({ campus_id: campusId, "updatedAt": (/* @__PURE__ */ new Date()).toISOString() }).eq("id", managerId);
+    const { error: linkErr } = await supabaseServer.from("users").update({ campus_id: campusId, "updatedAt": (/* @__PURE__ */ new Date()).toISOString() }).eq("id", managerId);
+    if (linkErr) throw linkErr;
   }
+  await setCampusManager(campusId, managerId);
   const { data: updated, error } = await supabaseServer.from("campuses").update({ manager_id: managerId, updated_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", campusId).select("id, name, code, manager_id").single();
   if (error) throw error;
   await recordAdminAudit(
@@ -116733,7 +116966,9 @@ async function handleProvisionManager(body, adminId, clientIp, res) {
       message: "Manager full name is required."
     });
   }
-  const { data: existingUser } = await supabaseServer.from("users").select("id, role").eq("email", email).maybeSingle();
+  const { data: existingUser, error: lookupErr } = await supabaseServer.from("users").select("id, email, role").eq("email", email).maybeSingle();
+  if (lookupErr) throw lookupErr;
+  if (existingUser && refuseRoleOverwrite(existingUser, "CAMPUS_MANAGER", res)) return;
   let userId;
   if (existingUser) {
     userId = existingUser.id;
@@ -116757,7 +116992,7 @@ async function handleProvisionManager(body, adminId, clientIp, res) {
     userId = created.id;
   }
   if (campusId) {
-    await supabaseServer.from("campuses").update({ manager_id: userId }).eq("id", campusId);
+    await setCampusManager(campusId, userId);
   }
   let cmProfile;
   try {
@@ -116828,22 +117063,8 @@ async function handleUpdateManager(body, adminId, clientIp, res) {
       message: "Manager ID is required."
     });
   }
-  const { data: targetUser, error: findErr } = await supabaseServer.from("users").select("id, email, name, role, status, campus_id").eq("id", managerId).maybeSingle();
-  if (findErr) throw findErr;
-  if (!targetUser) {
-    return sendJson(res, 404, {
-      success: false,
-      error: "Manager Not Found",
-      message: "Campus manager does not exist."
-    });
-  }
-  if ((targetUser.email || "").toLowerCase().trim() === SUPER_ADMIN_EMAIL) {
-    return sendJson(res, 403, {
-      success: false,
-      error: "Operation Forbidden",
-      message: "Forbidden: Super Administrator account cannot be modified as a Campus Manager."
-    });
-  }
+  const targetUser = await findCampusManager(managerId, res);
+  if (!targetUser) return;
   const name = typeof body.name === "string" ? body.name.trim() : targetUser.name;
   const campusId = "campusId" in body ? typeof body.campusId === "string" && body.campusId !== "NONE" ? body.campusId.trim() : null : targetUser.campus_id;
   const { error: updErr } = await supabaseServer.from("users").update({
@@ -116855,7 +117076,7 @@ async function handleUpdateManager(body, adminId, clientIp, res) {
   if ("campusId" in body && campusId !== targetUser.campus_id) {
     await supabaseServer.from("campuses").update({ manager_id: null, updated_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("manager_id", managerId);
     if (campusId) {
-      await supabaseServer.from("campuses").update({ manager_id: managerId, updated_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", campusId);
+      await setCampusManager(campusId, managerId);
     }
   }
   let cmProfile;
@@ -116974,11 +117195,12 @@ async function handleAssignManagerCampus(body, adminId, clientIp, res) {
       message: "Manager ID is required."
     });
   }
+  if (!await findCampusManager(managerId, res)) return;
   await supabaseServer.from("campuses").update({ manager_id: null, updated_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("manager_id", managerId);
   const { data: user, error: uErr } = await supabaseServer.from("users").update({ campus_id: campusId, "updatedAt": (/* @__PURE__ */ new Date()).toISOString() }).eq("id", managerId).select("id, email, name, role, campus_id").single();
   if (uErr) throw uErr;
   if (campusId) {
-    await supabaseServer.from("campuses").update({ manager_id: managerId, updated_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", campusId);
+    await setCampusManager(campusId, managerId);
   }
   await ensureCampusManagerProfile({
     userId: managerId,
@@ -117014,6 +117236,7 @@ async function handleToggleManagerStatus(body, adminId, clientIp, res) {
       message: "Manager ID is required."
     });
   }
+  if (!await findCampusManager(managerId, res)) return;
   const { data: user, error } = await supabaseServer.from("users").update({ status, "updatedAt": (/* @__PURE__ */ new Date()).toISOString() }).eq("id", managerId).select("id, email, name, status, role").single();
   if (error) throw error;
   await ensureCampusManagerProfile({
@@ -117085,16 +117308,19 @@ async function handleProvisionMentor(body, adminId, clientIp, res) {
     });
   }
   let userId;
-  const { data: existingUser } = await supabaseServer.from("users").select("id").eq("email", email).maybeSingle();
+  const { data: existingUser, error: lookupErr } = await supabaseServer.from("users").select("id, email, role").eq("email", email).maybeSingle();
+  if (lookupErr) throw lookupErr;
+  if (existingUser && refuseRoleOverwrite(existingUser, "MENTOR", res)) return;
   if (existingUser) {
     userId = existingUser.id;
-    await supabaseServer.from("users").update({
+    const { error: updErr } = await supabaseServer.from("users").update({
       name,
       role: "MENTOR",
       status: "ACTIVE",
       campus_id: campusId,
       "updatedAt": (/* @__PURE__ */ new Date()).toISOString()
     }).eq("id", userId);
+    if (updErr) throw updErr;
   } else {
     const { data: created, error: crtErr } = await supabaseServer.from("users").insert({
       email,
@@ -117322,16 +117548,19 @@ async function handleEnrollStudent(body, adminId, clientIp, res) {
     });
   }
   let userId;
-  const { data: existingUser } = await supabaseServer.from("users").select("id, role").eq("email", email).maybeSingle();
+  const { data: existingUser, error: lookupErr } = await supabaseServer.from("users").select("id, email, role").eq("email", email).maybeSingle();
+  if (lookupErr) throw lookupErr;
+  if (existingUser && refuseRoleOverwrite(existingUser, "STUDENT", res)) return;
   if (existingUser) {
     userId = existingUser.id;
-    await supabaseServer.from("users").update({
+    const { error: updErr } = await supabaseServer.from("users").update({
       name,
       role: "STUDENT",
       status: "ACTIVE",
       campus_id: campusId,
       "updatedAt": (/* @__PURE__ */ new Date()).toISOString()
     }).eq("id", userId);
+    if (updErr) throw updErr;
   } else {
     const { data: created, error: crtErr } = await supabaseServer.from("users").insert({
       email,
@@ -117524,7 +117753,8 @@ async function handleDeleteStudent(body, req, adminId, clientIp, res) {
   }
   let authUidToDelete = null;
   if (canonicalUserId) {
-    const { data: userRow } = await supabaseServer.from("users").select('id, name, role, email, "authUid"').eq("id", canonicalUserId).maybeSingle();
+    const { data: userRow, error: userRowErr } = await supabaseServer.from("users").select('id, name, role, email, "authUid"').eq("id", canonicalUserId).maybeSingle();
+    if (userRowErr) throw userRowErr;
     if (userRow) {
       if (userRow.role && userRow.role !== "STUDENT") {
         return sendJson(res, 403, {
@@ -117538,22 +117768,37 @@ async function handleDeleteStudent(body, req, adminId, clientIp, res) {
       studentName = userRow.name || studentName;
     }
   }
-  if (canonicalStudentId) {
-    await supabaseServer.from("mentor_students").delete().eq("student_id", canonicalStudentId);
-  }
-  if (canonicalUserId) {
-    await supabaseServer.from("Submission").delete().eq("userId", canonicalUserId);
-    await supabaseServer.from("UserProgress").delete().eq("userId", canonicalUserId);
-  }
-  if (canonicalStudentId) {
-    await supabaseServer.from("students").delete().eq("id", canonicalStudentId);
-  }
-  if (canonicalUserId) {
-    await supabaseServer.from("users").delete().eq("id", canonicalUserId);
+  const deleteRows = async (table, column, value) => {
+    const { error } = await supabaseServer.from(table).delete().eq(column, value);
+    if (error) throw error;
+  };
+  try {
+    if (canonicalStudentId) await deleteRows("mentor_students", "student_id", canonicalStudentId);
+    if (canonicalUserId) {
+      await deleteRows("Submission", "userId", canonicalUserId);
+      await deleteRows("UserProgress", "userId", canonicalUserId);
+    }
+    if (canonicalStudentId) await deleteRows("students", "id", canonicalStudentId);
+    if (canonicalUserId) await deleteRows("users", "id", canonicalUserId);
+  } catch (deleteErr) {
+    await recordAdminAudit(
+      SUPER_ADMIN_EMAIL,
+      adminId,
+      "DELETE_STUDENT",
+      "STUDENT",
+      canonicalStudentId || canonicalUserId,
+      `${studentName} (${studentEmail})`,
+      { canonicalStudentId, canonicalUserId },
+      "FAILED",
+      formatErrorMessage(deleteErr, "Student deletion failed."),
+      clientIp
+    );
+    throw deleteErr;
   }
   if (authUidToDelete) {
     try {
-      await supabaseServer.auth.admin.deleteUser(authUidToDelete);
+      const { error: authErr } = await supabaseServer.auth.admin.deleteUser(authUidToDelete);
+      if (authErr) console.warn(`[superadmin-delete] Auth deletion note:`, authErr);
     } catch (authErr) {
       console.warn(`[superadmin-delete] Auth deletion note:`, authErr);
     }
@@ -119041,6 +119286,8 @@ async function handleCreateQuestion(body, adminId, clientIp, res) {
     null,
     clientIp
   );
+  invalidateCurriculumCache();
+  invalidateJudgeSuiteCache(slug);
   const visibleCount = ptcRows.filter((c) => !c.isHidden).length;
   const hiddenCount = ptcRows.filter((c) => c.isHidden).length;
   return sendJson(res, 201, {
@@ -119189,61 +119436,34 @@ async function handleUpdateQuestion(body, adminId, clientIp, res) {
   if (typeof body.order === "number" && !isNaN(body.order)) {
     updates.order = body.order;
   }
-  let currentExamples = existing.examples || [];
+  const content = await loadQuestionContent(existing);
   if (Array.isArray(body.examples)) {
-    currentExamples = body.examples.map((ex, idx) => ({
+    content.examples = body.examples.map((ex, idx) => ({
       label: ex.label || `Example ${idx + 1}`,
       input: ex.input || "",
       output: ex.output || ex.expectedOutput || "",
       explanation: ex.explanation || ""
     }));
-    updates.examples = currentExamples;
-    await supabaseServer.from("ProblemExample").delete().eq("problemId", existing.id);
-    const peRows = body.examples.map((ex, idx) => ({
-      id: `pe-${existing.id}-${idx + 1}`,
-      problemId: existing.id,
-      input: ex.input || "",
-      expectedOutput: ex.output || ex.expectedOutput || "",
-      explanation: ex.explanation || null,
-      displayOrder: idx + 1,
-      createdAt: (/* @__PURE__ */ new Date()).toISOString(),
-      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-    }));
-    if (peRows.length > 0) {
-      await supabaseServer.from("ProblemExample").insert(peRows);
-    }
   }
-  let currentTestCases = [];
-  if (Array.isArray(body.testCases) && body.testCases.length > 0) {
-    await supabaseServer.from("ProblemTestCase").delete().eq("problemId", existing.id);
-    await supabaseServer.from("TestCase").delete().eq("problemId", existing.id);
-    const ptcRows = body.testCases.map((tc, idx) => ({
-      id: `ptc-${existing.id}-${idx + 1}`,
-      problemId: existing.id,
-      input: tc.input,
-      expectedOutput: tc.expectedOutput,
-      isHidden: Boolean(tc.isHidden),
-      displayOrder: tc.displayOrder || tc.testIndex || idx + 1,
-      points: typeof tc.points === "number" ? tc.points : 10,
-      explanation: tc.explanation || tc.description || null,
-      createdAt: (/* @__PURE__ */ new Date()).toISOString(),
-      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-    }));
-    await supabaseServer.from("ProblemTestCase").insert(ptcRows);
-    const legacyRows = body.testCases.map((tc, idx) => ({
-      id: `tc-${existing.id}-${idx + 1}`,
-      problemId: existing.id,
-      testIndex: tc.testIndex || tc.displayOrder || idx + 1,
-      input: tc.input,
-      expectedOutput: tc.expectedOutput,
-      explanation: tc.explanation || tc.description || null,
-      isHidden: Boolean(tc.isHidden)
-    }));
-    await supabaseServer.from("TestCase").insert(legacyRows);
-    currentTestCases = ptcRows;
+  const testsChanged = Array.isArray(body.testCases) && body.testCases.length > 0;
+  if (testsChanged) {
+    content.testCases = toTestCaseRows(existing.id, body.testCases);
+  }
+  if (body.starterCodes && typeof body.starterCodes === "object") {
+    content.starterCodes = { ...body.starterCodes };
+  }
+  const changeSummary = typeof body.changeSummary === "string" && body.changeSummary.trim() ? body.changeSummary.trim() : "Updated question details";
+  const { updated, version: nextVer } = await saveQuestion({
+    existing,
+    updates,
+    content,
+    actorId: adminId,
+    changeSummary
+  });
+  if (testsChanged) {
     registerCustomSuite(existing.slug, {
       title: updates.title || existing.title,
-      testCases: ptcRows.map((r) => ({
+      testCases: content.testCases.map((r) => ({
         testIndex: r.displayOrder,
         input: r.input,
         expectedOutput: r.expectedOutput,
@@ -119251,43 +119471,6 @@ async function handleUpdateQuestion(body, adminId, clientIp, res) {
       }))
     });
   }
-  let currentStarterCodes = existing.starterCodes || {};
-  if (body.starterCodes && typeof body.starterCodes === "object") {
-    currentStarterCodes = { ...body.starterCodes };
-    updates.starterCodes = currentStarterCodes;
-    await supabaseServer.from("ProblemStarterCode").delete().eq("problemId", existing.id);
-    const pscRows = Object.entries(body.starterCodes).map(([lang, code]) => ({
-      id: `psc-${existing.id}-${lang}`,
-      problemId: existing.id,
-      language: lang,
-      code: String(code),
-      createdAt: (/* @__PURE__ */ new Date()).toISOString(),
-      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-    }));
-    if (pscRows.length > 0) {
-      await supabaseServer.from("ProblemStarterCode").insert(pscRows);
-    }
-  }
-  const { data: updated, error: updErr } = await supabaseServer.from("Problem").update(updates).eq("id", existing.id).select().single();
-  if (updErr) throw updErr;
-  const { data: revList } = await supabaseServer.from("ProblemRevision").select("version").eq("problemId", existing.id);
-  const maxVer = (revList || []).reduce((max, r) => Math.max(max, r.version || 0), 0);
-  const nextVer = maxVer + 1;
-  const changeSummary = typeof body.changeSummary === "string" && body.changeSummary.trim() ? body.changeSummary.trim() : "Updated question details";
-  await supabaseServer.from("ProblemRevision").insert({
-    id: `rev-${existing.id}-${nextVer}`,
-    problemId: existing.id,
-    version: nextVer,
-    snapshot: {
-      problem: updated,
-      examples: currentExamples,
-      testCases: currentTestCases,
-      starterCodes: currentStarterCodes
-    },
-    changedBy: adminId,
-    changeSummary,
-    createdAt: (/* @__PURE__ */ new Date()).toISOString()
-  });
   await recordAdminAudit(
     SUPER_ADMIN_EMAIL,
     adminId,
@@ -119300,15 +119483,9 @@ async function handleUpdateQuestion(body, adminId, clientIp, res) {
     null,
     clientIp
   );
-  let finalCases = currentTestCases;
-  if (finalCases.length === 0) {
-    const { data: dbCases } = await supabaseServer.from("ProblemTestCase").select("*").eq("problemId", existing.id);
-    finalCases = dbCases || [];
-    if (finalCases.length === 0) {
-      const { data: lCases } = await supabaseServer.from("TestCase").select("*").eq("problemId", existing.id);
-      finalCases = lCases || [];
-    }
-  }
+  invalidateCurriculumCache();
+  invalidateJudgeSuiteCache(existing.slug);
+  const finalCases = content.testCases;
   const visibleCount = finalCases.filter((c) => !c.isHidden).length;
   const hiddenCount = finalCases.filter((c) => c.isHidden).length;
   return sendJson(res, 200, {
@@ -119474,6 +119651,8 @@ async function handleDuplicateQuestion(body, adminId, clientIp, res) {
     null,
     clientIp
   );
+  invalidateCurriculumCache();
+  invalidateJudgeSuiteCache(duplicateSlug);
   return sendJson(res, 201, {
     success: true,
     message: `Question duplicated as "${newTitle}".`,
@@ -119561,6 +119740,8 @@ async function handleToggleQuestionStatus(body, adminId, clientIp, res) {
     null,
     clientIp
   );
+  invalidateCurriculumCache();
+  invalidateJudgeSuiteCache(existing.slug);
   return sendJson(res, 200, {
     success: true,
     message: `Question "${existing.title}" is now ${nextStatus}.`,
@@ -119618,6 +119799,8 @@ async function handleRestoreQuestion(body, adminId, clientIp, res) {
     null,
     clientIp
   );
+  invalidateCurriculumCache();
+  invalidateJudgeSuiteCache(existing.slug);
   return sendJson(res, 200, {
     success: true,
     message: `Question "${existing.title}" has been restored to draft.`,
@@ -119657,6 +119840,8 @@ async function handleDeleteQuestion(body, req, adminId, clientIp, res) {
   const { error: delErr } = await supabaseServer.from("Problem").delete().eq("id", existing.id);
   if (delErr) throw delErr;
   unregisterCustomSuite(existing.slug);
+  invalidateJudgeSuiteCache(existing.slug);
+  invalidateCurriculumCache();
   await recordAdminAudit(
     SUPER_ADMIN_EMAIL,
     adminId,
@@ -119939,9 +120124,7 @@ async function handleRestoreQuestionRevision(body, adminId, clientIp, res) {
   }
   const snapshot = targetRevision.snapshot || {};
   const snapProb = snapshot.problem || {};
-  const snapExamples = Array.isArray(snapshot.examples) ? snapshot.examples : [];
-  const snapCases = Array.isArray(snapshot.testCases) ? snapshot.testCases : [];
-  const snapStarterCodes = snapshot.starterCodes || {};
+  const { content, keptCurrentTests } = await contentFromSnapshot(question, snapshot);
   const restoredUpdates = {
     title: snapProb.title || question.title,
     difficulty: snapProb.difficulty || question.difficulty,
@@ -119952,52 +120135,20 @@ async function handleRestoreQuestionRevision(body, adminId, clientIp, res) {
     explanation: snapProb.explanation || question.explanation,
     timeLimitMs: snapProb.timeLimitMs || question.timeLimitMs || 2e3,
     memoryLimitMb: snapProb.memoryLimitMb || question.memoryLimitMb || 256,
-    examples: snapProb.examples || question.examples,
-    starterCodes: snapStarterCodes,
     updatedBy: adminId,
     updatedAt: (/* @__PURE__ */ new Date()).toISOString()
   };
-  const { data: updatedProb, error: probUpdErr } = await supabaseServer.from("Problem").update(restoredUpdates).eq("id", question.id).select().single();
-  if (probUpdErr) throw probUpdErr;
-  await supabaseServer.from("ProblemExample").delete().eq("problemId", question.id);
-  const peRows = snapExamples.map((ex, idx) => ({
-    id: `pe-${question.id}-${idx + 1}`,
-    problemId: question.id,
-    input: ex.input || "",
-    expectedOutput: ex.expectedOutput || ex.output || "",
-    explanation: ex.explanation || null,
-    displayOrder: ex.displayOrder || idx + 1,
-    createdAt: (/* @__PURE__ */ new Date()).toISOString(),
-    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-  }));
-  if (peRows.length > 0) {
-    await supabaseServer.from("ProblemExample").insert(peRows);
-  }
-  await supabaseServer.from("ProblemTestCase").delete().eq("problemId", question.id);
-  await supabaseServer.from("TestCase").delete().eq("problemId", question.id);
-  const ptcRows = snapCases.map((tc, idx) => ({
-    id: `ptc-${question.id}-${idx + 1}`,
-    problemId: question.id,
-    input: tc.input,
-    expectedOutput: tc.expectedOutput,
-    isHidden: Boolean(tc.isHidden),
-    displayOrder: tc.displayOrder || tc.testIndex || idx + 1,
-    points: tc.points ?? 10,
-    explanation: tc.explanation || tc.description || null,
-    createdAt: (/* @__PURE__ */ new Date()).toISOString(),
-    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-  }));
-  await supabaseServer.from("ProblemTestCase").insert(ptcRows);
-  const legacyTcRows = snapCases.map((tc, idx) => ({
-    id: `tc-${question.id}-${idx + 1}`,
-    problemId: question.id,
-    testIndex: tc.testIndex || tc.displayOrder || idx + 1,
-    input: tc.input,
-    expectedOutput: tc.expectedOutput,
-    explanation: tc.explanation || tc.description || null,
-    isHidden: Boolean(tc.isHidden)
-  }));
-  await supabaseServer.from("TestCase").insert(legacyTcRows);
+  const { updated: updatedProb, version: nextVer } = await saveQuestion({
+    existing: question,
+    updates: restoredUpdates,
+    content,
+    actorId: adminId,
+    changeSummary: `Restored from revision v${targetRevision.version}`
+  });
+  const peRows = toExampleRows(question.id, content.examples);
+  const ptcRows = content.testCases;
+  invalidateCurriculumCache();
+  invalidateJudgeSuiteCache(question.slug);
   registerCustomSuite(question.slug, {
     title: restoredUpdates.title,
     testCases: ptcRows.map((r) => ({
@@ -120006,34 +120157,6 @@ async function handleRestoreQuestionRevision(body, adminId, clientIp, res) {
       expectedOutput: r.expectedOutput,
       isHidden: r.isHidden
     }))
-  });
-  await supabaseServer.from("ProblemStarterCode").delete().eq("problemId", question.id);
-  const pscRows = Object.entries(snapStarterCodes).map(([lang, code]) => ({
-    id: `psc-${question.id}-${lang}`,
-    problemId: question.id,
-    language: lang,
-    code: String(code),
-    createdAt: (/* @__PURE__ */ new Date()).toISOString(),
-    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-  }));
-  if (pscRows.length > 0) {
-    await supabaseServer.from("ProblemStarterCode").insert(pscRows);
-  }
-  const maxVer = (revList || []).reduce((max, r) => Math.max(max, r.version || 0), 0);
-  const nextVer = maxVer + 1;
-  await supabaseServer.from("ProblemRevision").insert({
-    id: `rev-${question.id}-${nextVer}`,
-    problemId: question.id,
-    version: nextVer,
-    snapshot: {
-      problem: updatedProb,
-      examples: peRows,
-      testCases: ptcRows,
-      starterCodes: snapStarterCodes
-    },
-    changedBy: adminId,
-    changeSummary: `Restored from revision v${targetRevision.version}`,
-    createdAt: (/* @__PURE__ */ new Date()).toISOString()
   });
   await recordAdminAudit(
     SUPER_ADMIN_EMAIL,
@@ -120049,12 +120172,12 @@ async function handleRestoreQuestionRevision(body, adminId, clientIp, res) {
   );
   return sendJson(res, 200, {
     success: true,
-    message: `Question "${question.title}" successfully restored from revision v${targetRevision.version}.`,
+    message: `Question "${question.title}" successfully restored from revision v${targetRevision.version}.${keptCurrentTests ? " That revision has no saved tests, so the current tests were kept." : ""}`,
     data: {
       ...updatedProb,
       examples: peRows,
       testCases: ptcRows,
-      starterCodes: snapStarterCodes,
+      starterCodes: content.starterCodes,
       restoredFromVersion: targetRevision.version,
       currentVersion: nextVer
     }
@@ -120779,7 +120902,7 @@ async function handleToggleLearningUnitStatus(body, adminId, clientIp, res) {
 async function handleListBelts(res) {
   const [beltsRes, problemsRes] = await Promise.all([
     supabaseServer.from("Belt").select("*").order("order", { ascending: true }),
-    supabaseServer.from("Problem").select("id, beltId, isActive, slug, status, approvalStatus")
+    supabaseServer.from("Problem").select("id, beltId, learningUnitId, isActive, slug, status, approvalStatus")
   ]);
   let rawBelts = beltsRes.data || [];
   if (rawBelts.length === 0) {
@@ -120793,11 +120916,11 @@ async function handleListBelts(res) {
       createdAt: (/* @__PURE__ */ new Date("2026-09-01T00:00:00.000Z")).toISOString()
     }));
   }
-  const allProblems = problemsRes.data || [];
+  const allProblems = (problemsRes.data || []).filter((p2) => !p2.learningUnitId && Boolean(p2.beltId));
   const belts = rawBelts.map((b2) => {
     const bOrder = b2.order;
     const beltProbs = allProblems.filter(
-      (p2) => p2.beltId === b2.id || p2.beltId === `mock-belt-${bOrder}` || p2.slug && p2.slug.startsWith(`belt-${bOrder}-`)
+      (p2) => p2.beltId === b2.id || p2.beltId === `mock-belt-${bOrder}`
     );
     let beltPub = 0;
     let beltDraft = 0;
@@ -120886,6 +121009,7 @@ async function handleUpdateBelt(body, adminId, clientIp, res) {
     null,
     clientIp
   );
+  invalidateCurriculumCache();
   return sendJson(res, 200, {
     success: true,
     message: "Belt updated successfully.",

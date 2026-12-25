@@ -13,6 +13,7 @@ const API_ROUTES: Array<{ match: (url: string) => boolean; module: string }> = [
   { match: (u) => u.startsWith('/api/integrations/teamsync'), module: '/src/server/teamSyncHandler.ts' },
   { match: (u) => u.startsWith('/api/submit'), module: '/src/server/submitHandler.ts' },
   { match: (u) => u.startsWith('/api/execute'), module: '/src/server/apiHandler.ts' },
+  { match: (u) => u.startsWith('/api/curriculum'), module: '/src/server/curriculumHandler.ts' },
 ]
 
 /**

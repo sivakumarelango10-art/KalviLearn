@@ -149,6 +149,15 @@ export async function executeQuestion(req: ExecuteRequest): Promise<ExecuteRespo
     )
   }
   if (!suite) {
+    if ('error' in resolved && resolved.error === 'db_unavailable') {
+      return failure(
+        'SYSTEM_ERROR',
+        'Database Unavailable',
+        'The judge database is temporarily unavailable. Please retry shortly.',
+        total,
+        base
+      )
+    }
     const ambiguous = 'error' in resolved && resolved.error === 'ambiguous'
     return failure(
       'SYSTEM_ERROR',
@@ -160,12 +169,12 @@ export async function executeQuestion(req: ExecuteRequest): Promise<ExecuteRespo
       base
     )
   }
-  if (suite.source === 'practice') {
+  if (suite.source === 'practice' && !suite.fromDatabase) {
     if (suite.testCases.length !== 10 || suite.visibleCount !== 3 || suite.hiddenCount !== 7) {
       console.error(`[judge] invalid suite ${suite.questionId}: ${suite.visibleCount} visible / ${suite.hiddenCount} hidden`)
       return failure('SYSTEM_ERROR', 'Invalid Question Configuration', 'This question is misconfigured on the server.', total, base)
     }
-  } else if (suite.source === 'custom') {
+  } else if (suite.source === 'custom' || suite.fromDatabase) {
     if (suite.testCases.length < 1) {
       console.error(`[judge] invalid suite ${suite.questionId}: custom question has no test cases`)
       return failure('SYSTEM_ERROR', 'Invalid Question Configuration', 'This question has no test cases configured on the server.', total, base)

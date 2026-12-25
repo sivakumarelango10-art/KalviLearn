@@ -176,6 +176,8 @@ await test('A successful lookup without a match is still "not registered"', asyn
 })
 
 console.log('\n--- 3. Credit when the same code is submitted again ---')
+const jwtPart = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url')
+const STUDENT_JWT = `${jwtPart({ alg: 'HS256', typ: 'JWT' })}.${jwtPart({ sub: 'auth-1' })}.signature`
 const submissions: any[] = []
 const progress: any[] = []
 let progressWriteFails = false
@@ -190,7 +192,7 @@ let progressWriteFails = false
   let update: any
   const run = async (): Promise<any> => {
     if (table === 'users') return { data: { id: 'u1', email: 's@kalvilearn.test', name: 'S', role: 'STUDENT', status: 'ACTIVE' }, error: null }
-    if (table === 'Problem') return { data: { id: 'p1' }, error: null }
+    if (table === 'Problem') return { data: { id: 'p1', slug: 'belt-1-q1-arithmetic-check-v1', beltId: 'belt-1', learningUnitId: null }, error: null }
     const rows = table === 'Submission' ? submissions : table === 'UserProgress' ? progress : []
     if ((insert || update) && table === 'UserProgress' && progressWriteFails) return { data: null, error: { code: '08006' } }
     if (insert) {
@@ -220,7 +222,7 @@ let progressWriteFails = false
 }
 const submit = async () => {
   const code = "const [a, b, c] = require('fs').readFileSync(0, 'utf8').trim().split(/\\s+/).map(Number)\nconsole.log((a + b) * c - b)"
-  const res = await call(submitHandler, '/api/submit', 'student-token', {
+  const res = await call(submitHandler, '/api/submit', STUDENT_JWT, {
     questionSlug: 'belt-1-q1-arithmetic-check-v1',
     language: 'nodejs',
     code,

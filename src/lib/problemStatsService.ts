@@ -83,6 +83,9 @@ export function getCanonicalPracticeProblem(slugOrId: string) {
 const userStatsCache = new Map<string, { stats: ProblemStats; timestamp: number }>()
 const USER_STATS_TTL_MS = 5 * 1000 // 5 seconds (invalidated immediately on updates)
 
+let cachedDbProblemCount: { count: number; timestamp: number } | null = null
+const DB_COUNT_CACHE_TTL_MS = 30 * 1000 // 30 seconds
+
 // Register with cache registry to guarantee clear on logout and account switch
 registerCacheClearer(() => {
   clearProblemStatsCache()
@@ -93,14 +96,42 @@ registerCacheClearer(() => {
  */
 export function clearProblemStatsCache(): void {
   userStatsCache.clear()
+  cachedDbProblemCount = null
 }
 
 /**
- * Fetches the authoritative total problem count directly from the local catalog.
- * Does NOT query the remote database for Problem.isActive, guaranteeing seamless operation
- * even if merged before the database migration is applied.
+ * Fetches authoritative total problem count.
+ * Queries Supabase Problem table for active, published, and approved questions with a 30s cache.
+ * Gracefully falls back to the authoritative local catalog if the database is offline or unmigrated.
  */
-export async function fetchTotalProblemCount(_forceRefresh = false): Promise<number> {
+export async function fetchTotalProblemCount(forceRefresh = false): Promise<number> {
+  if (!forceRefresh && cachedDbProblemCount && Date.now() - cachedDbProblemCount.timestamp < DB_COUNT_CACHE_TTL_MS) {
+    return cachedDbProblemCount.count
+  }
+
+  try {
+    const archiveEnabled = isPracticeArchiveEnabled()
+    let query = supabase
+      .from('Problem')
+      .select('id', { count: 'exact', head: true })
+      .is('learningUnitId', null)
+      .not('beltId', 'is', null)
+      .or('status.eq.PUBLISHED,status.is.null')
+      .or('approvalStatus.eq.APPROVED,approvalStatus.is.null')
+
+    if (archiveEnabled) {
+      query = query.eq('isActive', true)
+    }
+
+    const { count, error } = await query
+    if (!error && typeof count === 'number' && count > 0) {
+      cachedDbProblemCount = { count, timestamp: Date.now() }
+      return count
+    }
+  } catch {
+    // Graceful fallback to local catalog count
+  }
+
   return getActiveProblemsCount()
 }
 

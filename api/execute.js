@@ -154397,6 +154397,9 @@ var RateLimiter = class {
 var IS_STRICT_PRODUCTION = process.env.VERCEL_ENV === "production" || process.env.NODE_ENV === "production" && !process.env.VERCEL_ENV;
 var supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || (IS_STRICT_PRODUCTION ? "" : "https://iavxnhwbgoarnexmyxpn.supabase.co");
 var serverSecretKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+function hasPrivilegedServerKey() {
+  return Boolean(serverSecretKey && serverSecretKey.trim());
+}
 var supabaseAnonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY || "sb_publishable_UFx1PWpHPXwzyVLhO4DMmQ_0CG9_h40";
 var CONFIG_ERROR = IS_STRICT_PRODUCTION && (!supabaseUrl || !serverSecretKey) ? `Server misconfigured: missing ${[!supabaseUrl && "SUPABASE_URL", !serverSecretKey && "SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY)"].filter(Boolean).join(" and ")} in the deployment environment.` : null;
 if (CONFIG_ERROR) console.error(`[auth] ${CONFIG_ERROR} Every authenticated request will be refused until it is set.`);
@@ -154521,6 +154524,30 @@ async function authenticateFeedbackRequest(authHeader) {
       };
     }
   }
+  const jwtParts = token.split(".");
+  if (jwtParts.length !== 3 || !jwtParts[0] || !jwtParts[1] || !jwtParts[2]) {
+    return {
+      authenticated: false,
+      statusCode: 401,
+      error: "Invalid or malformed authentication token format."
+    };
+  }
+  try {
+    const header = JSON.parse(Buffer.from(jwtParts[0], "base64url").toString("utf8"));
+    if (header && (header.alg === "none" || !header.alg)) {
+      return {
+        authenticated: false,
+        statusCode: 401,
+        error: "Unsigned authentication tokens are strictly forbidden."
+      };
+    }
+  } catch {
+    return {
+      authenticated: false,
+      statusCode: 401,
+      error: "Invalid authentication token header encoding."
+    };
+  }
   if (CONFIG_ERROR) {
     return {
       authenticated: false,
@@ -154619,6 +154646,30 @@ async function authenticateFeedbackRequest(authHeader) {
   }
 }
 
+// src/lib/featureFlags.ts
+var practiceArchiveEnabledOverride = null;
+function isPracticeArchiveEnabled() {
+  if (practiceArchiveEnabledOverride !== null) {
+    return practiceArchiveEnabledOverride;
+  }
+  if (typeof process !== "undefined" && process.env) {
+    if (process.env.PRACTICE_ARCHIVE_ENABLED !== void 0) {
+      return process.env.PRACTICE_ARCHIVE_ENABLED === "true";
+    }
+    if (process.env.VITE_PRACTICE_ARCHIVE_ENABLED !== void 0) {
+      return process.env.VITE_PRACTICE_ARCHIVE_ENABLED === "true";
+    }
+  }
+  if (typeof import.meta !== "undefined" && import.meta.env) {
+    const viteVal = import.meta.env.VITE_PRACTICE_ARCHIVE_ENABLED || import.meta.env.PRACTICE_ARCHIVE_ENABLED;
+    if (viteVal !== void 0) {
+      return viteVal === "true" || viteVal === true;
+    }
+  }
+  return false;
+}
+var PRACTICE_ARCHIVE_ENABLED = isPracticeArchiveEnabled();
+
 // src/server/judge/testRepository.ts
 var practiceBank = serverTestCases || serverTestCases_default || serverTestCases_exports;
 var codingBank = codingTestCases;
@@ -154651,6 +154702,8 @@ function toSuite(source, key, raw) {
 function has(source, key) {
   return Object.prototype.hasOwnProperty.call(BANKS[source], key);
 }
+var judgeSuiteCache = /* @__PURE__ */ new Map();
+var JUDGE_CACHE_TTL_MS = 60 * 1e3;
 function resolveQuestion(identifier) {
   const id = (identifier || "").trim();
   if (customBank[id]) {
@@ -154730,26 +154783,53 @@ function resolveQuestion(identifier) {
   }
   return { error: "not_found" };
 }
+function isOpenToStudents(problem) {
+  if (problem.isActive !== false && (!problem.status || problem.status === "PUBLISHED")) return true;
+  const isArchivedDuplicate = Boolean(problem.canonicalProblemId) && (!problem.status || problem.status === "ARCHIVED" || problem.status === "PUBLISHED");
+  return isArchivedDuplicate && !isPracticeArchiveEnabled() && has("practice", problem.slug);
+}
 async function resolveQuestionAsync(identifier) {
-  const memoryResult = resolveQuestion(identifier);
-  if ("suite" in memoryResult) {
-    return memoryResult;
-  }
   const id = (identifier || "").trim();
-  const targetSlug = id.startsWith("custom:") ? id.slice("custom:".length) : id;
+  if (/^(learn:|coding:|coding-)/.test(id)) {
+    const builtIn = resolveQuestion(id);
+    if ("suite" in builtIn && (builtIn.suite.source === "learn" || builtIn.suite.source === "coding")) return builtIn;
+  }
+  const targetSlug = id.startsWith("custom:") ? id.slice("custom:".length) : id.startsWith("practice:") ? id.slice("practice:".length) : id;
+  const cached = judgeSuiteCache.get(targetSlug) || judgeSuiteCache.get(id);
+  if (cached && Date.now() - cached.timestamp < JUDGE_CACHE_TTL_MS) {
+    return { suite: cached.suite };
+  }
+  if (!hasPrivilegedServerKey() && !supabaseServer?.__isMocked) {
+    return resolveQuestion(identifier);
+  }
   try {
     let problem = null;
-    const { data: bySlug } = await supabaseServer.from("Problem").select("id, slug, title, isActive, status").eq("slug", targetSlug).maybeSingle();
+    const { data: bySlug, error: slugErr } = await supabaseServer.from("Problem").select("id, slug, title, isActive, status, approvalStatus, canonicalProblemId, timeLimitMs, memoryLimitMb").eq("slug", targetSlug).maybeSingle();
+    if (slugErr) {
+      console.warn(`[testRepository] Error querying Problem by slug "${targetSlug}":`, slugErr.message);
+      return { error: "db_unavailable" };
+    }
     if (bySlug) {
       problem = bySlug;
     } else {
-      const { data: byId } = await supabaseServer.from("Problem").select("id, slug, title, isActive, status").eq("id", targetSlug).maybeSingle();
+      const { data: byId, error: idErr } = await supabaseServer.from("Problem").select("id, slug, title, isActive, status, approvalStatus, canonicalProblemId, timeLimitMs, memoryLimitMb").eq("id", targetSlug).maybeSingle();
+      if (idErr) {
+        console.warn(`[testRepository] Error querying Problem by id "${targetSlug}":`, idErr.message);
+        return { error: "db_unavailable" };
+      }
       problem = byId;
     }
-    if (problem && problem.isActive !== false && (!problem.status || problem.status === "PUBLISHED")) {
-      let testCases = null;
+    if (problem) {
+      if (!isOpenToStudents(problem)) {
+        return { error: "not_found" };
+      }
       const { data: ptcCases, error: ptcErr } = await supabaseServer.from("ProblemTestCase").select("displayOrder, input, expectedOutput, isHidden").eq("problemId", problem.id).order("displayOrder", { ascending: true });
-      if (!ptcErr && ptcCases && ptcCases.length > 0) {
+      if (ptcErr) {
+        console.warn(`[testRepository] Error querying ProblemTestCase for "${problem.id}":`, ptcErr.message);
+        return { error: "db_unavailable" };
+      }
+      let testCases = null;
+      if (ptcCases && ptcCases.length > 0) {
         testCases = ptcCases.map((tc, i) => ({
           testIndex: tc.displayOrder ?? i + 1,
           input: tc.input,
@@ -154758,7 +154838,11 @@ async function resolveQuestionAsync(identifier) {
         }));
       } else {
         const { data: legacyCases, error: tcErr } = await supabaseServer.from("TestCase").select("testIndex, input, expectedOutput, isHidden").eq("problemId", problem.id).order("testIndex", { ascending: true });
-        if (!tcErr && legacyCases && legacyCases.length > 0) {
+        if (tcErr) {
+          console.warn(`[testRepository] Error querying legacy TestCase for "${problem.id}":`, tcErr.message);
+          return { error: "db_unavailable" };
+        }
+        if (legacyCases && legacyCases.length > 0) {
           testCases = legacyCases.map((tc, i) => ({
             testIndex: tc.testIndex ?? i + 1,
             input: tc.input,
@@ -154772,14 +154856,18 @@ async function resolveQuestionAsync(identifier) {
           title: problem.title,
           testCases
         };
-        customBank[problem.slug] = rawSuite;
-        return { suite: toSuite("custom", problem.slug, rawSuite) };
+        const suite = { ...toSuite("practice", problem.slug, rawSuite), fromDatabase: true };
+        judgeSuiteCache.set(problem.slug, { suite, timestamp: Date.now() });
+        judgeSuiteCache.set(problem.id, { suite, timestamp: Date.now() });
+        return { suite };
       }
+      return resolveQuestion(problem.slug);
     }
   } catch (err) {
-    console.warn(`[testRepository] Failed to query database for question "${identifier}":`, err);
+    console.warn(`[testRepository] Exception querying database for question "${identifier}":`, err);
+    return { error: "db_unavailable" };
   }
-  return memoryResult;
+  return resolveQuestion(identifier);
 }
 
 // src/server/judge/learnQuestionLanguages.json
@@ -158606,6 +158694,15 @@ async function executeQuestion(req) {
     );
   }
   if (!suite) {
+    if ("error" in resolved && resolved.error === "db_unavailable") {
+      return failure(
+        "SYSTEM_ERROR",
+        "Database Unavailable",
+        "The judge database is temporarily unavailable. Please retry shortly.",
+        total,
+        base
+      );
+    }
     const ambiguous = "error" in resolved && resolved.error === "ambiguous";
     return failure(
       "SYSTEM_ERROR",
@@ -158615,12 +158712,12 @@ async function executeQuestion(req) {
       base
     );
   }
-  if (suite.source === "practice") {
+  if (suite.source === "practice" && !suite.fromDatabase) {
     if (suite.testCases.length !== 10 || suite.visibleCount !== 3 || suite.hiddenCount !== 7) {
       console.error(`[judge] invalid suite ${suite.questionId}: ${suite.visibleCount} visible / ${suite.hiddenCount} hidden`);
       return failure("SYSTEM_ERROR", "Invalid Question Configuration", "This question is misconfigured on the server.", total, base);
     }
-  } else if (suite.source === "custom") {
+  } else if (suite.source === "custom" || suite.fromDatabase) {
     if (suite.testCases.length < 1) {
       console.error(`[judge] invalid suite ${suite.questionId}: custom question has no test cases`);
       return failure("SYSTEM_ERROR", "Invalid Question Configuration", "This question has no test cases configured on the server.", total, base);

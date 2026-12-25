@@ -27968,6 +27968,30 @@ async function authenticateFeedbackRequest(authHeader) {
       };
     }
   }
+  const jwtParts = token.split(".");
+  if (jwtParts.length !== 3 || !jwtParts[0] || !jwtParts[1] || !jwtParts[2]) {
+    return {
+      authenticated: false,
+      statusCode: 401,
+      error: "Invalid or malformed authentication token format."
+    };
+  }
+  try {
+    const header = JSON.parse(Buffer.from(jwtParts[0], "base64url").toString("utf8"));
+    if (header && (header.alg === "none" || !header.alg)) {
+      return {
+        authenticated: false,
+        statusCode: 401,
+        error: "Unsigned authentication tokens are strictly forbidden."
+      };
+    }
+  } catch {
+    return {
+      authenticated: false,
+      statusCode: 401,
+      error: "Invalid authentication token header encoding."
+    };
+  }
   if (CONFIG_ERROR) {
     return {
       authenticated: false,
@@ -70777,6 +70801,30 @@ for (const [topicId, questions] of Object.entries(HIDDEN_BY_TOPIC)) {
   }
 }
 
+// src/lib/featureFlags.ts
+var practiceArchiveEnabledOverride = null;
+function isPracticeArchiveEnabled() {
+  if (practiceArchiveEnabledOverride !== null) {
+    return practiceArchiveEnabledOverride;
+  }
+  if (typeof process !== "undefined" && process.env) {
+    if (process.env.PRACTICE_ARCHIVE_ENABLED !== void 0) {
+      return process.env.PRACTICE_ARCHIVE_ENABLED === "true";
+    }
+    if (process.env.VITE_PRACTICE_ARCHIVE_ENABLED !== void 0) {
+      return process.env.VITE_PRACTICE_ARCHIVE_ENABLED === "true";
+    }
+  }
+  if (typeof import.meta !== "undefined" && import.meta.env) {
+    const viteVal = import.meta.env.VITE_PRACTICE_ARCHIVE_ENABLED || import.meta.env.PRACTICE_ARCHIVE_ENABLED;
+    if (viteVal !== void 0) {
+      return viteVal === "true" || viteVal === true;
+    }
+  }
+  return false;
+}
+var PRACTICE_ARCHIVE_ENABLED = isPracticeArchiveEnabled();
+
 // src/server/judge/testRepository.ts
 var customBank = {};
 function registerCustomSuite(slug, suite) {
@@ -70784,6 +70832,139 @@ function registerCustomSuite(slug, suite) {
 }
 function unregisterCustomSuite(slug) {
   delete customBank[slug];
+}
+var judgeSuiteCache = /* @__PURE__ */ new Map();
+var JUDGE_CACHE_TTL_MS = 60 * 1e3;
+function invalidateJudgeSuiteCache(slugOrId) {
+  if (slugOrId) {
+    const raw = slugOrId.trim();
+    judgeSuiteCache.delete(raw);
+    const normalized = raw.startsWith("practice:") ? raw.slice("practice:".length) : raw.startsWith("coding:") ? raw.slice("coding:".length) : raw;
+    judgeSuiteCache.delete(normalized);
+  } else {
+    judgeSuiteCache.clear();
+  }
+}
+
+// src/server/curriculumHandler.ts
+var ipLimiter = new RateLimiter(180, 6e4);
+var cacheMap = /* @__PURE__ */ new Map();
+var CACHE_TTL_MS = 60 * 1e3;
+function invalidateCurriculumCache() {
+  cacheMap.clear();
+}
+
+// src/server/questionContent.ts
+var isFilledObject = (value) => !!value && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length > 0;
+async function loadQuestionContent(problem) {
+  let examples = Array.isArray(problem.examples) ? problem.examples : [];
+  if (examples.length === 0) {
+    const { data, error } = await supabaseServer.from("ProblemExample").select("*").eq("problemId", problem.id).order("displayOrder", { ascending: true });
+    if (error) throw error;
+    examples = (data || []).map((ex, idx) => ({
+      label: `Example ${idx + 1}`,
+      input: ex.input || "",
+      output: ex.expectedOutput || "",
+      explanation: ex.explanation || ""
+    }));
+  }
+  let starterCodes = isFilledObject(problem.starterCodes) ? problem.starterCodes : {};
+  if (!isFilledObject(starterCodes)) {
+    const { data, error } = await supabaseServer.from("ProblemStarterCode").select("*").eq("problemId", problem.id);
+    if (error) throw error;
+    starterCodes = Object.fromEntries((data || []).map((row) => [row.language, String(row.code ?? "")]));
+  }
+  const { data: cases, error: casesErr } = await supabaseServer.from("ProblemTestCase").select("*").eq("problemId", problem.id).order("displayOrder", { ascending: true });
+  if (casesErr) throw casesErr;
+  let testCases = cases || [];
+  if (testCases.length === 0) {
+    const { data: legacy, error: legacyErr } = await supabaseServer.from("TestCase").select("*").eq("problemId", problem.id).order("testIndex", { ascending: true });
+    if (legacyErr) throw legacyErr;
+    testCases = legacy || [];
+  }
+  return { examples, testCases: toTestCaseRows(problem.id, testCases), starterCodes };
+}
+function toTestCaseRows(problemId, testCases) {
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  return testCases.map((tc, idx) => ({
+    id: `ptc-${problemId}-${idx + 1}`,
+    problemId,
+    input: tc.input,
+    expectedOutput: tc.expectedOutput,
+    isHidden: Boolean(tc.isHidden),
+    displayOrder: tc.displayOrder || tc.testIndex || idx + 1,
+    points: typeof tc.points === "number" ? tc.points : 10,
+    explanation: tc.explanation || tc.description || null,
+    createdAt: now,
+    updatedAt: now
+  }));
+}
+async function saveQuestion(input) {
+  const { existing, updates, content, actorId, changeSummary } = input;
+  const next = { ...existing, ...updates };
+  const { data: saved, error: saveErr } = await supabaseServer.rpc("save_question_atomic", {
+    p_id: existing.id,
+    p_slug: next.slug,
+    p_title: next.title,
+    p_difficulty: next.difficulty,
+    p_status: next.status || (next.isActive ? "PUBLISHED" : "DRAFT"),
+    p_is_active: Boolean(next.isActive),
+    p_order: next.order ?? 0,
+    p_learning_unit_id: next.learningUnitId ?? null,
+    p_belt_id: next.beltId ?? null,
+    p_subdivision: next.subdivision ?? null,
+    p_description: next.description ?? "",
+    p_input_format: next.inputFormat ?? "",
+    p_output_format: next.outputFormat ?? "",
+    p_explanation: next.explanation ?? null,
+    p_time_limit_ms: next.timeLimitMs || 2e3,
+    p_memory_limit_mb: next.memoryLimitMb || 256,
+    p_examples: content.examples,
+    p_starter_codes: content.starterCodes,
+    p_test_cases: content.testCases,
+    p_admin_id: actorId,
+    p_change_summary: changeSummary
+  });
+  if (saveErr || !saved?.success) {
+    console.error("[question-save] save_question_atomic failed:", saveErr);
+    throw new Error(
+      `The question was not saved and its existing tests are unchanged. ${saveErr?.message || "Please try again."}`
+    );
+  }
+  const { data: updated, error: updErr } = await supabaseServer.from("Problem").update({ ...updates, examples: content.examples, starterCodes: content.starterCodes }).eq("id", existing.id).select().single();
+  if (updErr) throw updErr;
+  return { updated, version: Number(saved.version) };
+}
+async function contentFromSnapshot(problem, snapshot) {
+  const current = await loadQuestionContent(problem);
+  const hasTests = Array.isArray(snapshot?.testCases) && snapshot.testCases.length > 0;
+  const examples = Array.isArray(snapshot?.examples) ? snapshot.examples.map((ex, idx) => ({
+    label: ex.label || `Example ${idx + 1}`,
+    input: ex.input || "",
+    output: ex.output || ex.expectedOutput || "",
+    explanation: ex.explanation || ""
+  })) : current.examples;
+  return {
+    content: {
+      examples,
+      testCases: hasTests ? toTestCaseRows(problem.id, snapshot.testCases) : current.testCases,
+      starterCodes: isFilledObject(snapshot?.starterCodes) ? snapshot.starterCodes : current.starterCodes
+    },
+    keptCurrentTests: !hasTests && current.testCases.length > 0
+  };
+}
+function toExampleRows(problemId, examples) {
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  return examples.map((ex, idx) => ({
+    id: `pe-${problemId}-${idx + 1}`,
+    problemId,
+    input: ex.input || "",
+    expectedOutput: ex.expectedOutput || ex.output || "",
+    explanation: ex.explanation || null,
+    displayOrder: idx + 1,
+    createdAt: now,
+    updatedAt: now
+  }));
 }
 
 // src/server/sandboxHost.ts
@@ -71829,10 +72010,10 @@ var ALLOWED_CONTENT_ACTIONS = /* @__PURE__ */ new Set([
   "restore_question_revision",
   "list_my_revisions"
 ]);
-var ipLimiter = new RateLimiter(120, 6e4);
+var ipLimiter2 = new RateLimiter(120, 6e4);
 var userLimiter = new RateLimiter(60, 6e4);
 function resetContentManagerRateLimitsForTesting() {
-  ipLimiter.reset();
+  ipLimiter2.reset();
   userLimiter.reset();
 }
 function sendJson(res, statusCode, payload) {
@@ -71905,7 +72086,7 @@ async function handler(req, res) {
     return;
   }
   const clientIp = getClientIp(req);
-  const ipCheck = ipLimiter.check(clientIp);
+  const ipCheck = ipLimiter2.check(clientIp);
   if (!ipCheck.allowed) {
     res.setHeader("Retry-After", String(ipCheck.retryAfter || 60));
     return sendJson(res, 429, {
@@ -73479,6 +73660,8 @@ async function handleCreateQuestion(ctx, body, clientIp, res) {
     changeSummary: `Created question "${title}" with status ${finalStatus}`,
     ipAddress: clientIp
   });
+  invalidateCurriculumCache();
+  invalidateJudgeSuiteCache(slug);
   return sendJson(res, 201, {
     success: true,
     message: `Question "${title}" created (${finalStatus}).`,
@@ -73633,30 +73816,17 @@ async function handleUpdateQuestion(ctx, body, clientIp, res) {
       updates.isActive = false;
     }
   }
-  let currentExamples = existing.examples || [];
+  const content = await loadQuestionContent(existing);
   if (Array.isArray(body.examples)) {
     requirePermission(ctx, "content.example.manage");
-    currentExamples = body.examples.map((ex, idx) => ({
+    content.examples = body.examples.map((ex, idx) => ({
       label: ex.label || `Example ${idx + 1}`,
       input: ex.input || "",
       output: ex.output || ex.expectedOutput || "",
       explanation: ex.explanation || ""
     }));
-    updates.examples = currentExamples;
-    await supabaseServer.from("ProblemExample").delete().eq("problemId", existing.id);
-    const peRows = body.examples.map((ex, idx) => ({
-      id: `pe-${existing.id}-${idx + 1}`,
-      problemId: existing.id,
-      input: ex.input || "",
-      expectedOutput: ex.output || ex.expectedOutput || "",
-      explanation: ex.explanation || null,
-      displayOrder: idx + 1,
-      createdAt: now,
-      updatedAt: now
-    }));
-    if (peRows.length > 0) await supabaseServer.from("ProblemExample").insert(peRows);
   }
-  let currentTestCases = [];
+  let testsChanged = false;
   if (Array.isArray(body.testCases) && body.testCases.length > 0) {
     requirePermission(ctx, "content.test_case.manage");
     const canManageHidden = hasContentPermission(ctx.permissions, "content.hidden_test_case.manage");
@@ -73669,88 +73839,36 @@ async function handleUpdateQuestion(ctx, body, clientIp, res) {
     }
     let casesToSave = body.testCases;
     if (!canManageHidden) {
-      const { data: existingPtc } = await supabaseServer.from("ProblemTestCase").select("*").eq("problemId", existing.id);
-      const existingHidden = (existingPtc || []).filter((tc) => Boolean(tc.isHidden));
+      const existingHidden = content.testCases.filter((tc) => Boolean(tc.isHidden));
       casesToSave = [...body.testCases.filter((tc) => !tc.isHidden), ...existingHidden];
     }
-    await supabaseServer.from("ProblemTestCase").delete().eq("problemId", existing.id);
-    await supabaseServer.from("TestCase").delete().eq("problemId", existing.id);
-    const ptcRows = casesToSave.map((tc, idx) => ({
-      id: `ptc-${existing.id}-${idx + 1}`,
-      problemId: existing.id,
-      input: tc.input,
-      expectedOutput: tc.expectedOutput,
-      isHidden: Boolean(tc.isHidden),
-      displayOrder: tc.displayOrder || tc.testIndex || idx + 1,
-      points: typeof tc.points === "number" ? tc.points : 10,
-      explanation: tc.explanation || tc.description || null,
-      createdAt: now,
-      updatedAt: now
-    }));
-    await supabaseServer.from("ProblemTestCase").insert(ptcRows);
-    const legacyRows = casesToSave.map((tc, idx) => ({
-      id: `tc-${existing.id}-${idx + 1}`,
-      problemId: existing.id,
-      testIndex: tc.testIndex || tc.displayOrder || idx + 1,
-      input: tc.input,
-      expectedOutput: tc.expectedOutput,
-      explanation: tc.explanation || tc.description || null,
-      isHidden: Boolean(tc.isHidden)
-    }));
-    await supabaseServer.from("TestCase").insert(legacyRows);
-    currentTestCases = ptcRows;
-    if ((updates.status || existingStatus) === "PUBLISHED") {
-      registerCustomSuite(existing.slug, {
-        title: updates.title || existing.title,
-        testCases: ptcRows.map((r) => ({
-          testIndex: r.displayOrder,
-          input: r.input,
-          expectedOutput: r.expectedOutput,
-          isHidden: r.isHidden
-        }))
-      });
-    }
+    content.testCases = toTestCaseRows(existing.id, casesToSave);
+    testsChanged = true;
   }
-  let currentStarterCodes = existing.starterCodes || {};
   if (body.starterCodes && typeof body.starterCodes === "object") {
     requirePermission(ctx, "content.starter_code.manage");
-    currentStarterCodes = { ...body.starterCodes };
-    updates.starterCodes = currentStarterCodes;
-    await supabaseServer.from("ProblemStarterCode").delete().eq("problemId", existing.id);
-    const pscRows = Object.entries(body.starterCodes).map(([lang, code]) => ({
-      id: `psc-${existing.id}-${lang}`,
-      problemId: existing.id,
-      language: lang,
-      code: String(code),
-      createdAt: now,
-      updatedAt: now
-    }));
-    if (pscRows.length > 0) await supabaseServer.from("ProblemStarterCode").insert(pscRows);
+    content.starterCodes = { ...body.starterCodes };
   }
-  const { data: updated, error: updErr } = await supabaseServer.from("Problem").update(updates).eq("id", existing.id).select().single();
-  if (updErr) throw updErr;
-  const { data: revList } = await supabaseServer.from("ProblemRevision").select("version").eq("problemId", existing.id);
-  const maxVer = (revList || []).reduce((max, r) => Math.max(max, r.version || 0), 0);
-  const nextVer = maxVer + 1;
   const changeSummary = typeof body.changeSummary === "string" && body.changeSummary.trim() ? body.changeSummary.trim() : "Updated question via Content Manager";
-  if (currentTestCases.length === 0) {
-    const { data: dbCases } = await supabaseServer.from("ProblemTestCase").select("*").eq("problemId", existing.id);
-    currentTestCases = dbCases || [];
-  }
-  await supabaseServer.from("ProblemRevision").insert({
-    id: `rev-${existing.id}-${nextVer}`,
-    problemId: existing.id,
-    version: nextVer,
-    snapshot: {
-      problem: updated,
-      examples: currentExamples,
-      testCases: currentTestCases,
-      starterCodes: currentStarterCodes
-    },
-    changedBy: ctx.userId,
-    changeSummary,
-    createdAt: now
+  const { updated, version: nextVer } = await saveQuestion({
+    existing,
+    updates,
+    content,
+    actorId: ctx.userId,
+    changeSummary
   });
+  const currentTestCases = content.testCases;
+  if (testsChanged && (updates.status || existingStatus) === "PUBLISHED") {
+    registerCustomSuite(existing.slug, {
+      title: updates.title || existing.title,
+      testCases: currentTestCases.map((r) => ({
+        testIndex: r.displayOrder,
+        input: r.input,
+        expectedOutput: r.expectedOutput,
+        isHidden: r.isHidden
+      }))
+    });
+  }
   await recordContentAudit({
     actorUserId: ctx.userId,
     actorEmail: ctx.email,
@@ -73767,6 +73885,8 @@ async function handleUpdateQuestion(ctx, body, clientIp, res) {
   });
   const { sanitized, hiddenCount } = sanitizeTestCasesForContext(ctx, currentTestCases);
   const canSeeHidden = hasContentPermission(ctx.permissions, "content.hidden_test_case.manage");
+  invalidateCurriculumCache();
+  invalidateJudgeSuiteCache(existing.slug);
   return sendJson(res, 200, {
     success: true,
     message: `Question "${updates.title || existing.title}" updated.`,
@@ -73995,6 +74115,8 @@ async function handleToggleQuestionStatus(ctx, body, clientIp, res) {
     changeSummary: `Changed question "${existing.title}" status to ${finalStatus}`,
     ipAddress: clientIp
   });
+  invalidateCurriculumCache();
+  invalidateJudgeSuiteCache(existing.slug);
   return sendJson(res, 200, {
     success: true,
     message: `Question "${existing.title}" is now ${finalStatus}.`,
@@ -74046,6 +74168,8 @@ async function handleRestoreQuestion(ctx, body, clientIp, res) {
     changeSummary: `Restored question "${existing.title}" from archived to draft`,
     ipAddress: clientIp
   });
+  invalidateCurriculumCache();
+  invalidateJudgeSuiteCache(existing.slug);
   return sendJson(res, 200, {
     success: true,
     message: `Question "${existing.title}" restored to draft.`,
@@ -74068,6 +74192,8 @@ async function handleDeleteQuestion(ctx, body, clientIp, res) {
   const { error: delErr } = await supabaseServer.from("Problem").delete().eq("id", existing.id);
   if (delErr) throw delErr;
   unregisterCustomSuite(existing.slug);
+  invalidateJudgeSuiteCache(existing.slug);
+  invalidateCurriculumCache();
   await recordContentAudit({
     actorUserId: ctx.userId,
     actorEmail: ctx.email,
@@ -74289,74 +74415,29 @@ async function handleRestoreQuestionRevision(ctx, body, clientIp, res) {
   }
   const snapshot = targetRevision.snapshot || {};
   const snapProb = snapshot.problem || {};
-  const snapExamples = Array.isArray(snapshot.examples) ? snapshot.examples : [];
-  const snapCases = Array.isArray(snapshot.testCases) ? snapshot.testCases : [];
-  const snapStarterCodes = snapshot.starterCodes || {};
+  const { content, keptCurrentTests } = await contentFromSnapshot(question, snapshot);
   const now = (/* @__PURE__ */ new Date()).toISOString();
-  const { data: updatedProb, error: probUpdErr } = await supabaseServer.from("Problem").update({
-    title: snapProb.title || question.title,
-    difficulty: snapProb.difficulty || question.difficulty,
-    subdivision: snapProb.subdivision || question.subdivision,
-    description: snapProb.description || question.description,
-    inputFormat: snapProb.inputFormat || question.inputFormat,
-    outputFormat: snapProb.outputFormat || question.outputFormat,
-    explanation: snapProb.explanation || question.explanation,
-    timeLimitMs: snapProb.timeLimitMs || question.timeLimitMs || 2e3,
-    memoryLimitMb: snapProb.memoryLimitMb || question.memoryLimitMb || 256,
-    examples: snapProb.examples || question.examples,
-    starterCodes: snapStarterCodes,
-    updatedBy: ctx.userId,
-    updatedAt: now
-  }).eq("id", question.id).select().single();
-  if (probUpdErr) throw probUpdErr;
-  await supabaseServer.from("ProblemExample").delete().eq("problemId", question.id);
-  const peRows = snapExamples.map((ex, idx) => ({
-    id: `pe-${question.id}-${idx + 1}`,
-    problemId: question.id,
-    input: ex.input || "",
-    expectedOutput: ex.expectedOutput || ex.output || "",
-    explanation: ex.explanation || null,
-    displayOrder: ex.displayOrder || idx + 1,
-    createdAt: now,
-    updatedAt: now
-  }));
-  if (peRows.length > 0) await supabaseServer.from("ProblemExample").insert(peRows);
-  await supabaseServer.from("ProblemTestCase").delete().eq("problemId", question.id);
-  await supabaseServer.from("TestCase").delete().eq("problemId", question.id);
-  const ptcRows = snapCases.map((tc, idx) => ({
-    id: `ptc-${question.id}-${idx + 1}`,
-    problemId: question.id,
-    input: tc.input,
-    expectedOutput: tc.expectedOutput,
-    isHidden: Boolean(tc.isHidden),
-    displayOrder: tc.displayOrder || tc.testIndex || idx + 1,
-    points: tc.points ?? 10,
-    explanation: tc.explanation || tc.description || null,
-    createdAt: now,
-    updatedAt: now
-  }));
-  if (ptcRows.length > 0) await supabaseServer.from("ProblemTestCase").insert(ptcRows);
-  const legacyRows = snapCases.map((tc, idx) => ({
-    id: `tc-${question.id}-${idx + 1}`,
-    problemId: question.id,
-    testIndex: tc.testIndex || tc.displayOrder || idx + 1,
-    input: tc.input,
-    expectedOutput: tc.expectedOutput,
-    explanation: tc.explanation || tc.description || null,
-    isHidden: Boolean(tc.isHidden)
-  }));
-  if (legacyRows.length > 0) await supabaseServer.from("TestCase").insert(legacyRows);
-  const maxVer = (revList || []).reduce((max, r) => Math.max(max, r.version || 0), 0);
-  const nextVer = maxVer + 1;
-  await supabaseServer.from("ProblemRevision").insert({
-    id: `rev-${question.id}-${nextVer}`,
-    problemId: question.id,
-    version: nextVer,
-    snapshot: { problem: updatedProb, examples: peRows, testCases: ptcRows, starterCodes: snapStarterCodes },
-    changedBy: ctx.userId,
-    changeSummary: `Restored from revision v${targetRevision.version}`,
-    createdAt: now
+  const { updated: updatedProb, version: nextVer } = await saveQuestion({
+    existing: question,
+    updates: {
+      title: snapProb.title || question.title,
+      difficulty: snapProb.difficulty || question.difficulty,
+      subdivision: snapProb.subdivision || question.subdivision,
+      description: snapProb.description || question.description,
+      inputFormat: snapProb.inputFormat || question.inputFormat,
+      outputFormat: snapProb.outputFormat || question.outputFormat,
+      explanation: snapProb.explanation || question.explanation,
+      timeLimitMs: snapProb.timeLimitMs || question.timeLimitMs || 2e3,
+      memoryLimitMb: snapProb.memoryLimitMb || question.memoryLimitMb || 256,
+      updatedBy: ctx.userId,
+      updatedAt: now
+    },
+    content,
+    actorId: ctx.userId,
+    changeSummary: `Restored from revision v${targetRevision.version}`
   });
+  const peRows = toExampleRows(question.id, content.examples);
+  const ptcRows = content.testCases;
   await recordContentAudit({
     actorUserId: ctx.userId,
     actorEmail: ctx.email,
@@ -74370,11 +74451,13 @@ async function handleRestoreQuestionRevision(ctx, body, clientIp, res) {
     changeSummary: `Restored "${question.title}" from revision v${targetRevision.version}`,
     ipAddress: clientIp
   });
+  invalidateCurriculumCache();
+  invalidateJudgeSuiteCache(question.slug);
   const { sanitized } = sanitizeTestCasesForContext(ctx, ptcRows);
   return sendJson(res, 200, {
     success: true,
-    message: `Question "${question.title}" restored from v${targetRevision.version}.`,
-    data: { ...updatedProb, examples: peRows, testCases: sanitized, starterCodes: snapStarterCodes }
+    message: `Question "${question.title}" restored from v${targetRevision.version}.${keptCurrentTests ? " That revision has no saved tests, so the current tests were kept." : ""}`,
+    data: { ...updatedProb, examples: peRows, testCases: sanitized, starterCodes: content.starterCodes }
   });
 }
 async function handleListMyRevisions(ctx, _body, _req, res) {

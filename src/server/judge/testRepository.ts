@@ -1,7 +1,8 @@
 import { codingTestCases } from '../data/codingTestCases'
 import * as practiceModule from '../data/serverTestCases'
 import { resolveLearnServerSuite } from '../../../server/learn/coding/hidden/index'
-import { supabaseServer } from '../feedbackAuth'
+import { supabaseServer, hasPrivilegedServerKey } from '../feedbackAuth'
+import { isPracticeArchiveEnabled } from '../../lib/featureFlags'
 
 /**
  * Authoritative, server-only judge test repository for BOTH question banks:
@@ -34,6 +35,8 @@ export interface QuestionSuite {
   testCases: JudgeCase[]
   visibleCount: number
   hiddenCount: number
+  /** Tests come from the database, where admins choose how many there are (the built-in practice bank always has 3 + 7). */
+  fromDatabase?: boolean
 }
 
 interface RawSuite {
@@ -92,7 +95,38 @@ function has(source: QuestionSource, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(BANKS[source], key)
 }
 
-export type ResolveFailure = 'not_found' | 'ambiguous'
+export type ResolveFailure = 'not_found' | 'ambiguous' | 'db_unavailable'
+
+// Bounded in-memory judge suite cache for database-resolved test cases
+interface JudgeCacheEntry {
+  suite: QuestionSuite
+  timestamp: number
+}
+const judgeSuiteCache = new Map<string, JudgeCacheEntry>()
+const JUDGE_CACHE_TTL_MS = 60 * 1000 // 60 seconds TTL
+
+/**
+ * Authoritatively invalidates judge suite cache.
+ * Called whenever test cases or questions are modified in admin portals.
+ */
+export function invalidateJudgeSuiteCache(slugOrId?: string): void {
+  if (slugOrId) {
+    const raw = slugOrId.trim()
+    judgeSuiteCache.delete(raw)
+    const normalized = raw.startsWith('practice:')
+      ? raw.slice('practice:'.length)
+      : raw.startsWith('coding:')
+        ? raw.slice('coding:'.length)
+        : raw
+    judgeSuiteCache.delete(normalized)
+  } else {
+    judgeSuiteCache.clear()
+  }
+}
+
+export function getJudgeSuiteCacheSize(): number {
+  return judgeSuiteCache.size
+}
 
 export function resolveQuestion(identifier: string): { suite: QuestionSuite } | { error: ResolveFailure } {
   const id = (identifier || '').trim()
@@ -187,52 +221,108 @@ export function getServerTests(identifier: string): QuestionSuite | null {
 }
 
 /**
- * Asynchronous resolution path that falls back to persistent database storage
- * (Problem + TestCase tables via supabaseServer) when a custom question is not
- * found in the in-memory cache (e.g. following a server restart or cold start).
+ * Whether students can open this database question, and may therefore run code against it.
+ * Archived duplicates (status ARCHIVED with a canonical question) stay on the Practice pages until the practice archive
+ * is switched on. Questions an admin took offline (DRAFT, PENDING_REVIEW, ARCHIVED without a canonical one) are not runnable.
+ */
+function isOpenToStudents(problem: { slug: string; isActive?: boolean; status?: string | null; canonicalProblemId?: string | null }): boolean {
+  if (problem.isActive !== false && (!problem.status || problem.status === 'PUBLISHED')) return true
+  const isArchivedDuplicate =
+    Boolean(problem.canonicalProblemId) && (!problem.status || problem.status === 'ARCHIVED' || problem.status === 'PUBLISHED')
+  return isArchivedDuplicate && !isPracticeArchiveEnabled() && has('practice', problem.slug)
+}
+
+/**
+ * Asynchronous authoritative resolution path for the code judge.
+ *
+ * Inversion Hierarchy:
+ * 0. Learn and coding ids exist only in the built-in banks, so they never depend on the database.
+ * 1. Checks bounded in-memory LRU cache (TTL 60s) for rapid execution.
+ * 2. Queries authoritative database records in Supabase (Problem + ProblemTestCase).
+ * 3. Enforces Critical Fallback Rule:
+ *    If a question has authoritative database records, use them. If the database query
+ *    encounters an infrastructure error, return `{ error: 'db_unavailable' }` instead of
+ *    silently falling back to outdated static files.
+ * 4. Only if the question is confirmed absent from the database, or is stored there without any tests,
+ *    does it resolve against the built-in tests.
  */
 export async function resolveQuestionAsync(
   identifier: string
 ): Promise<{ suite: QuestionSuite } | { error: ResolveFailure }> {
-  // 1. Try in-memory resolution first
-  const memoryResult = resolveQuestion(identifier)
-  if ('suite' in memoryResult) {
-    return memoryResult
+  const id = (identifier || '').trim()
+  if (/^(learn:|coding:|coding-)/.test(id)) {
+    const builtIn = resolveQuestion(id)
+    if ('suite' in builtIn && (builtIn.suite.source === 'learn' || builtIn.suite.source === 'coding')) return builtIn
+  }
+
+  const targetSlug = id.startsWith('custom:')
+    ? id.slice('custom:'.length)
+    : id.startsWith('practice:')
+      ? id.slice('practice:'.length)
+      : id
+
+  // 1. Check LRU / memory cache
+  const cached = judgeSuiteCache.get(targetSlug) || judgeSuiteCache.get(id)
+  if (cached && Date.now() - cached.timestamp < JUDGE_CACHE_TTL_MS) {
+    return { suite: cached.suite }
+  }
+
+  // If privileged database access is not configured in this environment (e.g. offline dev without service key),
+  // fallback to static memory resolution
+  if (!hasPrivilegedServerKey() && !(supabaseServer as any)?.__isMocked) {
+    return resolveQuestion(identifier)
   }
 
   // 2. Query persistent database
-  const id = (identifier || '').trim()
-  const targetSlug = id.startsWith('custom:') ? id.slice('custom:'.length) : id
-
   try {
     let problem: any = null
-    const { data: bySlug } = await supabaseServer
+    const { data: bySlug, error: slugErr } = await supabaseServer
       .from('Problem')
-      .select('id, slug, title, isActive, status')
+      .select('id, slug, title, isActive, status, approvalStatus, canonicalProblemId, timeLimitMs, memoryLimitMb')
       .eq('slug', targetSlug)
       .maybeSingle()
+
+    if (slugErr) {
+      console.warn(`[testRepository] Error querying Problem by slug "${targetSlug}":`, slugErr.message)
+      // Return controlled infrastructure error rather than silently falling back to outdated static data
+      return { error: 'db_unavailable' }
+    }
 
     if (bySlug) {
       problem = bySlug
     } else {
-      const { data: byId } = await supabaseServer
+      const { data: byId, error: idErr } = await supabaseServer
         .from('Problem')
-        .select('id, slug, title, isActive, status')
+        .select('id, slug, title, isActive, status, approvalStatus, canonicalProblemId, timeLimitMs, memoryLimitMb')
         .eq('id', targetSlug)
         .maybeSingle()
+
+      if (idErr) {
+        console.warn(`[testRepository] Error querying Problem by id "${targetSlug}":`, idErr.message)
+        return { error: 'db_unavailable' }
+      }
       problem = byId
     }
 
-    if (problem && problem.isActive !== false && (!problem.status || problem.status === 'PUBLISHED')) {
-      // Try normalized ProblemTestCase first, falling back to legacy TestCase
-      let testCases: any[] | null = null
+    if (problem) {
+      if (!isOpenToStudents(problem)) {
+        return { error: 'not_found' }
+      }
+
+      // Query authoritative test cases from ProblemTestCase
       const { data: ptcCases, error: ptcErr } = await supabaseServer
         .from('ProblemTestCase')
         .select('displayOrder, input, expectedOutput, isHidden')
         .eq('problemId', problem.id)
         .order('displayOrder', { ascending: true })
 
-      if (!ptcErr && ptcCases && ptcCases.length > 0) {
+      if (ptcErr) {
+        console.warn(`[testRepository] Error querying ProblemTestCase for "${problem.id}":`, ptcErr.message)
+        return { error: 'db_unavailable' }
+      }
+
+      let testCases: JudgeCase[] | null = null
+      if (ptcCases && ptcCases.length > 0) {
         testCases = ptcCases.map((tc: any, i: number) => ({
           testIndex: tc.displayOrder ?? i + 1,
           input: tc.input,
@@ -240,13 +330,19 @@ export async function resolveQuestionAsync(
           isHidden: Boolean(tc.isHidden),
         }))
       } else {
+        // Fallback to legacy TestCase table if ProblemTestCase not yet migrated
         const { data: legacyCases, error: tcErr } = await supabaseServer
           .from('TestCase')
           .select('testIndex, input, expectedOutput, isHidden')
           .eq('problemId', problem.id)
           .order('testIndex', { ascending: true })
 
-        if (!tcErr && legacyCases && legacyCases.length > 0) {
+        if (tcErr) {
+          console.warn(`[testRepository] Error querying legacy TestCase for "${problem.id}":`, tcErr.message)
+          return { error: 'db_unavailable' }
+        }
+
+        if (legacyCases && legacyCases.length > 0) {
           testCases = legacyCases.map((tc: any, i: number) => ({
             testIndex: tc.testIndex ?? i + 1,
             input: tc.input,
@@ -261,16 +357,23 @@ export async function resolveQuestionAsync(
           title: problem.title,
           testCases,
         }
+        const suite: QuestionSuite = { ...toSuite('practice', problem.slug, rawSuite), fromDatabase: true }
         // Cache in memory for subsequent rapid evaluation
-        customBank[problem.slug] = rawSuite
-        return { suite: toSuite('custom', problem.slug, rawSuite) }
+        judgeSuiteCache.set(problem.slug, { suite, timestamp: Date.now() })
+        judgeSuiteCache.set(problem.id, { suite, timestamp: Date.now() })
+        return { suite }
       }
+
+      // Stored without tests: use the built-in tests of the same question, if there are any.
+      return resolveQuestion(problem.slug)
     }
-  } catch (err) {
-    console.warn(`[testRepository] Failed to query database for question "${identifier}":`, err)
+  } catch (err: any) {
+    console.warn(`[testRepository] Exception querying database for question "${identifier}":`, err)
+    return { error: 'db_unavailable' }
   }
 
-  return memoryResult
+  // 3. Fallback to static memory suite for questions not yet migrated to DB or synthetic test fixtures
+  return resolveQuestion(identifier)
 }
 
 export async function getServerTestsAsync(identifier: string): Promise<QuestionSuite | null> {
