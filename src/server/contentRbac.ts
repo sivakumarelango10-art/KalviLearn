@@ -10,6 +10,7 @@
 
 import { supabaseServer } from './feedbackAuth'
 import type { AuthenticatedUser } from './feedbackAuth'
+import { getLearnTopicOf } from '../lib/learnQuestions'
 import {
   ContentPermission,
   ContentScopeType,
@@ -275,18 +276,17 @@ export async function requireLearningUnitScope(
   return moduleId
 }
 
-export async function canAccessQuestion(
-  _ctx: ContentManagerContext,
-  _question: { id?: string; learningUnitId?: string | null; beltId?: string | null }
-): Promise<boolean> {
-  return true
+type QuestionPlace = { id?: string; learningUnitId?: string | null; beltId?: string | null; subdivision?: string | null }
+
+/** Practice and lesson questions are open to Content Managers. The Learn Coding topics are managed by the Super Admin only. */
+export async function canAccessQuestion(_ctx: ContentManagerContext, question: QuestionPlace): Promise<boolean> {
+  return !getLearnTopicOf(question)
 }
 
-export async function requireQuestionScope(
-  _ctx: ContentManagerContext,
-  _question: { id?: string; learningUnitId?: string | null; beltId?: string | null }
-): Promise<void> {
-  // Unified fixed capability grants access to both Practice and Learn Coding questions
+export async function requireQuestionScope(ctx: ContentManagerContext, question: QuestionPlace): Promise<void> {
+  if (!(await canAccessQuestion(ctx, question))) {
+    throw new PermissionDeniedError('Learn Coding questions are managed by the Super Admin.')
+  }
 }
 
 export function sanitizeTestCasesForContext(

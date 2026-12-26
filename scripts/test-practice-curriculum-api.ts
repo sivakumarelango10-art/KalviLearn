@@ -831,6 +831,7 @@ if __name__ == '__main__':
         ilike: () => chain,
         order: () => chain,
         limit: () => chain,
+        range: (from: number, to: number) => Promise.resolve({ data: evaluate().slice(from, to + 1), count: evaluate().length, error: null }),
         maybeSingle: () => {
           const rows = evaluate()
           return Promise.resolve({ data: rows[0] || null, error: null })

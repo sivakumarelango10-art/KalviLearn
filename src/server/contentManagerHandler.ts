@@ -21,7 +21,8 @@ import { invalidateCurriculumCache } from './curriculumHandler'
 import { contentFromSnapshot, loadQuestionContent, saveQuestion, toExampleRows, toTestCaseRows } from './questionContent'
 import { selectEngine } from './judge/engines'
 import { outputsMatch } from './judge/compare'
-import { normalizeLanguage } from './judge/questionId'
+import { isBuiltInLearnSlug, normalizeLanguage } from './judge/questionId'
+import { readAllRows } from './readAllRows'
 import {
   buildBeltOrderMap,
   compareProblemsHierarchically,
@@ -451,14 +452,13 @@ async function resolveBeltId(rawBeltId: unknown): Promise<string | null> {
 }
 
 async function handleListBelts(res: ServerResponse) {
-  const [beltsRes, probRes] = await Promise.all([
+  const [beltsRes, problems] = await Promise.all([
     supabaseServer.from('Belt').select('*').order('order', { ascending: true }),
-    supabaseServer.from('Problem').select('id, beltId, learningUnitId, status, isActive, approvalStatus'),
+    readAllRows('Problem', 'id, beltId, learningUnitId, status, isActive, approvalStatus'),
   ])
   if (beltsRes.error) throw beltsRes.error
-  if (probRes.error) throw probRes.error
 
-  const practiceProbs = (probRes.data || []).filter((p: any) => !p.learningUnitId)
+  const practiceProbs = problems.filter((p: any) => !p.learningUnitId)
   const enriched = (beltsRes.data || []).map((b: any) => {
     const forBelt = practiceProbs.filter((p: any) => p.beltId === b.id)
     let beltPub = 0
@@ -523,20 +523,18 @@ async function findQuestionByIdOrSlug(idOrSlug: string): Promise<any | null> {
 async function handleGetDashboard(ctx: ContentManagerContext, res: ServerResponse) {
   requirePermission(ctx, 'content.dashboard.view')
 
-  const [modRes, unitRes, probRes, auditRes] = await Promise.all([
+  const [modRes, unitRes, allProblems, auditRes] = await Promise.all([
     supabaseServer.from('Module').select('id, title, order, status, isActive, approvalStatus, updatedAt').order('order', { ascending: true }),
     supabaseServer.from('LearningUnit').select('id, moduleId, title, order, status, isActive, approvalStatus, updatedAt, updatedBy').order('order', { ascending: true }),
-    supabaseServer.from('Problem').select('id, title, slug, difficulty, learningUnitId, beltId, status, isActive, approvalStatus, updatedAt, updatedBy, createdBy').order('updatedAt', { ascending: false }),
+    readAllRows('Problem', 'id, title, slug, difficulty, learningUnitId, beltId, subdivision, status, isActive, approvalStatus, updatedAt, updatedBy, createdBy'),
     supabaseServer.from('content_audit_logs').select('*').eq('actor_user_id', ctx.userId).order('created_at', { ascending: false }).limit(20),
   ])
 
   if (modRes.error) throw modRes.error
   if (unitRes.error) throw unitRes.error
-  if (probRes.error) throw probRes.error
 
   const allModules = modRes.data || []
   const allUnits = unitRes.data || []
-  const allProblems = probRes.data || []
 
   // Filter strictly by Content Manager scope
   const visibleUnits: any[] = []
@@ -1497,19 +1495,17 @@ async function handleListQuestions(
     resolvedFilterBeltId = (await resolveBeltId(beltParam)) || beltParam
   }
 
-  const [problemsRes, beltsRes] = await Promise.all([
-    supabaseServer
-      .from('Problem')
-      .select('id, beltId, learningUnitId, order, title, slug, difficulty, subdivision, canonicalProblemId, isActive, status, approvalStatus, timeLimitMs, memoryLimitMb, examples, starterCodes, createdBy, updatedBy, createdAt, updatedAt'),
+  const [allProblems, beltsRes] = await Promise.all([
+    readAllRows(
+      'Problem',
+      'id, beltId, learningUnitId, order, title, slug, difficulty, subdivision, canonicalProblemId, isActive, status, approvalStatus, timeLimitMs, memoryLimitMb, examples, starterCodes, createdBy, updatedBy, createdAt, updatedAt'
+    ),
     supabaseServer
       .from('Belt')
       .select('id, order, name, title'),
   ])
 
-  if (problemsRes.error) throw problemsRes.error
-
   const beltOrderMap = buildBeltOrderMap(beltsRes?.data)
-  const allProblems = problemsRes.data || []
 
   const scopedProblems = []
   for (const p of allProblems) {
@@ -2036,8 +2032,10 @@ async function handleCreateQuestion(
     return sendJson(res, 400, { success: false, error: 'Missing Test Cases', message: 'At least one test case is required.' })
   }
 
-  const { data: existingList } = await supabaseServer.from('Problem').select('id, slug')
-  if ((existingList || []).some((p: any) => p.slug === slug)) {
+  // The built-in Learn questions count too: students see them whether or not they have been imported.
+  const { data: sameSlug, error: slugErr } = await supabaseServer.from('Problem').select('id').eq('slug', slug).maybeSingle()
+  if (slugErr) throw slugErr
+  if (sameSlug || isBuiltInLearnSlug(slug)) {
     return sendJson(res, 409, { success: false, error: 'Slug Conflict', message: `A question with slug "${slug}" already exists.` })
   }
 

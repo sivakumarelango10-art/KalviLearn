@@ -12,11 +12,12 @@ import {
 } from 'lucide-react'
 import {
   getLearnTopic,
-  getLearnQuestion,
   getLearnRedirect,
   formatAvailableLanguagesLine,
   formatLanguageBadge,
 } from '@/data/learn/coding'
+import { useLearnQuestion } from '@/hooks/useLearnCatalog'
+import { QuestionLoadState } from '@/components/common/QuestionLoadState'
 import { getLearnQuestionStatus, subscribeLearnProgress } from '@/lib/learnProgress'
 import { FormattedText } from '@/components/common/FormattedText'
 import { useAuth } from '@/contexts/AuthContext'
@@ -40,17 +41,7 @@ export const CodingQuestionDetailPage: React.FC = () => {
     return topicId ? getLearnTopic(topicId) : undefined
   }, [topicId])
 
-  const question = useMemo(() => {
-    return slug && topicId ? getLearnQuestion(topicId, slug) : undefined
-  }, [topicId, slug])
-
-  // Check for redirect if question not found
-  if (!question && slug) {
-    const redirect = getLearnRedirect(slug)
-    if (redirect) {
-      return <Navigate to={redirect.targetUrl} replace />
-    }
-  }
+  const { status: loadStatus, question, retry } = useLearnQuestion(topic?.slug, slug)
 
   // Subscribe to user progress
   useEffect(() => {
@@ -66,8 +57,16 @@ export const CodingQuestionDetailPage: React.FC = () => {
     setTimeout(() => setCopiedIndex(null), 2000)
   }
 
+  if (topic && slug && (loadStatus === 'loading' || loadStatus === 'unavailable')) {
+    return <QuestionLoadState status={loadStatus} onRetry={retry} />
+  }
+
   // Fallback if topic or question is not found
   if (!topic || !question) {
+    const redirect = getLearnRedirect(slug)
+    if (redirect) {
+      return <Navigate to={redirect.targetUrl} replace />
+    }
     return (
       <div className="max-w-4xl mx-auto px-4 py-16 text-center space-y-4">
         <div className="w-16 h-16 mx-auto rounded-2xl bg-neutral-100 flex items-center justify-center text-neutral-400">

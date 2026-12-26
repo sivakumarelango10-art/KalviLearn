@@ -23,14 +23,17 @@ import {
 } from 'lucide-react'
 import {
   getLearnTopic,
-  getLearnQuestion,
-  getLearnQuestionsByTopic,
   getLearnRedirect,
   getQuestionSupportedLanguages,
   formatAvailableLanguagesLine,
   formatAvailableLanguagesCompact,
   formatLanguageBadge,
+  type LearnCodingTopic,
+  type LearnQuestion,
 } from '@/data/learn/coding'
+import type { LearnQuestionCard } from '@/lib/learnQuestions'
+import { useLearnCatalog, useLearnQuestion } from '@/hooks/useLearnCatalog'
+import { QuestionLoadState } from '@/components/common/QuestionLoadState'
 import {
   DEFAULT_STARTER_CODES,
   ProgrammingLanguage,
@@ -50,23 +53,57 @@ import { outputsMatch } from '@/lib/judge/compare'
 import { useAuth } from '@/contexts/AuthContext'
 import { cn } from '@/lib/utils'
 
+const LearnQuestionNotFound: React.FC = () => {
+  return (
+    <div className="min-h-[75vh] w-full flex items-center justify-center p-4 bg-neutral-900 text-neutral-100 font-sans">
+      <div className="max-w-md w-full bg-neutral-950 border border-neutral-800 rounded-3xl p-8 text-center space-y-6">
+        <div className="w-16 h-16 rounded-2xl bg-neutral-900 border border-neutral-800 text-red-400 flex items-center justify-center mx-auto shadow-sm">
+          <AlertTriangle className="w-8 h-8" />
+        </div>
+        <div className="space-y-2">
+          <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">Question Not Found</h1>
+          <p className="text-xs sm:text-sm text-neutral-400">
+            The requested coding question could not be located in Learn.
+          </p>
+        </div>
+        <Link
+          to="/learn/coding"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#ED2A2B] hover:bg-red-600 text-white text-xs font-semibold shadow-sm transition-all"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Return to Coding Topics</span>
+        </Link>
+      </div>
+    </div>
+  )
+}
+
 export const LearnWorkspacePage: React.FC = () => {
+  const { topicId, slug } = useParams<{ topicId: string; slug: string }>()
+  const topic = useMemo(() => getLearnTopic(topicId), [topicId])
+  const catalog = useLearnCatalog()
+  const { status, question, retry } = useLearnQuestion(topic?.slug, slug)
+
+  if (!topic || !slug || status === 'missing') {
+    const redirect = getLearnRedirect(slug)
+    return redirect ? <Navigate to={redirect.targetSolveUrl} replace /> : <LearnQuestionNotFound />
+  }
+  if (!question) {
+    return <QuestionLoadState status={status === 'unavailable' ? status : 'loading'} onRetry={retry} />
+  }
+  return <LearnWorkspace key={question.id} topic={topic} question={question} topicQuestions={catalog[topic.slug] || []} />
+}
+
+interface LearnWorkspaceProps {
+  topic: LearnCodingTopic
+  question: LearnQuestion
+  topicQuestions: LearnQuestionCard[]
+}
+
+const LearnWorkspace: React.FC<LearnWorkspaceProps> = ({ topic, question, topicQuestions }) => {
   const { topicId, slug } = useParams<{ topicId: string; slug: string }>()
   const [searchParams, setSearchParams] = useSearchParams()
   const { user } = useAuth()
-
-  // Resolve Topic and Question
-  const topic = useMemo(() => getLearnTopic(topicId), [topicId])
-  const question = useMemo(() => getLearnQuestion(topicId, slug), [topicId, slug])
-  const topicQuestions = useMemo(() => (topicId ? getLearnQuestionsByTopic(topicId) : []), [topicId])
-
-  // Check for redirect if question not found
-  if (!question && slug) {
-    const redirect = getLearnRedirect(slug)
-    if (redirect) {
-      return <Navigate to={redirect.targetSolveUrl} replace />
-    }
-  }
 
   const availableLanguages: ProgrammingLanguage[] = useMemo(() => {
     if (!question) return ['python']
@@ -126,13 +163,24 @@ export const LearnWorkspacePage: React.FC = () => {
   const prevQuestion = currentIndex > 0 ? topicQuestions[currentIndex - 1] : null
   const nextQuestion = currentIndex >= 0 && currentIndex + 1 < topicQuestions.length ? topicQuestions[currentIndex + 1] : null
 
+  // Admins choose how many tests a question has and which are visible, so the tabs follow the question itself.
+  const testTabs = useMemo(() => {
+    const visible = question.visibleTests.map((t, i) => t.testIndex ?? i + 1)
+    const tabs = visible.map((index) => ({ index, isHidden: false }))
+    for (let index = 1; tabs.length < question.testCaseMeta.totalCount; index++) {
+      if (!visible.includes(index)) tabs.push({ index, isHidden: true })
+    }
+    return tabs.sort((a, b) => a.index - b.index)
+  }, [question])
+  const firstTab = question.visibleTests[0]?.testIndex ?? 1
+
   // Editor and execution state
   const editorRef = useRef<any>(null)
   const [code, setCode] = useState<string>('')
   const [isRunning, setIsRunning] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [activeTab, setActiveTab] = useState<'description' | 'history'>('description')
-  const [activeCaseTab, setActiveCaseTab] = useState<number | string>(1)
+  const [activeCaseTab, setActiveCaseTab] = useState<number | string>(firstTab)
   const [testResults, setTestResults] = useState<Record<number, TestCaseExecution> | null>(null)
   const [executionSummary, setExecutionSummary] = useState<{
     passed: number
@@ -202,7 +250,7 @@ export const LearnWorkspacePage: React.FC = () => {
       if (renumbered.length > 0) {
         setActiveCaseTab(renumbered[renumbered.length - 1].id)
       } else {
-        setActiveCaseTab(1)
+        setActiveCaseTab(firstTab)
       }
     }
   }
@@ -273,7 +321,7 @@ export const LearnWorkspacePage: React.FC = () => {
     setExecutionSummary(null)
     setCompilationError(null)
     setShowCompletionModal(false)
-    setActiveCaseTab(1)
+    setActiveCaseTab(firstTab)
   }, [question?.slug, currentLanguage, storageKey, legacyStorageKey])
 
   // Check solve status
@@ -436,7 +484,7 @@ export const LearnWorkspacePage: React.FC = () => {
 
     // Normal Run or Submit:
     if (typeof activeCaseTab === 'string') {
-      setActiveCaseTab(1)
+      setActiveCaseTab(firstTab)
     }
     if (isSubmit) setIsSubmitting(true)
     else setIsRunning(true)
@@ -546,31 +594,6 @@ export const LearnWorkspacePage: React.FC = () => {
     })
   }
 
-  // Not Found State for unknown Topic or Question
-  if (!topic || !question) {
-    return (
-      <div className="min-h-[75vh] w-full flex items-center justify-center p-4 bg-neutral-900 text-neutral-100 font-sans">
-        <div className="max-w-md w-full bg-neutral-950 border border-neutral-800 rounded-3xl p-8 text-center space-y-6">
-          <div className="w-16 h-16 rounded-2xl bg-neutral-900 border border-neutral-800 text-red-400 flex items-center justify-center mx-auto shadow-sm">
-            <AlertTriangle className="w-8 h-8" />
-          </div>
-          <div className="space-y-2">
-            <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">Question Not Found</h1>
-            <p className="text-xs sm:text-sm text-neutral-400">
-              The requested coding question could not be located in Learn.
-            </p>
-          </div>
-          <Link
-            to="/learn/coding"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#ED2A2B] hover:bg-red-600 text-white text-xs font-semibold shadow-sm transition-all"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Return to Coding Topics</span>
-          </Link>
-        </div>
-      </div>
-    )
-  }
 
   const monacoLanguage = currentLanguage === 'nodejs' ? 'javascript' : currentLanguage
 
@@ -687,7 +710,7 @@ export const LearnWorkspacePage: React.FC = () => {
             <span>{isRunning ? 'Running...' : 'Run'}</span>
           </button>
 
-          {/* Submit Button (All 10 Cases) */}
+          {/* Submit Button (all cases) */}
           <button
             type="button"
             onClick={() => handleExecute(true)}
@@ -1007,8 +1030,7 @@ export const LearnWorkspacePage: React.FC = () => {
                   <span>Test Cases</span>
                 </span>
 
-                {Array.from({ length: 10 }, (_, i) => i + 1).map((caseIndex) => {
-                  const isHidden = caseIndex > 3
+                {testTabs.map(({ index: caseIndex, isHidden }) => {
                   const isSelected = activeCaseTab === caseIndex
                   const outcome = testResults?.[caseIndex]
 
@@ -1135,7 +1157,7 @@ export const LearnWorkspacePage: React.FC = () => {
                     {compilationError}
                   </pre>
                 </div>
-              ) : Number(activeCaseTab) > 3 ? (
+              ) : testTabs.some((t) => t.index === activeCaseTab && t.isHidden) ? (
                 <div className="h-full flex flex-col items-center justify-center text-center space-y-2 p-6 text-neutral-500">
                   <Lock className="w-8 h-8 text-neutral-600" />
                   <p className="text-xs font-semibold text-neutral-400">Hidden Test Case #{activeCaseTab}</p>
@@ -1159,8 +1181,7 @@ export const LearnWorkspacePage: React.FC = () => {
                 </div>
               ) : (
                 (() => {
-                  const visibleIndex = Number(activeCaseTab) - 1
-                  const visibleCase = question.visibleTests?.[visibleIndex]
+                  const visibleCase = question.visibleTests.find((t, i) => (t.testIndex ?? i + 1) === activeCaseTab)
                   const caseResult = testResults?.[Number(activeCaseTab)]
 
                   return (

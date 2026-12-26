@@ -977,6 +977,7 @@ export interface AdminQuestionInput {
   starterCodes?: Record<string, string>
   learningUnitId?: string | null
   beltId?: string | null
+  questionType?: 'LEARN_TOPIC'
   isActive?: boolean
   changeSummary?: string
   testCases: Array<{
@@ -1011,6 +1012,7 @@ export async function fetchAdminQuestions(params?: {
   learningUnitId?: string
   onlyLearningUnits?: boolean
   onlyBelts?: boolean
+  questionType?: 'PRACTICE' | 'LEARN_CODING' | 'LEARN_TOPIC' | 'ALL'
   page?: number
   limit?: number
 }): Promise<{
@@ -1031,6 +1033,32 @@ export async function fetchAdminQuestions(params?: {
     'list_questions',
     'POST'
   )
+}
+
+export interface AdminLearnTopic {
+  slug: string
+  title: string
+  total: number
+  published: number
+  draft: number
+  pendingReview: number
+  archived: number
+  /** Built-in questions students see that are not in the database yet, so they cannot be managed. */
+  notImported: number
+}
+
+export async function fetchLearnTopics(): Promise<{ success: boolean; data?: { topics: AdminLearnTopic[] }; error?: string }> {
+  return callSuperAdminApi('/api/super-admin/questions', {}, 'list_learn_topics', 'POST')
+}
+
+/** Copies the built-in questions of one topic into the database. Questions already there are left alone. */
+export async function importLearnTopic(topic: string): Promise<{
+  success: boolean
+  message?: string
+  data?: { topic: string; imported: number; alreadyStored: number; failed: Array<{ slug: string; error: string }> }
+  error?: string
+}> {
+  return callSuperAdminApi('/api/super-admin/questions', { topic }, 'import_learn_topic', 'POST')
 }
 
 export async function fetchAdminQuestionById(idOrSlug: string): Promise<{
@@ -1141,7 +1169,8 @@ export async function restoreAdminQuestion(
 
 export async function deleteAdminQuestion(id: string): Promise<{
   success: boolean
-  data?: { deletedId: string; slug: string }
+  message?: string
+  data?: { deletedId?: string; archived?: boolean; slug: string }
   error?: string
 }> {
   return callSuperAdminApi(

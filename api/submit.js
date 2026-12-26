@@ -154680,201 +154680,6 @@ function isOpenToStudents(problem, isBuiltIn) {
   return isArchivedDuplicate && !isPracticeArchiveEnabled() && isBuiltIn;
 }
 
-// src/server/judge/testRepository.ts
-var practiceBank = serverTestCases || serverTestCases_default || serverTestCases_exports;
-var codingBank = codingTestCases;
-var customBank = {};
-var BANKS = {
-  practice: practiceBank,
-  coding: codingBank,
-  learn: {},
-  custom: customBank
-};
-function toSuite(source, key, raw) {
-  const testCases = raw.testCases.map((tc, i) => ({
-    testIndex: tc.testIndex ?? i + 1,
-    input: tc.input,
-    expectedOutput: tc.expectedOutput,
-    // Missing flag: by convention cases 1-3 are visible, the rest hidden.
-    isHidden: tc.isHidden ?? i >= 3
-  })).sort((a, b2) => a.testIndex - b2.testIndex);
-  const hiddenCount = testCases.filter((t) => t.isHidden).length;
-  return {
-    source,
-    key,
-    questionId: `${source}:${key}`,
-    title: raw.title || key,
-    testCases,
-    visibleCount: testCases.length - hiddenCount,
-    hiddenCount
-  };
-}
-function has(source, key) {
-  return Object.prototype.hasOwnProperty.call(BANKS[source], key);
-}
-var judgeSuiteCache = /* @__PURE__ */ new Map();
-var JUDGE_CACHE_TTL_MS = 60 * 1e3;
-function resolveQuestion(identifier) {
-  const id = (identifier || "").trim();
-  if (customBank[id]) {
-    return { suite: toSuite("custom", id, customBank[id]) };
-  }
-  if (id.startsWith("custom:")) {
-    const customKey = id.slice("custom:".length);
-    if (customBank[customKey]) {
-      return { suite: toSuite("custom", customKey, customBank[customKey]) };
-    }
-  }
-  if (id.startsWith("learn:")) {
-    const learnSuite = resolveLearnServerSuite(id);
-    if (learnSuite) {
-      return {
-        suite: {
-          source: "learn",
-          key: learnSuite.slug,
-          questionId: learnSuite.id,
-          title: learnSuite.title,
-          testCases: learnSuite.testCases,
-          visibleCount: learnSuite.testCases.filter((t) => !t.isHidden).length,
-          hiddenCount: learnSuite.testCases.filter((t) => t.isHidden).length
-        }
-      };
-    }
-    return { error: "not_found" };
-  }
-  const explicit = /^(practice|coding):(.+)$/.exec(id);
-  if (explicit) {
-    const source = explicit[1];
-    const key = explicit[2];
-    return has(source, key) ? { suite: toSuite(source, key, BANKS[source][key]) } : { error: "not_found" };
-  }
-  if (id.startsWith("coding-") && (has("coding", id.slice("coding-".length)) || resolveLearnServerSuite(id)) && !has("practice", id)) {
-    const key = id.slice("coding-".length);
-    if (has("coding", key)) {
-      return { suite: toSuite("coding", key, codingBank[key]) };
-    }
-    const learnSuite = resolveLearnServerSuite(id);
-    if (learnSuite) {
-      return {
-        suite: {
-          source: "learn",
-          key: learnSuite.slug,
-          questionId: learnSuite.id,
-          title: learnSuite.title,
-          testCases: learnSuite.testCases,
-          visibleCount: learnSuite.testCases.filter((t) => !t.isHidden).length,
-          hiddenCount: learnSuite.testCases.filter((t) => t.isHidden).length
-        }
-      };
-    }
-  }
-  const inPractice = has("practice", id);
-  const inCoding = has("coding", id) || Boolean(resolveLearnServerSuite(id));
-  if (inPractice && inCoding) return { error: "ambiguous" };
-  if (inPractice) return { suite: toSuite("practice", id, practiceBank[id]) };
-  if (inCoding) {
-    if (has("coding", id)) {
-      return { suite: toSuite("coding", id, codingBank[id]) };
-    }
-    const learnSuite = resolveLearnServerSuite(id);
-    if (learnSuite) {
-      return {
-        suite: {
-          source: "learn",
-          key: learnSuite.slug,
-          questionId: learnSuite.id,
-          title: learnSuite.title,
-          testCases: learnSuite.testCases,
-          visibleCount: learnSuite.testCases.filter((t) => !t.isHidden).length,
-          hiddenCount: learnSuite.testCases.filter((t) => t.isHidden).length
-        }
-      };
-    }
-  }
-  return { error: "not_found" };
-}
-async function resolveQuestionAsync(identifier) {
-  const id = (identifier || "").trim();
-  if (/^(learn:|coding:|coding-)/.test(id)) {
-    const builtIn = resolveQuestion(id);
-    if ("suite" in builtIn && (builtIn.suite.source === "learn" || builtIn.suite.source === "coding")) return builtIn;
-  }
-  const targetSlug = id.startsWith("custom:") ? id.slice("custom:".length) : id.startsWith("practice:") ? id.slice("practice:".length) : id;
-  const cached = judgeSuiteCache.get(targetSlug) || judgeSuiteCache.get(id);
-  if (cached && Date.now() - cached.timestamp < JUDGE_CACHE_TTL_MS) {
-    return { suite: cached.suite };
-  }
-  if (!hasPrivilegedServerKey() && !supabaseServer?.__isMocked) {
-    return resolveQuestion(identifier);
-  }
-  try {
-    let problem = null;
-    const { data: bySlug, error: slugErr } = await supabaseServer.from("Problem").select("id, slug, title, isActive, status, approvalStatus, canonicalProblemId, timeLimitMs, memoryLimitMb").eq("slug", targetSlug).maybeSingle();
-    if (slugErr) {
-      console.warn(`[testRepository] Error querying Problem by slug "${targetSlug}":`, slugErr.message);
-      return { error: "db_unavailable" };
-    }
-    if (bySlug) {
-      problem = bySlug;
-    } else {
-      const { data: byId, error: idErr } = await supabaseServer.from("Problem").select("id, slug, title, isActive, status, approvalStatus, canonicalProblemId, timeLimitMs, memoryLimitMb").eq("id", targetSlug).maybeSingle();
-      if (idErr) {
-        console.warn(`[testRepository] Error querying Problem by id "${targetSlug}":`, idErr.message);
-        return { error: "db_unavailable" };
-      }
-      problem = byId;
-    }
-    if (problem) {
-      if (!isOpenToStudents(problem, has("practice", problem.slug))) {
-        return { error: "not_found" };
-      }
-      const { data: ptcCases, error: ptcErr } = await supabaseServer.from("ProblemTestCase").select("displayOrder, input, expectedOutput, isHidden").eq("problemId", problem.id).order("displayOrder", { ascending: true });
-      if (ptcErr) {
-        console.warn(`[testRepository] Error querying ProblemTestCase for "${problem.id}":`, ptcErr.message);
-        return { error: "db_unavailable" };
-      }
-      let testCases = null;
-      if (ptcCases && ptcCases.length > 0) {
-        testCases = ptcCases.map((tc, i) => ({
-          testIndex: tc.displayOrder ?? i + 1,
-          input: tc.input,
-          expectedOutput: tc.expectedOutput,
-          isHidden: Boolean(tc.isHidden)
-        }));
-      } else {
-        const { data: legacyCases, error: tcErr } = await supabaseServer.from("TestCase").select("testIndex, input, expectedOutput, isHidden").eq("problemId", problem.id).order("testIndex", { ascending: true });
-        if (tcErr) {
-          console.warn(`[testRepository] Error querying legacy TestCase for "${problem.id}":`, tcErr.message);
-          return { error: "db_unavailable" };
-        }
-        if (legacyCases && legacyCases.length > 0) {
-          testCases = legacyCases.map((tc, i) => ({
-            testIndex: tc.testIndex ?? i + 1,
-            input: tc.input,
-            expectedOutput: tc.expectedOutput,
-            isHidden: Boolean(tc.isHidden)
-          }));
-        }
-      }
-      if (testCases && testCases.length > 0) {
-        const rawSuite = {
-          title: problem.title,
-          testCases
-        };
-        const suite = { ...toSuite("practice", problem.slug, rawSuite), fromDatabase: true };
-        judgeSuiteCache.set(problem.slug, { suite, timestamp: Date.now() });
-        judgeSuiteCache.set(problem.id, { suite, timestamp: Date.now() });
-        return { suite };
-      }
-      return resolveQuestion(problem.slug);
-    }
-  } catch (err) {
-    console.warn(`[testRepository] Exception querying database for question "${identifier}":`, err);
-    return { error: "db_unavailable" };
-  }
-  return resolveQuestion(identifier);
-}
-
 // src/server/judge/learnQuestionLanguages.json
 var learnQuestionLanguages_default = {
   "variables-data-types:integer-to-decimal-string": [
@@ -158642,8 +158447,283 @@ function getSupportedLanguagesForQuestion(questionSlug) {
   }
   return ["python"];
 }
-function isLanguageSupportedForQuestion(questionSlug, lang) {
-  return getSupportedLanguagesForQuestion(questionSlug).includes(lang);
+
+// src/lib/learnQuestions.ts
+var LEARN_TOPICS = [
+  { slug: "variables-data-types", title: "Variables & Data Types" },
+  { slug: "basic-arithmetic-operations", title: "Basic Arithmetic Operations" },
+  { slug: "conditionals-control-flow", title: "Conditionals / Control Flow" },
+  { slug: "loops", title: "Loops" },
+  { slug: "nested-loops", title: "Nested Loops" },
+  { slug: "functions", title: "Functions" },
+  { slug: "scope", title: "Scope" },
+  { slug: "arrays-1d-lists", title: "1D Arrays / Lists" },
+  { slug: "strings-as-arrays", title: "Strings as Arrays" },
+  { slug: "arrays-2d-matrices", title: "2D Arrays / Matrices" },
+  { slug: "linear-search", title: "Linear Search" },
+  { slug: "binary-search", title: "Binary Search" },
+  { slug: "sorting", title: "Sorting" },
+  { slug: "sets", title: "Sets" },
+  { slug: "two-pointers", title: "Two Pointers" },
+  { slug: "dictionaries-hash-maps", title: "Dictionaries / Hash Maps" },
+  { slug: "recursion", title: "Recursion" },
+  { slug: "trees-bst", title: "Trees / BST" },
+  { slug: "graphs", title: "Graphs" },
+  { slug: "dynamic-programming", title: "Dynamic Programming" },
+  { slug: "dsa-algorithms", title: "DSA Algorithms" },
+  { slug: "oop-classes-objects", title: "OOP \u2014 Classes & Objects" },
+  { slug: "oop-methods", title: "OOP \u2014 Methods" },
+  { slug: "oop-inheritance", title: "OOP \u2014 Inheritance" }
+];
+var learnQuestionId = (topicSlug, slug) => `learn:${topicSlug}:${slug}`;
+function findLearnTopic(titleOrSlug) {
+  const wanted = (titleOrSlug || "").trim().toLowerCase();
+  return LEARN_TOPICS.find((t) => t.slug === wanted || t.title.toLowerCase() === wanted);
+}
+function getLearnTopicOf(problem) {
+  return problem.beltId || problem.learningUnitId ? void 0 : findLearnTopic(problem.subdivision);
+}
+var STARTER_KEYS = [
+  ["python", ["python"]],
+  ["nodejs", ["javascript", "nodejs"]],
+  ["java", ["java"]],
+  ["cpp", ["cpp"]]
+];
+function toLearnStarterCodes(stored) {
+  const codes = {};
+  for (const [language, keys] of STARTER_KEYS) {
+    const key = keys.find((k2) => typeof stored?.[k2] === "string");
+    if (key) codes[language] = stored[key];
+  }
+  return codes;
+}
+function getLearnLanguages(stored) {
+  const languages = Object.keys(toLearnStarterCodes(stored));
+  return languages.length > 0 ? languages : STARTER_KEYS.map(([language]) => language);
+}
+
+// src/server/studentLearn.ts
+var isStoredLearnQuestion = (row) => Boolean(getLearnTopicOf(row)) || String(row.id).startsWith("learn:");
+
+// src/server/judge/testRepository.ts
+var practiceBank = serverTestCases || serverTestCases_default || serverTestCases_exports;
+var codingBank = codingTestCases;
+var customBank = {};
+var BANKS = {
+  practice: practiceBank,
+  coding: codingBank,
+  learn: {},
+  custom: customBank
+};
+function toSuite(source, key, raw) {
+  const testCases = raw.testCases.map((tc, i) => ({
+    testIndex: tc.testIndex ?? i + 1,
+    input: tc.input,
+    expectedOutput: tc.expectedOutput,
+    // Missing flag: by convention cases 1-3 are visible, the rest hidden.
+    isHidden: tc.isHidden ?? i >= 3
+  })).sort((a, b2) => a.testIndex - b2.testIndex);
+  const hiddenCount = testCases.filter((t) => t.isHidden).length;
+  return {
+    source,
+    key,
+    questionId: `${source}:${key}`,
+    title: raw.title || key,
+    testCases,
+    visibleCount: testCases.length - hiddenCount,
+    hiddenCount
+  };
+}
+function has(source, key) {
+  return Object.prototype.hasOwnProperty.call(BANKS[source], key);
+}
+var judgeSuiteCache = /* @__PURE__ */ new Map();
+var PROBLEM_COLUMNS = "id, slug, title, isActive, status, canonicalProblemId, beltId, learningUnitId, subdivision, starterCodes";
+var JUDGE_CACHE_TTL_MS = 60 * 1e3;
+function resolveQuestion(identifier) {
+  const id = (identifier || "").trim();
+  if (customBank[id]) {
+    return { suite: toSuite("custom", id, customBank[id]) };
+  }
+  if (id.startsWith("custom:")) {
+    const customKey = id.slice("custom:".length);
+    if (customBank[customKey]) {
+      return { suite: toSuite("custom", customKey, customBank[customKey]) };
+    }
+  }
+  if (id.startsWith("learn:")) {
+    const learnSuite = resolveLearnServerSuite(id);
+    if (learnSuite) {
+      return {
+        suite: {
+          source: "learn",
+          key: learnSuite.slug,
+          questionId: learnSuite.id,
+          title: learnSuite.title,
+          testCases: learnSuite.testCases,
+          visibleCount: learnSuite.testCases.filter((t) => !t.isHidden).length,
+          hiddenCount: learnSuite.testCases.filter((t) => t.isHidden).length
+        }
+      };
+    }
+    return { error: "not_found" };
+  }
+  const explicit = /^(practice|coding):(.+)$/.exec(id);
+  if (explicit) {
+    const source = explicit[1];
+    const key = explicit[2];
+    return has(source, key) ? { suite: toSuite(source, key, BANKS[source][key]) } : { error: "not_found" };
+  }
+  if (id.startsWith("coding-") && (has("coding", id.slice("coding-".length)) || resolveLearnServerSuite(id)) && !has("practice", id)) {
+    const key = id.slice("coding-".length);
+    if (has("coding", key)) {
+      return { suite: toSuite("coding", key, codingBank[key]) };
+    }
+    const learnSuite = resolveLearnServerSuite(id);
+    if (learnSuite) {
+      return {
+        suite: {
+          source: "learn",
+          key: learnSuite.slug,
+          questionId: learnSuite.id,
+          title: learnSuite.title,
+          testCases: learnSuite.testCases,
+          visibleCount: learnSuite.testCases.filter((t) => !t.isHidden).length,
+          hiddenCount: learnSuite.testCases.filter((t) => t.isHidden).length
+        }
+      };
+    }
+  }
+  const inPractice = has("practice", id);
+  const inCoding = has("coding", id) || Boolean(resolveLearnServerSuite(id));
+  if (inPractice && inCoding) return { error: "ambiguous" };
+  if (inPractice) return { suite: toSuite("practice", id, practiceBank[id]) };
+  if (inCoding) {
+    if (has("coding", id)) {
+      return { suite: toSuite("coding", id, codingBank[id]) };
+    }
+    const learnSuite = resolveLearnServerSuite(id);
+    if (learnSuite) {
+      return {
+        suite: {
+          source: "learn",
+          key: learnSuite.slug,
+          questionId: learnSuite.id,
+          title: learnSuite.title,
+          testCases: learnSuite.testCases,
+          visibleCount: learnSuite.testCases.filter((t) => !t.isHidden).length,
+          hiddenCount: learnSuite.testCases.filter((t) => t.isHidden).length
+        }
+      };
+    }
+  }
+  return { error: "not_found" };
+}
+async function resolveQuestionAsync(identifier) {
+  const id = (identifier || "").trim();
+  let learnId = /^learn:(?:(?<topic>[^:]+):)?(?<slug>[^:]+)$/.exec(id)?.groups;
+  if (/^(coding:|coding-)/.test(id)) {
+    const builtIn = resolveQuestion(id);
+    if ("suite" in builtIn && builtIn.suite.source === "coding") return builtIn;
+    if ("suite" in builtIn && builtIn.suite.source === "learn") learnId = { slug: builtIn.suite.key };
+  }
+  const isWanted = (suite) => !learnId || suite.source === "learn" && (!learnId.topic || suite.questionId === learnQuestionId(learnId.topic, suite.key));
+  const targetSlug = learnId ? learnId.slug : id.startsWith("custom:") ? id.slice("custom:".length) : id.startsWith("practice:") ? id.slice("practice:".length) : id;
+  const cached = judgeSuiteCache.get(targetSlug) || judgeSuiteCache.get(id);
+  if (cached && Date.now() - cached.timestamp < JUDGE_CACHE_TTL_MS && isWanted(cached.suite)) {
+    return { suite: cached.suite };
+  }
+  if (!hasPrivilegedServerKey() && !supabaseServer?.__isMocked) {
+    return resolveQuestion(identifier);
+  }
+  try {
+    let problem = null;
+    const { data: bySlug, error: slugErr } = await supabaseServer.from("Problem").select(PROBLEM_COLUMNS).eq("slug", targetSlug).maybeSingle();
+    if (slugErr) {
+      console.warn(`[testRepository] Error querying Problem by slug "${targetSlug}":`, slugErr.message);
+      return { error: "db_unavailable" };
+    }
+    if (bySlug) {
+      problem = learnId && !isStoredLearnQuestion(bySlug) ? null : bySlug;
+    } else if (!learnId) {
+      const { data: byId, error: idErr } = await supabaseServer.from("Problem").select(PROBLEM_COLUMNS).eq("id", targetSlug).maybeSingle();
+      if (idErr) {
+        console.warn(`[testRepository] Error querying Problem by id "${targetSlug}":`, idErr.message);
+        return { error: "db_unavailable" };
+      }
+      problem = byId;
+    }
+    if (problem) {
+      const learnTopic = getLearnTopicOf(problem);
+      const isLearn = isStoredLearnQuestion(problem);
+      if (!isOpenToStudents(problem, !isLearn && has("practice", problem.slug)) || isLearn && !learnTopic) {
+        return { error: "not_found" };
+      }
+      const learnDetails = learnTopic ? { questionId: learnQuestionId(learnTopic.slug, problem.slug), languages: getLearnLanguages(problem.starterCodes) } : {};
+      const { data: ptcCases, error: ptcErr } = await supabaseServer.from("ProblemTestCase").select("displayOrder, input, expectedOutput, isHidden").eq("problemId", problem.id).order("displayOrder", { ascending: true });
+      if (ptcErr) {
+        console.warn(`[testRepository] Error querying ProblemTestCase for "${problem.id}":`, ptcErr.message);
+        return { error: "db_unavailable" };
+      }
+      let testCases = null;
+      if (ptcCases && ptcCases.length > 0) {
+        testCases = ptcCases.map((tc, i) => ({
+          testIndex: tc.displayOrder ?? i + 1,
+          input: tc.input,
+          expectedOutput: tc.expectedOutput,
+          isHidden: Boolean(tc.isHidden)
+        }));
+      } else {
+        const { data: legacyCases, error: tcErr } = await supabaseServer.from("TestCase").select("testIndex, input, expectedOutput, isHidden").eq("problemId", problem.id).order("testIndex", { ascending: true });
+        if (tcErr) {
+          console.warn(`[testRepository] Error querying legacy TestCase for "${problem.id}":`, tcErr.message);
+          return { error: "db_unavailable" };
+        }
+        if (legacyCases && legacyCases.length > 0) {
+          testCases = legacyCases.map((tc, i) => ({
+            testIndex: tc.testIndex ?? i + 1,
+            input: tc.input,
+            expectedOutput: tc.expectedOutput,
+            isHidden: Boolean(tc.isHidden)
+          }));
+        }
+      }
+      if (testCases && testCases.length > 0) {
+        const rawSuite = {
+          title: problem.title,
+          testCases
+        };
+        const suite2 = {
+          ...toSuite(learnTopic ? "learn" : "practice", problem.slug, rawSuite),
+          ...learnDetails,
+          fromDatabase: true
+        };
+        judgeSuiteCache.set(problem.slug, { suite: suite2, timestamp: Date.now() });
+        judgeSuiteCache.set(problem.id, { suite: suite2, timestamp: Date.now() });
+        return isWanted(suite2) ? { suite: suite2 } : { error: "not_found" };
+      }
+      const builtIn = resolveQuestion(learnTopic ? `learn:${problem.slug}` : problem.slug);
+      if ("error" in builtIn) return builtIn;
+      const suite = { ...builtIn.suite, ...learnDetails };
+      return isWanted(suite) ? { suite } : { error: "not_found" };
+    }
+  } catch (err) {
+    console.warn(`[testRepository] Exception querying database for question "${identifier}":`, err);
+    return { error: "db_unavailable" };
+  }
+  return resolveQuestion(identifier);
+}
+function getLanguageProblem(questionId, language, suite) {
+  const allowed = suite?.languages ?? getSupportedLanguagesForQuestion(questionId);
+  const wanted = normalizeLanguage(language);
+  if (wanted && allowed.includes(wanted)) return null;
+  if (isPythonOnlyQuestion(questionId) && allowed.join() === "python") return "This question only supports Python.";
+  const names = { nodejs: "JavaScript", cpp: "C++", java: "Java", python: "Python" };
+  return `${names[language] || language} isn't available for this question yet.`;
+}
+async function findLanguageProblem(questionId, language) {
+  const resolved = questionId.startsWith("learn:") ? await resolveQuestionAsync(questionId) : null;
+  return getLanguageProblem(questionId, language, resolved && "suite" in resolved ? resolved.suite : null);
 }
 
 // src/server/executeService.ts
@@ -158687,17 +158767,8 @@ async function executeQuestion(req) {
   if (code.length > 65536) {
     return failure("COMPILATION_ERROR", "Payload Too Large", "Submitted code exceeds the maximum allowed limit of 64KB.", total, base);
   }
-  const normLang = normalizeLanguage(language);
-  if (!normLang || !isLanguageSupportedForQuestion(questionSlug, normLang)) {
-    const displayLang = language === "nodejs" ? "JavaScript" : language === "cpp" ? "C++" : language === "java" ? "Java" : language;
-    return failure(
-      "COMPILATION_ERROR",
-      "Unsupported Language",
-      isPythonOnlyQuestion(questionSlug) ? "This question only supports Python." : `${displayLang} isn't available for this question yet.`,
-      total,
-      base
-    );
-  }
+  const languageProblem = getLanguageProblem(questionSlug, language, suite);
+  if (languageProblem) return failure("COMPILATION_ERROR", "Unsupported Language", languageProblem, total, base);
   if (!suite) {
     if ("error" in resolved && resolved.error === "db_unavailable") {
       return failure(
@@ -159141,12 +159212,12 @@ async function handler(req, res) {
       message: `Unsupported programming language: "${rawLanguage}". Supported languages are: python, java, cpp, nodejs.`
     });
   }
-  if (!isLanguageSupportedForQuestion(questionSlug, language)) {
-    const displayLang = language === "nodejs" ? "JavaScript" : language === "cpp" ? "C++" : language === "java" ? "Java" : language;
+  const languageProblem = await findLanguageProblem(questionSlug, language);
+  if (languageProblem) {
     return sendJson(400, {
       success: false,
       error: "Unsupported Language",
-      message: isPythonOnlyQuestion(questionSlug) ? "This question only supports Python." : `${displayLang} isn't available for this question yet.`
+      message: languageProblem
     });
   }
   const userRate = await hitRateLimit(userLimiter, `submit:${authenticatedUser.id}`, 30, 60);

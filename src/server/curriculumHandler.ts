@@ -5,6 +5,8 @@ import { supabaseServer } from './feedbackAuth'
 import problemsData from '../data/problems.json'
 import { findBuiltInProblem, getBuiltInCatalog, toBuiltInDetail } from '../lib/builtInPractice'
 import { canReadPracticeDatabase, getStudentCatalog, getStudentProblem } from './studentPractice'
+import { getStudentLearnCatalog, getStudentLearnQuestion } from './studentLearn'
+import { findLearnTopic } from '../lib/learnQuestions'
 
 // Rate limiter: 180 requests/minute per IP for curriculum browsing
 const ipLimiter = new RateLimiter(180, 60_000)
@@ -281,29 +283,37 @@ function sendFallbackResponse(
 
 // ─── Student View (?view=student) ────────────────────────────────────────────
 
-/** The questions the Practice pages show: the whole catalogue, or one question with its visible tests. */
-async function sendStudentView(req: IncomingMessage, res: ServerResponse, slug: string | null) {
-  const cacheKey = `student:${slug || 'all'}`
+/**
+ * Sends a cached answer built from the database. `load` returns null when students cannot open the question. `getFallback`
+ * supplies the answer for when the database cannot be read, or null to report that.
+ */
+async function sendStudentAnswer(
+  req: IncomingMessage,
+  res: ServerResponse,
+  cacheKey: string,
+  load: () => Promise<Record<string, unknown> | null>,
+  getFallback: () => Record<string, unknown> | null
+) {
   let entry = cacheMap.get(cacheKey)
   if (!entry || Date.now() - entry.timestamp >= CACHE_TTL_MS) {
     try {
       if (!canReadPracticeDatabase()) throw new Error('no database access configured')
-      const data = slug ? await getStudentProblem(slug) : await getStudentCatalog()
-      if (!data) {
+      const answer = await load()
+      if (!answer) {
         res.setHeader('Cache-Control', 'no-store')
         return sendJson(res, 404, { success: false, error: 'Question not found' })
       }
-      const payload = { success: true, data }
+      const payload = { success: true, ...answer }
       const hash = createHash('sha1').update(JSON.stringify(payload)).digest('base64url')
       entry = { etag: `W/"student-${hash}"`, version: hash, timestamp: Date.now(), payload }
       cacheMap.set(cacheKey, entry)
     } catch (err: any) {
       // Never cached, so the pages return to the database as soon as it answers again.
-      console.warn('[curriculumHandler] Student view uses the built-in questions:', err?.message || err)
+      console.warn('[curriculumHandler] Student view cannot use the database:', err?.message || err)
       res.setHeader('Cache-Control', 'no-store')
-      const builtIn = slug ? findBuiltInProblem(slug) : null
-      if (slug && !builtIn) return sendJson(res, 503, { success: false, error: 'Questions are temporarily unavailable' })
-      return sendJson(res, 200, { success: true, fallback: true, data: builtIn ? toBuiltInDetail(builtIn) : getBuiltInCatalog() })
+      const fallback = getFallback()
+      if (!fallback) return sendJson(res, 503, { success: false, error: 'Questions are temporarily unavailable' })
+      return sendJson(res, 200, { success: true, fallback: true, ...fallback })
     }
   }
 
@@ -315,6 +325,39 @@ async function sendStudentView(req: IncomingMessage, res: ServerResponse, slug: 
     return
   }
   return sendJson(res, 200, entry.payload)
+}
+
+/** The questions the Practice pages show: the whole catalogue, or one question with its visible tests. */
+function sendStudentView(req: IncomingMessage, res: ServerResponse, slug: string | null) {
+  return sendStudentAnswer(
+    req,
+    res,
+    `student:${slug || 'all'}`,
+    async () => {
+      const data = slug ? await getStudentProblem(slug) : await getStudentCatalog()
+      return data && { data }
+    },
+    () => {
+      if (!slug) return { data: getBuiltInCatalog() }
+      const builtIn = findBuiltInProblem(slug)
+      return builtIn && { data: toBuiltInDetail(builtIn) }
+    }
+  )
+}
+
+/** The stored Learn questions, or one of them. The pages contain the built-in ones, so nothing is sent for those. */
+function sendLearnView(req: IncomingMessage, res: ServerResponse, topic: string, slug: string | null) {
+  return sendStudentAnswer(
+    req,
+    res,
+    slug ? `learn:${topic}:${slug}` : 'learn:all',
+    async () => {
+      if (!slug) return { data: await getStudentLearnCatalog() }
+      const question = await getStudentLearnQuestion(topic, slug)
+      return question === 'built-in' ? { builtIn: true, data: null } : question && { data: question }
+    },
+    () => null
+  )
 }
 
 // ─── Main Request Handler ───────────────────────────────────────────────────
@@ -361,7 +404,13 @@ export default async function handler(
   }
 
   const slugParam = hasSlugParam ? rawSlugParam : null
-  if (parsedUrl.searchParams.get('view') === 'student') return sendStudentView(req, res, slugParam)
+  const view = parsedUrl.searchParams.get('view')
+  if (view === 'student') return sendStudentView(req, res, slugParam)
+  if (view === 'learn') {
+    const topic = findLearnTopic(parsedUrl.searchParams.get('topic'))
+    if (slugParam && !topic) return sendJson(res, 404, { success: false, error: 'Question not found' })
+    return sendLearnView(req, res, topic?.slug || '', slugParam)
+  }
 
   const pageParam = parseInt(parsedUrl.searchParams.get('page') || '1', 10)
   const limitParam = parsedUrl.searchParams.get('limit')

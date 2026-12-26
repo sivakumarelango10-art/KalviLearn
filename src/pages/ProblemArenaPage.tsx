@@ -29,6 +29,7 @@ import {
 import { toLanguageCurriculum, toWorkspaceQuestion } from '@/lib/practiceCatalog'
 import { usePracticeCatalog, usePracticeProblem } from '@/hooks/usePracticeCatalog'
 import { findLearnQuestionBySlug } from '@/data/learn/coding'
+import { QuestionLoadState } from '@/components/common/QuestionLoadState'
 import { executeCode, isAuthoritativeAccept, TestCaseExecution, type RunResult, executeCustomCode } from '@/lib/runner/codeRunner'
 import {
   getUserState,
@@ -58,7 +59,7 @@ export const ProblemArenaPage: React.FC = () => {
   const learnQuestion = useMemo(() => (slug ? findLearnQuestionBySlug(slug) : undefined), [slug])
 
   const catalog = usePracticeCatalog()
-  const { status, problem, retry } = usePracticeProblem(learnQuestion ? undefined : slug)
+  const { status, question: problem, retry } = usePracticeProblem(learnQuestion ? undefined : slug)
   const curriculum = useMemo(() => toLanguageCurriculum(catalog, currentLanguage), [catalog, currentLanguage])
   const question = useMemo(
     () => (problem ? toWorkspaceQuestion(catalog, problem, currentLanguage) : null),
@@ -80,27 +81,8 @@ export const ProblemArenaPage: React.FC = () => {
     return <ProblemNotFoundCard slug={slug} language={currentLanguage} />
   }
 
-  if (status === 'unavailable') {
-    return (
-      <div role="alert" className="min-h-[75vh] w-full flex flex-col items-center justify-center gap-4 p-4 bg-neutral-900 text-center">
-        <p className="text-sm text-neutral-300">This question could not be loaded. Check your connection and try again.</p>
-        <button
-          type="button"
-          onClick={retry}
-          className="px-4 py-2 rounded-xl bg-white text-neutral-900 text-xs font-semibold hover:bg-neutral-200 transition-colors"
-        >
-          Try again
-        </button>
-      </div>
-    )
-  }
-
   if (!question) {
-    return (
-      <div role="status" aria-label="Loading question" className="min-h-[75vh] w-full flex items-center justify-center bg-neutral-900">
-        <div className="w-8 h-8 border-2 border-neutral-600 border-t-white rounded-full animate-spin" />
-      </div>
-    )
+    return <QuestionLoadState status={status === 'unavailable' ? status : 'loading'} onRetry={retry} />
   }
 
   return (
