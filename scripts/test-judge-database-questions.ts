@@ -128,13 +128,14 @@ async function main() {
   }
 
   console.log('\n--- 4. Database outage ---')
-  await check('every Learn question resolves without the database', async () => {
+  await check('every Learn question has built-in tests, and reports an outage instead of using them', async () => {
     const ids = LEARN_CODING_TOPICS.flatMap((t: any) => getLearnQuestionsByTopic(t.slug || t.id)).map((q: any) => q.id)
     assert.ok(ids.length > 400)
-    const queries = await withDatabaseDown(async () => {
-      for (const id of ids) assert.equal(typeof (await count(id)), 'number', id)
+    for (const id of ids) assert.equal(typeof (await count(id)), 'number', id)
+    invalidateJudgeSuiteCache()
+    await withDatabaseDown(async () => {
+      for (const id of ids) assert.equal(await count(id), 'db_unavailable', id)
     })
-    assert.equal(queries, 0)
   })
   await check('Practice reports an outage instead of judging against possibly outdated tests', async () => {
     await withDatabaseDown(async () => assert.equal(await count(ACTIVE), 'db_unavailable'))

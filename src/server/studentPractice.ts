@@ -1,6 +1,7 @@
 import { supabaseServer, hasPrivilegedServerKey } from './feedbackAuth'
 import { loadQuestionContent } from './questionContent'
 import { isOpenToStudents } from './practiceVisibility'
+import { readAllRows } from './readAllRows'
 import { isPracticeArchiveEnabled } from '../lib/featureFlags'
 import {
   findBuiltInProblem,
@@ -19,26 +20,11 @@ import {
  * still runs it, so a partly imported database never makes questions disappear.
  */
 
-const PAGE_SIZE = 1000 // the most rows Supabase returns for one request
 const LIST_COLUMNS =
   'id, slug, title, description, inputFormat, outputFormat, explanation, difficulty, order, beltId, learningUnitId, canonicalProblemId, isActive, status'
 
 export function canReadPracticeDatabase(): boolean {
   return hasPrivilegedServerKey() || Boolean((supabaseServer as any)?.__isMocked)
-}
-
-async function readAllProblems(): Promise<any[]> {
-  const rows: any[] = []
-  for (;;) {
-    const { data, error, count } = await supabaseServer
-      .from('Problem')
-      .select(LIST_COLUMNS, { count: 'exact' })
-      .order('id', { ascending: true })
-      .range(rows.length, rows.length + PAGE_SIZE - 1)
-    if (error) throw error
-    rows.push(...(data || []))
-    if (!data || data.length === 0 || rows.length >= (count ?? Infinity)) return rows
-  }
 }
 
 async function readBelts(): Promise<{ belts: CatalogBelt[]; orderOf: (row: any) => number | undefined }> {
@@ -74,7 +60,7 @@ function isShown(row: any): boolean {
 }
 
 export async function getStudentCatalog(): Promise<PracticeCatalog> {
-  const [rows, { belts, orderOf }] = await Promise.all([readAllProblems(), readBelts()])
+  const [rows, { belts, orderOf }] = await Promise.all([readAllRows('Problem', LIST_COLUMNS), readBelts()])
   const beltByOrder = new Map(belts.map((b) => [b.order, b]))
   const stored = new Set<string>()
 

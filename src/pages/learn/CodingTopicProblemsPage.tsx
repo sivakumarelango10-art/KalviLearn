@@ -9,7 +9,8 @@ import {
   Code2,
   Filter,
 } from 'lucide-react'
-import { getLearnTopic, getLearnQuestionsByTopic, formatLanguageBadge } from '@/data/learn/coding'
+import { getLearnTopic, formatLanguageBadge } from '@/data/learn/coding'
+import { useLearnCatalog } from '@/hooks/useLearnCatalog'
 import { getLearnQuestionStatus, subscribeLearnProgress } from '@/lib/learnProgress'
 import { FormattedText } from '@/components/common/FormattedText'
 import { useAuth } from '@/contexts/AuthContext'
@@ -35,9 +36,8 @@ export const CodingTopicProblemsPage: React.FC = () => {
   }, [topicId])
 
   // Problems in this topic
-  const problems = useMemo(() => {
-    return topicId ? getLearnQuestionsByTopic(topicId) : []
-  }, [topicId])
+  const catalog = useLearnCatalog()
+  const problems = useMemo(() => (topic && catalog[topic.slug]) || [], [catalog, topic])
 
   // Language counts for the filter bar
   const languageCounts = useMemo(() => {

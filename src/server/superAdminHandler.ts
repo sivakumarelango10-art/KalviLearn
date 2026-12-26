@@ -7,8 +7,11 @@ import { registerCustomSuite, unregisterCustomSuite, invalidateJudgeSuiteCache }
 import { invalidateCurriculumCache } from './curriculumHandler'
 import { selectEngine } from './judge/engines'
 import { outputsMatch } from './judge/compare'
-import { normalizeLanguage } from './judge/questionId'
+import { isBuiltInLearnSlug, normalizeLanguage } from './judge/questionId'
 import { contentFromSnapshot, loadQuestionContent, saveQuestion, toExampleRows, toTestCaseRows } from './questionContent'
+import { getNextLearnOrder, handleImportLearnTopic, handleListLearnTopics } from './superAdminLearnHandlers'
+import { readAllRows } from './readAllRows'
+import { findLearnTopic, getLearnTopicOf } from '../lib/learnQuestions'
 import problemsData from '../data/problems.json'
 import {
   buildBeltOrderMap,
@@ -537,6 +540,14 @@ export default async function handler(
     }
     if (action === 'reject_content_review') {
       return await handleApproveOrRejectContent(cmDeps, 'REJECT', body, auth.user.id, clientIp, res)
+    }
+
+    // Learn Coding topics
+    if (action === 'list_learn_topics') {
+      return await handleListLearnTopics(cmDeps, res)
+    }
+    if (action === 'import_learn_topic') {
+      return await handleImportLearnTopic(cmDeps, body, auth.user.id, clientIp, res)
     }
 
     // 10. Practice Belts Management
@@ -3604,7 +3615,9 @@ async function handleListQuestions(
     ? body.learningUnitId.trim()
     : (urlObj.searchParams.get('learningUnitId') || '').trim()
   const onlyLearningUnits = body.onlyLearningUnits === true || urlObj.searchParams.get('onlyLearningUnits') === 'true'
-  const onlyBelts = body.onlyBelts === true || urlObj.searchParams.get('onlyBelts') === 'true'
+  const questionType = String(body.questionType || urlObj.searchParams.get('questionType') || '').trim().toUpperCase()
+  const onlyLearnTopics = questionType === 'LEARN_TOPIC'
+  const onlyBelts = body.onlyBelts === true || urlObj.searchParams.get('onlyBelts') === 'true' || questionType === 'PRACTICE'
   const belt = typeof body.belt === 'string'
     ? body.belt.trim()
     : typeof body.belt === 'number'
@@ -3616,20 +3629,36 @@ async function handleListQuestions(
   const page = Number.isFinite(requestedPage) ? Math.max(1, requestedPage) : 1
   const limit = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, requestedLimit)) : 50
 
-  const [problemsRes, beltsRes] = await Promise.all([
-    supabaseServer
-      .from('Problem')
-      .select('id, beltId, learningUnitId, order, title, slug, difficulty, subdivision, canonicalProblemId, isActive, status, approvalStatus, timeLimitMs, memoryLimitMb, examples, starterCodes, createdAt, updatedAt'),
+  const [problems, beltsRes] = await Promise.all([
+    readAllRows(
+      'Problem',
+      'id, beltId, learningUnitId, order, title, slug, difficulty, subdivision, canonicalProblemId, isActive, status, approvalStatus, timeLimitMs, memoryLimitMb, examples, starterCodes, createdAt, updatedAt'
+    ),
     supabaseServer
       .from('Belt')
       .select('id, order, name, title'),
   ])
 
-  if (problemsRes.error) throw problemsRes.error
-
   const beltOrderMap = buildBeltOrderMap(beltsRes?.data)
-  const problems = problemsRes.data || []
-  const statsSubset = learningUnitId ? problems.filter((p: any) => p.learningUnitId === learningUnitId) : problems
+  const isInBelt = (problem: any): boolean => {
+    if (problem.learningUnitId) return false
+    const beltNum = parseInt(belt.replace(/[^0-9]/g, ''), 10)
+    const hasBeltNumber = Number.isFinite(beltNum)
+    const matchesBeltOrder = hasBeltNumber && getProblemBeltOrder(problem, beltOrderMap) === beltNum
+    const matchesBeltId = problem.beltId === belt || (hasBeltNumber && problem.beltId === 'mock-belt-' + beltNum)
+    const matchesSlug = hasBeltNumber && typeof problem.slug === 'string' && problem.slug.startsWith('belt-' + beltNum + '-')
+    return matchesBeltOrder || matchesBeltId || matchesSlug
+  }
+  const isPractice = (problem: any): boolean => !problem.learningUnitId && !getLearnTopicOf(problem)
+
+  // A Learn topic and a practice belt are managed on their own, so their totals describe only what is on that page.
+  const statsSubset = learningUnitId
+    ? problems.filter((p: any) => p.learningUnitId === learningUnitId)
+    : onlyLearnTopics
+      ? problems.filter((p: any) => getLearnTopicOf(p) && (topic === 'ALL' || p.subdivision === topic))
+      : questionType === 'PRACTICE'
+        ? problems.filter((p: any) => isPractice(p) && (belt === 'ALL' || isInBelt(p)))
+        : problems
   let totalPublished = 0
   let totalDraft = 0
   let totalArchived = 0
@@ -3660,7 +3689,8 @@ async function handleListQuestions(
   const filtered = problems.filter((problem: any) => {
     if (learningUnitId && problem.learningUnitId !== learningUnitId) return false
     if (!learningUnitId && onlyLearningUnits && !problem.learningUnitId) return false
-    if (!learningUnitId && onlyBelts && problem.learningUnitId) return false
+    if (!learningUnitId && onlyBelts && !isPractice(problem)) return false
+    if (onlyLearnTopics && !getLearnTopicOf(problem)) return false
     if (difficulty !== 'ALL' && problem.difficulty !== difficulty) return false
     if (topic !== 'ALL' && (problem.subdivision || 'General') !== topic) return false
     const rawSt = String(problem.status || '').toUpperCase()
@@ -3670,18 +3700,7 @@ async function handleListQuestions(
     if (status === 'PENDING_REVIEW' && rawSt !== 'PENDING_REVIEW' && String(problem.approvalStatus || '').toUpperCase() !== 'PENDING_REVIEW') return false
     if (status === 'ARCHIVED' && rawSt !== 'ARCHIVED') return false
 
-    if (belt !== 'ALL' && !learningUnitId) {
-      if (problem.learningUnitId) return false
-      const beltNum = parseInt(belt.replace(/[^0-9]/g, ''), 10)
-      const hasBeltNumber = Number.isFinite(beltNum)
-      const problemBeltOrder = getProblemBeltOrder(problem, beltOrderMap)
-      const matchesBeltOrder = hasBeltNumber && problemBeltOrder === beltNum
-      const matchesBeltId = problem.beltId === belt || (
-        hasBeltNumber && problem.beltId === 'mock-belt-' + beltNum
-      )
-      const matchesSlug = hasBeltNumber && typeof problem.slug === 'string' && problem.slug.startsWith('belt-' + beltNum + '-')
-      if (!matchesBeltOrder && !matchesBeltId && !matchesSlug) return false
-    }
+    if (belt !== 'ALL' && !learningUnitId && !isInBelt(problem)) return false
 
     if (search) {
       const matchTitle = (problem.title || '').toLowerCase().includes(search)
@@ -3732,7 +3751,7 @@ async function handleListQuestions(
   const enrichedQuestions = pageProblems.map((problem: any) => {
     const testCaseCount = testCaseCounts.get(problem.id) || { total: 0, visible: 0, hidden: 0 }
     const examples = Array.isArray(problem.examples) ? problem.examples : []
-    const inferredBeltOrder = getProblemBeltOrder(problem, beltOrderMap)
+    const inferredBeltOrder = getLearnTopicOf(problem) ? undefined : getProblemBeltOrder(problem, beltOrderMap)
     const resolvedStatus = resolvePublicationStatus(problem.status, problem.isActive, problem.approvalStatus)
 
     return {
@@ -3744,7 +3763,7 @@ async function handleListQuestions(
       topic: problem.subdivision || 'General',
       subdivision: problem.subdivision,
       learningUnitId: problem.learningUnitId || null,
-      beltId: problem.learningUnitId ? (problem.beltId || null) : (problem.beltId || 'mock-belt-' + inferredBeltOrder),
+      beltId: problem.learningUnitId || !inferredBeltOrder ? (problem.beltId || null) : (problem.beltId || 'mock-belt-' + inferredBeltOrder),
       beltOrder: inferredBeltOrder,
       status: resolvedStatus,
       approvalStatus: problem.approvalStatus || 'APPROVED',
@@ -4132,7 +4151,10 @@ async function handleCreateQuestion(
   const title = typeof body.title === 'string' ? body.title.trim() : ''
   const slug = typeof body.slug === 'string' ? body.slug.trim().toLowerCase() : ''
   const difficulty = typeof body.difficulty === 'string' ? body.difficulty.trim() : 'Easy'
-  const topic = typeof body.topic === 'string' ? body.topic.trim() : (typeof body.subdivision === 'string' ? body.subdivision.trim() : 'General')
+  const requestedTopic = typeof body.topic === 'string' ? body.topic.trim() : (typeof body.subdivision === 'string' ? body.subdivision.trim() : 'General')
+  const isLearnTopicQuestion = body.questionType === 'LEARN_TOPIC'
+  const learnTopic = isLearnTopicQuestion ? findLearnTopic(requestedTopic) : undefined
+  const topic = learnTopic?.title ?? requestedTopic
   const description = typeof body.description === 'string' ? body.description.trim() : ''
   const inputFormat = typeof body.inputFormat === 'string' ? body.inputFormat.trim() : ''
   const outputFormat = typeof body.outputFormat === 'string' ? body.outputFormat.trim() : ''
@@ -4197,9 +4219,18 @@ async function handleCreateQuestion(
     }
   }
 
-  const { data: existingList } = await supabaseServer.from('Problem').select('id, slug')
-  const isSlugTaken = (existingList || []).some((p: any) => p.slug === slug)
-  if (isSlugTaken) {
+  if (isLearnTopicQuestion && !learnTopic) {
+    return sendJson(res, 400, {
+      success: false,
+      error: 'Invalid Topic',
+      message: 'Choose one of the Learn Coding topics.',
+    })
+  }
+
+  // The built-in Learn questions count too: students see them whether or not they have been imported.
+  const { data: sameSlug, error: slugErr } = await supabaseServer.from('Problem').select('id').eq('slug', slug).maybeSingle()
+  if (slugErr) throw slugErr
+  if (sameSlug || isBuiltInLearnSlug(slug)) {
     return sendJson(res, 409, {
       success: false,
       error: 'Slug Conflict',
@@ -4216,7 +4247,7 @@ async function handleCreateQuestion(
 
   const problemId = `prob-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`
 
-  const learningUnitId = typeof body.learningUnitId === 'string' && body.learningUnitId.trim()
+  const learningUnitId = !learnTopic && typeof body.learningUnitId === 'string' && body.learningUnitId.trim()
     ? body.learningUnitId.trim()
     : null
 
@@ -4237,7 +4268,7 @@ async function handleCreateQuestion(
   }
 
   let beltId: string | null = null
-  if (learningUnitId) {
+  if (learningUnitId || learnTopic) {
     beltId = null
   } else {
     const rawBelt = body.beltId !== undefined ? body.beltId : body.belt
@@ -4265,7 +4296,11 @@ async function handleCreateQuestion(
     beltId = matchedBelt.id
   }
 
-  const order = typeof body.order === 'number' && !isNaN(body.order) ? body.order : 1
+  const order = typeof body.order === 'number' && !isNaN(body.order)
+    ? body.order
+    : learnTopic
+      ? await getNextLearnOrder(learnTopic.title, learnTopic.slug)
+      : 1
 
   const legacyExamples = examples.map((ex: any, idx: number) => ({
     label: ex.label || `Example ${idx + 1}`,
@@ -4488,7 +4523,29 @@ async function handleUpdateQuestion(
 
   if (typeof body.title === 'string' && body.title.trim()) updates.title = body.title.trim()
   if (typeof body.difficulty === 'string' && ['Easy', 'Medium', 'Hard'].includes(body.difficulty)) updates.difficulty = body.difficulty
-  if (typeof body.topic === 'string') updates.subdivision = body.topic.trim()
+  const requestedTopic = typeof body.topic === 'string' ? body.topic : body.subdivision
+  if (typeof requestedTopic === 'string' && requestedTopic.trim()) updates.subdivision = requestedTopic.trim()
+  if (getLearnTopicOf(existing)) {
+    const learnTopic = findLearnTopic(updates.subdivision ?? existing.subdivision)
+    if (!learnTopic) {
+      return sendJson(res, 400, {
+        success: false,
+        error: 'Invalid Topic',
+        message: 'Choose one of the Learn Coding topics.',
+      })
+    }
+    if (body.beltId || body.belt || body.learningUnitId) {
+      return sendJson(res, 400, {
+        success: false,
+        error: 'Learn Coding Question',
+        message: 'This question belongs to Learn Coding. To use it in Practice or a lesson, create a new question there.',
+      })
+    }
+    updates.subdivision = learnTopic.title
+    delete body.beltId
+    delete body.belt
+    delete body.learningUnitId
+  }
   if (typeof body.description === 'string') updates.description = body.description.trim()
   if (typeof body.inputFormat === 'string') updates.inputFormat = body.inputFormat.trim()
   if (typeof body.outputFormat === 'string') updates.outputFormat = body.outputFormat.trim()
@@ -4701,13 +4758,7 @@ async function handleDuplicateQuestion(
     })
   }
 
-  const { data: allMatching, error: findErr } = await supabaseServer
-    .from('Problem')
-    .select('*')
-
-  if (findErr) throw findErr
-
-  const original = (allMatching || []).find((p: any) => p.id === id || p.slug === id)
+  const original = await findQuestionByIdOrSlug(id)
   if (!original) {
     return sendJson(res, 404, {
       success: false,
@@ -4738,8 +4789,7 @@ async function handleDuplicateQuestion(
   // Generate unique duplicate slug
   const baseSlug = `${original.slug}-copy`
   let duplicateSlug = baseSlug
-  const isSlugTaken = (allMatching || []).some((p: any) => p.slug === duplicateSlug)
-  if (isSlugTaken) {
+  if (await findQuestionByIdOrSlug(duplicateSlug)) {
     duplicateSlug = `${baseSlug}-${Date.now().toString().slice(-4)}`
   }
 
@@ -5123,18 +5173,40 @@ async function handleDeleteQuestion(
     })
   }
 
-  const { data: allMatching, error: findErr } = await supabaseServer
-    .from('Problem')
-    .select('id, slug, title')
-
-  if (findErr) throw findErr
-
-  const existing = (allMatching || []).find((p: any) => p.id === id || p.slug === id)
+  const existing = await findQuestionByIdOrSlug(id)
   if (!existing) {
     return sendJson(res, 404, {
       success: false,
       error: 'Question Not Found',
       message: `Question with identifier "${id}" was not found.`,
+    })
+  }
+
+  // The app contains this question too, and students would see that version again if the stored one were gone.
+  if (getLearnTopicOf(existing) && isBuiltInLearnSlug(existing.slug)) {
+    const { error: archiveErr } = await supabaseServer
+      .from('Problem')
+      .update({ status: 'ARCHIVED', isActive: false, updatedBy: adminId, updatedAt: new Date().toISOString() })
+      .eq('id', existing.id)
+    if (archiveErr) throw archiveErr
+    invalidateJudgeSuiteCache(existing.slug)
+    invalidateCurriculumCache()
+    await recordAdminAudit(
+      SUPER_ADMIN_EMAIL,
+      adminId,
+      'ARCHIVE_QUESTION',
+      'QUESTION',
+      existing.id,
+      `${existing.title} (${existing.slug})`,
+      { previousStatus: existing.status, newStatus: 'ARCHIVED', requested: 'DELETE' },
+      'SUCCESS',
+      null,
+      clientIp
+    )
+    return sendJson(res, 200, {
+      success: true,
+      message: `"${existing.title}" is one of the original Learn questions, so it was archived instead of deleted. Students no longer see it.`,
+      data: { id: existing.id, slug: existing.slug, title: existing.title, archived: true },
     })
   }
 
@@ -5241,9 +5313,7 @@ async function handleRunQuestionTests(
       })
     }
 
-    const { data: allMatching, error: pErr } = await supabaseServer.from('Problem').select('id, slug, title')
-    if (pErr) throw pErr
-    const found = (allMatching || []).find((p: any) => p.id === idOrSlug || p.slug === idOrSlug)
+    const found = await findQuestionByIdOrSlug(idOrSlug)
     if (!found) {
       return sendJson(res, 404, {
         success: false,
@@ -6528,9 +6598,9 @@ async function handleToggleLearningUnitStatus(
 }
 
 async function handleListBelts(res: ServerResponse) {
-  const [beltsRes, problemsRes] = await Promise.all([
+  const [beltsRes, problems] = await Promise.all([
     supabaseServer.from('Belt').select('*').order('order', { ascending: true }),
-    supabaseServer.from('Problem').select('id, beltId, learningUnitId, isActive, slug, status, approvalStatus'),
+    readAllRows('Problem', 'id, beltId, learningUnitId, isActive, slug, status, approvalStatus'),
   ])
 
   let rawBelts = beltsRes.data || []
@@ -6547,7 +6617,7 @@ async function handleListBelts(res: ServerResponse) {
   }
 
   // Strictly isolate Practice Belt counts: exclude LU-linked and beltless/orphaned records
-  const allProblems = (problemsRes.data || []).filter((p: any) => !p.learningUnitId && Boolean(p.beltId))
+  const allProblems = problems.filter((p: any) => !p.learningUnitId && Boolean(p.beltId))
 
   const belts = rawBelts.map((b: any) => {
     // Count problems explicitly assigned to this belt

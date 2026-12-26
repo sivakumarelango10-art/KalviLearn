@@ -56,7 +56,8 @@ function pruneIdempotencyCache() {
   }
 }
 
-import { isValidQuestionId, normalizeLanguage, isPythonOnlyQuestion, isLanguageSupportedForQuestion, MAX_CODE_CHARS } from './judge/questionId'
+import { isValidQuestionId, normalizeLanguage, MAX_CODE_CHARS } from './judge/questionId'
+import { findLanguageProblem } from './judge/testRepository'
 
 export async function resolvePracticeProblem(slug: string): Promise<ResolvedProblemEntry | { status: 'not_found' }> {
   const cached = problemIdCache.get(slug)
@@ -442,14 +443,12 @@ export default async function handler(
     })
   }
 
-  if (!isLanguageSupportedForQuestion(questionSlug, language)) {
-    const displayLang = language === 'nodejs' ? 'JavaScript' : language === 'cpp' ? 'C++' : language === 'java' ? 'Java' : language
+  const languageProblem = await findLanguageProblem(questionSlug, language)
+  if (languageProblem) {
     return sendJson(400, {
       success: false,
       error: 'Unsupported Language',
-      message: isPythonOnlyQuestion(questionSlug)
-        ? 'This question only supports Python.'
-        : `${displayLang} isn't available for this question yet.`,
+      message: languageProblem,
     })
   }
 

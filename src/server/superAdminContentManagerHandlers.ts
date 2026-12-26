@@ -13,6 +13,7 @@ import {
 } from '../lib/contentPermissions'
 import { recordContentAudit } from './contentRbac'
 import { registerCustomSuite } from './judge/testRepository'
+import { readAllRows } from './readAllRows'
 
 export interface SuperAdminDeps {
   SUPER_ADMIN_EMAIL: string
@@ -1220,17 +1221,16 @@ export async function handleListPendingContentApprovals(
   deps: SuperAdminDeps,
   res: ServerResponse
 ) {
-  const [probRes, unitRes, usersRes] = await Promise.all([
-    supabaseServer.from('Problem').select('id, slug, title, difficulty, learningUnitId, status, approvalStatus, submittedForReviewAt, submittedForReviewBy, updatedBy, updatedAt'),
+  const [problems, unitRes, usersRes] = await Promise.all([
+    readAllRows('Problem', 'id, slug, title, difficulty, learningUnitId, status, approvalStatus, submittedForReviewAt, submittedForReviewBy, updatedBy, updatedAt'),
     supabaseServer.from('LearningUnit').select('id, moduleId, title, status, approvalStatus, submittedForReviewAt, submittedForReviewBy, updatedBy, updatedAt'),
     supabaseServer.from('users').select('id, email, name'),
   ])
-  if (probRes.error) throw probRes.error
   if (unitRes.error) throw unitRes.error
 
   const usersById = new Map<string, any>((usersRes.data || []).map((u: any) => [u.id, u]))
 
-  const pendingQuestions = (probRes.data || [])
+  const pendingQuestions = problems
     .filter((p: any) => p.approvalStatus === 'PENDING_REVIEW' || p.status === 'PENDING_REVIEW')
     .map((p: any) => {
       const submitter = usersById.get(p.submittedForReviewBy || p.updatedBy)

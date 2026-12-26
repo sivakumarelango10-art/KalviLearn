@@ -1,14 +1,14 @@
-import React, { useMemo } from 'react'
+import React from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 import type { CodingTopic } from '@/coding/types'
 import type { LearnCodingTopic } from '@/data/learn/coding'
-import { getLearnQuestionsByTopic } from '@/data/learn/coding'
 import { FormattedText } from '@/components/common/FormattedText'
 import { cn } from '@/lib/utils'
 
 interface CodingTopicCardProps {
   topic: CodingTopic | LearnCodingTopic
+  questionCount: number
   className?: string
 }
 
@@ -16,13 +16,8 @@ interface CodingTopicCardProps {
  * CodingTopicCard
  * Displays a single Coding topic with icon, title, description, real question count, and Solve CTA.
  */
-export const CodingTopicCard: React.FC<CodingTopicCardProps> = ({ topic, className }) => {
+export const CodingTopicCard: React.FC<CodingTopicCardProps> = ({ topic, questionCount, className }) => {
   const Icon = topic.icon
-
-  const topicKey = (topic as any).slug || topic.id
-  const questionCount = useMemo(() => {
-    return getLearnQuestionsByTopic(topicKey).length
-  }, [topicKey])
 
   return (
     <Link

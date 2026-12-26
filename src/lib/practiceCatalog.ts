@@ -9,6 +9,7 @@ import {
   type CatalogProblemDetail,
   type PracticeCatalog,
 } from './builtInPractice'
+import { fetchStudentView } from './studentView'
 
 /**
  * Loads the Practice questions the server shows students. When the server cannot answer, the questions built into the app
@@ -16,11 +17,10 @@ import {
  */
 
 const FRESH_MS = 60_000
-const TIMEOUT_MS = 5_000
 
 type Answer<T> = { kind: 'ok'; data: T; fromDatabase: boolean } | { kind: 'missing' } | { kind: 'unavailable' }
 
-export type ProblemAnswer = { kind: 'ok'; problem: CatalogProblemDetail } | { kind: 'missing' } | { kind: 'unavailable' }
+export type ProblemAnswer = { kind: 'ok'; question: CatalogProblemDetail } | { kind: 'missing' } | { kind: 'unavailable' }
 
 let catalogEntry: { catalog: PracticeCatalog; timestamp: number } | null = null
 let catalogRequest: Promise<PracticeCatalog | null> | null = null
@@ -35,20 +35,12 @@ export function clearPracticeCatalogCache(): void {
 }
 
 async function request<T>(query: string, isValid: (data: any) => boolean): Promise<Answer<T>> {
-  if (typeof window === 'undefined') return { kind: 'unavailable' }
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
-  try {
-    const res = await fetch(`/api/curriculum/practice?view=student${query}`, { signal: controller.signal })
-    const body = await res.json()
-    if (res.status === 404 && body?.success === false) return { kind: 'missing' }
-    if (!res.ok || !body?.success || !isValid(body.data)) return { kind: 'unavailable' }
-    return { kind: 'ok', data: body.data, fromDatabase: !body.fallback }
-  } catch {
-    return { kind: 'unavailable' }
-  } finally {
-    clearTimeout(timer)
-  }
+  const answer = await fetchStudentView(`student${query}`)
+  if (!answer) return { kind: 'unavailable' }
+  const { status, body } = answer
+  if (status === 404 && body?.success === false) return { kind: 'missing' }
+  if (status !== 200 || !body?.success || !isValid(body.data)) return { kind: 'unavailable' }
+  return { kind: 'ok', data: body.data, fromDatabase: !body.fallback }
 }
 
 /** The catalogue already loaded from the database, or the built-in one. Never waits. */
@@ -78,7 +70,7 @@ export function getKnownPracticeProblem(slug: string): CatalogProblemDetail | nu
 
 export async function loadPracticeProblem(slug: string): Promise<ProblemAnswer> {
   const known = getKnownPracticeProblem(slug)
-  if (known) return { kind: 'ok', problem: known }
+  if (known) return { kind: 'ok', question: known }
   const answer = await request<CatalogProblemDetail>(
     `&slug=${encodeURIComponent(slug)}`,
     (d) => Boolean(d?.slug) && Array.isArray(d.testCases)
@@ -86,10 +78,10 @@ export async function loadPracticeProblem(slug: string): Promise<ProblemAnswer> 
   if (answer.kind === 'missing') return answer
   if (answer.kind === 'ok') {
     if (answer.fromDatabase) problemEntries.set(slug, { problem: answer.data, timestamp: Date.now() })
-    return { kind: 'ok', problem: answer.data }
+    return { kind: 'ok', question: answer.data }
   }
   const builtIn = findBuiltInProblem(slug)
-  return builtIn ? { kind: 'ok', problem: toBuiltInDetail(builtIn) } : answer
+  return builtIn ? { kind: 'ok', question: toBuiltInDetail(builtIn) } : answer
 }
 
 // ─── The shapes the Practice pages work with ────────────────────────────────

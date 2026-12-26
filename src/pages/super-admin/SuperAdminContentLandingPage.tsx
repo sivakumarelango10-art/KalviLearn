@@ -11,8 +11,8 @@ import {
   ChevronRight,
   Sparkles,
 } from 'lucide-react'
-import { fetchCurriculumModules, fetchBelts } from '@/lib/superAdminService'
-import { CODING_TOPICS } from '@/coding/topics'
+import { fetchCurriculumModules, fetchBelts, fetchLearnTopics } from '@/lib/superAdminService'
+import { LEARN_TOPICS } from '@/lib/learnQuestions'
 import { cn } from '@/lib/utils'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 
@@ -22,17 +22,18 @@ export const SuperAdminContentLandingPage: React.FC = () => {
   const [, setLoading] = useState(true)
   const [stats, setStats] = useState({
     courses: { modules: 10, units: 85, published: 10 },
-    learn: { topics: 24, belts: 10, problems: 480, active: 24 },
-    practice: { topics: 15, belts: 10, problems: 325, published: 325 },
+    learn: { topics: LEARN_TOPICS.length, problems: 480, published: 480 },
+    practice: { belts: 10, problems: 500, published: 500 },
   })
 
   useEffect(() => {
     let mounted = true
     async function loadStats() {
       try {
-        const [currRes, beltsRes] = await Promise.allSettled([
+        const [currRes, beltsRes, learnRes] = await Promise.allSettled([
           fetchCurriculumModules(),
-          fetchBelts(),
+          fetchBelts({ forceRefresh: true }),
+          fetchLearnTopics(),
         ])
 
         if (!mounted) return
@@ -48,15 +49,25 @@ export const SuperAdminContentLandingPage: React.FC = () => {
 
         let pBelts = 10
         let pProbs = 500
+        let pPub = 500
         if (beltsRes.status === 'fulfilled' && beltsRes.value?.data?.stats) {
           pBelts = beltsRes.value.data.stats.totalBelts || 10
           pProbs = beltsRes.value.data.stats.totalProblems || 500
+          pPub = beltsRes.value.data.stats.publishedProblems
+        }
+
+        // Questions that are not imported yet are visible to students too.
+        const learn = { topics: LEARN_TOPICS.length, problems: 480, published: 480 }
+        if (learnRes.status === 'fulfilled' && learnRes.value?.data?.topics) {
+          const { topics } = learnRes.value.data
+          learn.problems = topics.reduce((sum, t) => sum + t.total + t.notImported, 0)
+          learn.published = topics.reduce((sum, t) => sum + t.published + t.notImported, 0)
         }
 
         setStats({
           courses: { modules: cModules, units: cUnits, published: cPub },
-          learn: { topics: CODING_TOPICS.length || 24, belts: pBelts, problems: pProbs, active: CODING_TOPICS.length || 24 },
-          practice: { topics: 15, belts: pBelts, problems: 325, published: 325 },
+          learn,
+          practice: { belts: pBelts, problems: pProbs, published: pPub },
         })
       } catch (err) {
         console.error('Failed to load content stats:', err)
@@ -90,46 +101,46 @@ export const SuperAdminContentLandingPage: React.FC = () => {
         '10 Core CS Curriculum Modules',
         '85 Progressive Learning Units',
         'Multilingual Snippets (Python, C++, Java, JS)',
-        'Theory, Visuals, Approach & Formatted I/O',
+        'Coding Questions Attached to Lessons',
       ],
     },
     {
       id: 'learn-coding',
       title: 'Learn Coding',
-      description: 'Manage coding topics, structured learning modules, and belt-based learning.',
+      description: 'Manage the coding topics and questions students see under Learn > Coding.',
       icon: Code,
       href: '/super-admin/content/learn-coding',
       accentColor: 'from-emerald-500/20 to-teal-500/10 border-emerald-500/30 text-emerald-400 group-hover:border-emerald-500/60',
       iconBg: 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20',
-      badge: 'Topics & Belts',
+      badge: `${stats.learn.topics} Topics`,
       metrics: [
-        { label: 'Topic Modules', value: stats.learn.topics },
-        { label: 'Practice Belts', value: stats.learn.belts },
-        { label: 'Exercises', value: `${stats.learn.problems}+` },
+        { label: 'Topics', value: stats.learn.topics },
+        { label: 'Questions', value: stats.learn.problems },
+        { label: 'Published', value: `${stats.learn.published}/${stats.learn.problems}` },
       ],
       highlights: [
-        'Section A: 24 Structured Topic Modules',
-        'Section B: 10 Martial Arts Practice Belts',
-        'In-Topic & Belt Question Management',
-        'Dedicated Student Workspace Previews',
+        'The same topics students see',
+        'Questions Managed Topic by Topic',
+        'Full Test Case Manager (Public & Hidden)',
+        'Student Workspace Previews',
       ],
     },
     {
       id: 'practice-coding',
       title: 'Practice Coding',
-      description: 'Manage coding practice topics and their associated programming questions.',
+      description: 'Manage the questions students practice belt by belt.',
       icon: Terminal,
       href: '/super-admin/content/practice-coding',
       accentColor: 'from-red-500/20 to-rose-500/10 border-red-500/30 text-red-400 group-hover:border-red-500/60',
       iconBg: 'bg-red-500/10 text-red-400 border border-red-500/20',
-      badge: '15 Practice Topics',
+      badge: `${stats.practice.belts} Belts`,
       metrics: [
-        { label: 'Practice Topics', value: stats.practice.topics },
-        { label: 'Curated Problems', value: stats.practice.problems },
+        { label: 'Belts', value: stats.practice.belts },
+        { label: 'Questions', value: stats.practice.problems },
         { label: 'Published', value: `${stats.practice.published}/${stats.practice.problems}` },
       ],
       highlights: [
-        '15 Core Practice Topics (2D Arrays to OOP)',
+        'Yellow Belt to Black Belt',
         'Full Test Case Manager (Public & Hidden)',
         'Interactive Admin Multi-Language Test Runner',
         'Zero-Leakage Student Security Enforcement',
@@ -197,7 +208,7 @@ export const SuperAdminContentLandingPage: React.FC = () => {
         <div className="bg-neutral-900/80 border border-neutral-800 rounded-xl p-3.5">
           <div className="text-[11px] font-medium text-neutral-400 uppercase tracking-wider">Total Practice</div>
           <div className="text-xl font-black text-white mt-1">{stats.practice.problems} Problems</div>
-          <div className="text-[11px] text-neutral-500 mt-0.5">500 Belt Challenges</div>
+          <div className="text-[11px] text-neutral-500 mt-0.5">Belt challenges</div>
         </div>
         <div className="bg-neutral-900/80 border border-neutral-800 rounded-xl p-3.5">
           <div className="text-[11px] font-medium text-neutral-400 uppercase tracking-wider">Languages</div>
@@ -268,7 +279,7 @@ export const SuperAdminContentLandingPage: React.FC = () => {
                 </div>
 
                 {/* Bottom Metrics Bar & CTA */}
-                <div className="mt-6 pt-4 border-t border-neutral-800/80 flex items-center justify-between">
+                <div className="mt-6 pt-4 border-t border-neutral-800/80 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-4">
                     {sec.metrics.map((m, idx) => (
                       <div key={idx} className="text-left">
