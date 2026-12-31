@@ -28,7 +28,7 @@ The test data was not the main problem. The bank is correct and every hidden cas
   - `scripts/lib/node-io-patterns.ts`
   - sections N and P in `scripts/test-judge-pipeline.ts`
   - native secret-isolation tests in `scripts/test-security-hardening.ts`
-- New fix scripts (idempotent, already applied): `scripts/fix-tree-input-format.cjs`, `scripts/fix-edit-distance-io.cjs`.
+- New fix scripts (idempotent, already applied, since removed; see Git history): `scripts/fix-tree-input-format.cjs`, `scripts/fix-edit-distance-io.cjs`.
 - `package.json`: `test:practice-oracle` and `test:judge-all`, both added to `test:all`.
 
 ## 3. Execution pipeline
