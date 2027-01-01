@@ -1,5 +1,5 @@
 /**
- * KalviLearn Server-Side TeamSync Client
+ * Sinc Learn Server-Side TeamSync Client
  *
  * Responsibilities:
  * - Build and dispatch authenticated HTTPS requests to TeamSync API
@@ -8,7 +8,7 @@
  * - Enforce idempotency (Idempotency-Key)
  * - Enforce server-side timeout protection via AbortController
  * - Implement bounded retry strategy for transient errors (502, 503, 504, network timeout)
- * - Normalize TeamSync responses into safe, predictable KalviLearn models
+ * - Normalize TeamSync responses into safe, predictable Sinc Learn models
  * - Provide structured integration logging with zero credential leakage
  */
 

@@ -12,7 +12,7 @@ const supabaseAnonKey =
   'sb_publishable_UFx1PWpHPXwzyVLhO4DMmQ_0CG9_h40'
 
 /**
- * Singleton Supabase client instance configured for Kalvi Learn
+ * Singleton Supabase client instance configured for Sinc Learn
  */
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
@@ -23,7 +23,7 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
 })
 
 /**
- * Authoritative constants and explicit redirect allowlist for KalviLearn authentication.
+ * Authoritative constants and explicit redirect allowlist for Sinc Learn authentication.
  * Prevents open-redirect vulnerabilities while seamlessly supporting both local development
  * (ports 5174, 5173, 4173) and production (kalvilearn.vercel.app).
  */

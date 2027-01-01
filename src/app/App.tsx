@@ -5,7 +5,7 @@ import { AuthProvider } from '@/contexts/AuthContext'
 import { GlobalErrorBoundary } from '@/components/common/GlobalErrorBoundary'
 
 /**
- * Root Application Component for Kalvi Learn with GlobalErrorBoundary & AuthProvider
+ * Root Application Component for Sinc Learn with GlobalErrorBoundary & AuthProvider
  */
 export const App: FC = () => {
   return (

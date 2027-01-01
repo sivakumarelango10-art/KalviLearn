@@ -22,11 +22,11 @@ export interface MentorWelcomeHeroProps {
 /**
  * MentorWelcomeHero
  *
- * Implements the Kalvi Learn dark hero design system for the Mentor Panel.
+ * Implements the Sinc Learn dark hero design system for the Mentor Panel.
  * Uses the exact visual aesthetics from the Student Portal:
  * - Rounded dark gradient container
- * - Ambient Kalvi red glow accent
- * - Top pill badge: "Kalvi Learn Mentor Platform"
+ * - Ambient brand red glow accent
+ * - Top pill badge: "Sinc Learn Mentor Platform"
  * - Dynamic "Welcome back, [Mentor Name]" heading
  * - Primary red CTA ("View Students →") and secondary CTA ("Live Submissions")
  * - Translucent right-side mentor cohort telemetry card with SVG circular ring
@@ -52,7 +52,7 @@ export const MentorWelcomeHero: React.FC<MentorWelcomeHeroProps> = ({
         className
       )}
     >
-      {/* Subtle Kalvi red ambient glow on top-right */}
+      {/* Subtle brand red ambient glow on top-right */}
       <div
         className="absolute right-0 top-0 translate-x-12 -translate-y-12 w-80 h-80 bg-[#ED2A2B]/15 rounded-full blur-3xl pointer-events-none"
         aria-hidden="true"
@@ -63,7 +63,7 @@ export const MentorWelcomeHero: React.FC<MentorWelcomeHeroProps> = ({
         <div className="space-y-3 max-w-xl">
           {/* Top Pill Badge */}
           <div className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-white/10 text-white border border-white/15">
-            <span>Kalvi Learn Mentor Platform</span>
+            <span>Sinc Learn Mentor Platform</span>
           </div>
 
           {/* Dynamic Welcome Heading */}

@@ -45,7 +45,7 @@ const MENU_OPTIONS: MenuOption[] = [
   {
     type: 'FEEDBACK',
     label: 'Give Feedback',
-    description: 'Share your thoughts and rating on KalviLearn',
+    description: 'Share your thoughts and rating on Sinc Learn',
     icon: MessageSquare,
     badgeColor: 'text-blue-600 bg-blue-50 border-blue-200',
   },

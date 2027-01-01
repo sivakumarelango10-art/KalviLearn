@@ -21,7 +21,7 @@ export const FeedbackSuccess: React.FC<FeedbackSuccessProps> = ({ result, onDone
           Feedback submitted!
         </h3>
         <p className="text-xs text-[#5d5e64] mt-1.5 max-w-xs leading-relaxed">
-          Thank you for helping us improve KalviLearn.
+          Thank you for helping us improve Sinc Learn.
         </p>
       </div>
 

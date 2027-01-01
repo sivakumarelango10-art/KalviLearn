@@ -1,19 +1,19 @@
-# KalviLearn ↔ TeamSync Integration API Specification (Phase 3)
+# Sinc Learn ↔ TeamSync Integration API Specification (Phase 3)
 
 ## 1. Overview
 
-This document specifies the server-to-server integration between **KalviLearn** (source) and **TeamSync** (destination).
-KalviLearn users can submit Bug Reports, Feature Suggestions, General Feedback, Issues, Improvement Suggestions, and Other reports. KalviLearn securely dispatches these reports as authoritative tickets to the TeamSync platform.
+This document specifies the server-to-server integration between **Sinc Learn** (source) and **TeamSync** (destination).
+Sinc Learn users can submit Bug Reports, Feature Suggestions, General Feedback, Issues, Improvement Suggestions, and Other reports. Sinc Learn securely dispatches these reports as authoritative tickets to the TeamSync platform.
 
 ```
 ┌───────────────────────────────┐
-│     KalviLearn Frontend       │
+│     Sinc Learn Frontend       │
 │  (Feedback UI / Modal Dialog) │
 └───────────────┬───────────────┘
                 │ HTTPS (Client Session Bearer Token)
                 ▼
 ┌───────────────────────────────┐
-│     KalviLearn Backend        │
+│     Sinc Learn Backend        │
 │  (/api/integrations/teamsync) │
 │  - Auth Verification          │
 │  - Rate Limiting (15/10min)   │
@@ -41,7 +41,7 @@ KalviLearn users can submit Bug Reports, Feature Suggestions, General Feedback, 
 ## 2. Security Architecture
 
 1. **Zero Secret Exposure**: The TeamSync API Key (`TEAMSYNC_API_KEY`) and TeamSync URL (`TEAMSYNC_API_URL`) are strictly maintained within server-side environment variables. No credentials are leaked to client bundles, HTML, local storage, or network traffic visible to the browser.
-2. **Server-Authoritative User Identity**: The KalviLearn client is never trusted to report the author's identity. The backend verifies the Bearer session token via Supabase Auth / PostgreSQL `users` table and snapshots the verified `user.id`, `user.email`, `user.name`, and `user.role`.
+2. **Server-Authoritative User Identity**: The Sinc Learn client is never trusted to report the author's identity. The backend verifies the Bearer session token via Supabase Auth / PostgreSQL `users` table and snapshots the verified `user.id`, `user.email`, `user.name`, and `user.role`.
 3. **Idempotency & Replay Protection**: Every request provides an `Idempotency-Key` (matching the unique `FB-XXXX` reference or custom key). Resubmissions within 60 seconds return cached results without generating duplicate tickets.
 4. **Sliding-Window Rate Limiting**: Users and client IPs are throttled to 15 submissions per 10-minute sliding window.
 
@@ -51,7 +51,7 @@ KalviLearn users can submit Bug Reports, Feature Suggestions, General Feedback, 
 
 ### `POST /api/integrations/teamsync/tickets`
 
-Creates a local feedback report in KalviLearn and dispatches it directly to the TeamSync Ticket API.
+Creates a local feedback report in Sinc Learn and dispatches it directly to the TeamSync Ticket API.
 
 #### Headers
 | Header | Required | Description |
@@ -118,7 +118,7 @@ Creates a local feedback report in KalviLearn and dispatches it directly to the 
     "ticketNumber": "TS-1052",
     "status": "OPEN"
   },
-  "message": "Report successfully submitted to KalviLearn and synchronized with TeamSync."
+  "message": "Report successfully submitted to Sinc Learn and synchronized with TeamSync."
 }
 ```
 
@@ -163,7 +163,7 @@ Returned when an identical request with the same `X-Idempotency-Key` is re-sent 
 ```
 
 ### G. TeamSync Service Unavailable (HTTP 201 with Fallback / HTTP 504)
-When TeamSync times out or returns 502/503/504, KalviLearn preserves the report locally in PostgreSQL and marks `teamsync_status = 'RETRY_REQUIRED'`:
+When TeamSync times out or returns 502/503/504, Sinc Learn preserves the report locally in PostgreSQL and marks `teamsync_status = 'RETRY_REQUIRED'`:
 ```json
 {
   "success": true,
@@ -176,7 +176,7 @@ When TeamSync times out or returns 502/503/504, KalviLearn preserves the report 
     "status": "QUEUED_FOR_RETRY",
     "message": "Ticket saved locally; TeamSync synchronization will retry."
   },
-  "message": "Report saved locally in KalviLearn. TeamSync synchronization is queued."
+  "message": "Report saved locally in Sinc Learn. TeamSync synchronization is queued."
 }
 ```
 
@@ -184,7 +184,7 @@ When TeamSync times out or returns 502/503/504, KalviLearn preserves the report 
 
 ## 5. TeamSync Outbound Contract
 
-KalviLearn sends the following payload to `${TEAMSYNC_API_URL}/api/v1/tickets`:
+Sinc Learn sends the following payload to `${TEAMSYNC_API_URL}/api/v1/tickets`:
 
 ```json
 {
@@ -230,10 +230,10 @@ TEAMSYNC_WEBHOOK_SECRET=your_server_side_teamsync_webhook_secret
 
 ---
 
-## 7. Phase 4: TeamSync → KalviLearn Inbound Webhooks & Real-Time Sync
+## 7. Phase 4: TeamSync → Sinc Learn Inbound Webhooks & Real-Time Sync
 
 ### Overview
-In Phase 4, ticket changes occurring inside TeamSync (status changes, triage, assignment, priority escalation, staff comments, resolution, and closure) are streamed back to KalviLearn in real-time via authenticated webhooks.
+In Phase 4, ticket changes occurring inside TeamSync (status changes, triage, assignment, priority escalation, staff comments, resolution, and closure) are streamed back to Sinc Learn in real-time via authenticated webhooks.
 
 ```
 ┌──────────────────────────────┐
@@ -244,7 +244,7 @@ In Phase 4, ticket changes occurring inside TeamSync (status changes, triage, as
                │ Headers: X-TeamSync-Signature, X-TeamSync-Timestamp, X-TeamSync-Event-ID
                ▼
 ┌──────────────────────────────┐
-│     KalviLearn Webhook       │
+│     Sinc Learn Webhook       │
 │ (/api/integrations/teamsync/ │
 │          webhooks)           │
 │  - HMAC-SHA256 Verification  │
@@ -256,7 +256,7 @@ In Phase 4, ticket changes occurring inside TeamSync (status changes, triage, as
                │
                ▼
 ┌──────────────────────────────┐
-│  KalviLearn PostgreSQL DB    │
+│  Sinc Learn PostgreSQL DB    │
 │  - feedback_reports          │
 │  - feedback_comments         │
 │  - feedback_audit_logs       │
@@ -265,7 +265,7 @@ In Phase 4, ticket changes occurring inside TeamSync (status changes, triage, as
                │ Supabase Realtime Channel
                ▼
 ┌──────────────────────────────┐
-│     KalviLearn Frontend      │
+│     Sinc Learn Frontend      │
 │  (Live Status & Chat Badge)  │
 └──────────────────────────────┘
 ```
@@ -283,7 +283,7 @@ In Phase 4, ticket changes occurring inside TeamSync (status changes, triage, as
 
 #### Supported Event Types
 1. `STATUS_CHANGED` / `RESOLVED` / `CLOSED` / `REOPENED`
-   - Validates transition according to KalviLearn lifecycle rules (`OPEN` -> `TRIAGED` -> `IN_PROGRESS` -> `RESOLVED` -> `CLOSED` -> `OPEN`).
+   - Validates transition according to Sinc Learn lifecycle rules (`OPEN` -> `TRIAGED` -> `IN_PROGRESS` -> `RESOLVED` -> `CLOSED` -> `OPEN`).
    - If invalid transition is attempted, responds with HTTP `422 Unprocessable Entity` (`ILLEGAL_STATUS_TRANSITION`) and records failure in `teamsync_webhook_events`.
 2. `PRIORITY_CHANGED`
    - Maps external priority to `LOW`, `MEDIUM`, `HIGH`, `CRITICAL`.
@@ -294,7 +294,7 @@ In Phase 4, ticket changes occurring inside TeamSync (status changes, triage, as
 
 #### Idempotency & Unmapped Tickets
 - If `eventId` has already been processed: Responds with `200 OK` and `{ duplicate: true, code: 'DUPLICATE_EVENT_IGNORED' }`.
-- If ticket does not exist in KalviLearn: Responds with `202 Accepted` and `{ unmapped: true, code: 'UNKNOWN_EXTERNAL_TICKET' }` to prevent remote webhook retry loops while recording event for diagnostics.
+- If ticket does not exist in Sinc Learn: Responds with `202 Accepted` and `{ unmapped: true, code: 'UNKNOWN_EXTERNAL_TICKET' }` to prevent remote webhook retry loops while recording event for diagnostics.
 
 #### Example Webhook Event Payload
 ```json

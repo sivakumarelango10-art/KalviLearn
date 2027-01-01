@@ -1,5 +1,5 @@
 /**
- * KalviLearn Content Manager Access Profile
+ * Sinc Learn Content Manager Access Profile
  *
  * Single fixed capability profile shared by all active CONTENT_MANAGER accounts.
  * Every active Content Manager receives uniform access to:

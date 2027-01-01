@@ -156,7 +156,7 @@ export const SuperAdminContentManagersPage: React.FC = () => {
   }
 
   useEffect(() => {
-    document.title = 'KalviAdmin — Content Manager Management'
+    document.title = 'Sinc Admin — Content Manager Management'
     loadAll()
   }, [])
 
@@ -957,7 +957,7 @@ export const SuperAdminContentManagersPage: React.FC = () => {
                             maxLength={255}
                             value={emailInput}
                             onChange={(e) => setEmailInput(e.target.value)}
-                            placeholder="e.g. ananya.content@kalvilearn.edu"
+                            placeholder="e.g. ananya.content@example.com"
                             className="w-full bg-black border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
                           />
                         </div>

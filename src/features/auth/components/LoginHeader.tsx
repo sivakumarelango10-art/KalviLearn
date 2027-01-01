@@ -13,7 +13,7 @@ export const LoginHeader: FC<LoginHeaderProps> = ({ className }) => {
   return (
     <div className={cn('text-center space-y-1.5', className)}>
       <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-neutral-900">
-        Welcome to Kalvi Learn
+        Welcome to Sinc Learn
       </h1>
       <p className="text-xs sm:text-sm text-neutral-500 font-normal">
         Learn. Practice. Code. Grow.

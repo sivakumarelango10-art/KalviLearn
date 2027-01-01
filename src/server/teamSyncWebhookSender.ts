@@ -2,8 +2,8 @@
  * TeamSync Webhook Sender Module (Phase 4B)
  *
  * Responsibilities:
- * - Generates structured, canonical outbound webhook event payloads for KalviLearn
- * - Cryptographically signs payloads using HMAC-SHA256 (matching KalviLearn Phase 4A)
+ * - Generates structured, canonical outbound webhook event payloads for Sinc Learn
+ * - Cryptographically signs payloads using HMAC-SHA256 (matching Sinc Learn Phase 4A)
  * - Persists all outbound webhook dispatches to `teamsync_webhook_deliveries` (Outbox pattern)
  * - Enforces bounded retries with exponential backoff for transient failures (502, 503, 504, timeout)
  * - Fails fast without retrying permanent client errors (400, 401, 403, 404, 422)
@@ -150,7 +150,7 @@ export function validateWebhookDestination(urlStr: string): { valid: boolean; er
 // ─── HMAC-SHA256 Signature ────────────────────────────────────────────────────
 
 /**
- * Computes an HMAC-SHA256 signature matching the canonical format expected by KalviLearn:
+ * Computes an HMAC-SHA256 signature matching the canonical format expected by Sinc Learn:
  * HMAC_SHA256(secret, `${timestamp}.${rawBody}`)
  */
 export function computeTeamSyncSenderSignature(
@@ -314,7 +314,7 @@ export function buildCommentCreatedEvent(params: {
 // ─── Dispatcher with Outbox Tracking & Bounded Exponential Retries ─────────────
 
 /**
- * Dispatches a webhook event to KalviLearn with outbox persistence and bounded retries.
+ * Dispatches a webhook event to Sinc Learn with outbox persistence and bounded retries.
  */
 export async function dispatchWebhookEvent(
   payload: TeamSyncWebhookEventPayload,

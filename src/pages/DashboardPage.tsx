@@ -123,7 +123,7 @@ export const DashboardPage: React.FC = () => {
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-3 max-w-xl">
             <div className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-white/10 text-white border border-white/15">
-              <span>Kalvi Learn Student Platform</span>
+              <span>Sinc Learn Student Platform</span>
             </div>
             <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight">
               Welcome back, {displayName}
@@ -246,7 +246,7 @@ export const DashboardPage: React.FC = () => {
 
         <div className="bg-white rounded-2xl p-5 border border-neutral-200/80 shadow-sm space-y-2 interactive-card">
           <div className="flex items-center justify-between text-neutral-500">
-            <span className="text-xs font-semibold">Kalvi XP</span>
+            <span className="text-xs font-semibold">Sinc XP</span>
             <Zap className="w-4 h-4 text-amber-500 fill-amber-500" />
           </div>
           <div className="text-2xl font-bold text-neutral-900">{userState.xp}</div>

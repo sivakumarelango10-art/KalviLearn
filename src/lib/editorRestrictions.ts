@@ -1,8 +1,8 @@
 /**
- * KalviLearn Code Editor Security & Anti-Plagiarism Restrictions
+ * Sinc Learn Code Editor Security & Anti-Plagiarism Restrictions
  *
  * Implements platform-wide, editor-scoped restrictions that prevent students
- * from copying code out of KalviLearn's coding editors or pasting external code into them:
+ * from copying code out of Sinc Learn's coding editors or pasting external code into them:
  *
  * 1. Blocks Ctrl+C, Cmd+C (macOS), Ctrl+Insert from copying code out of the editor.
  * 2. Blocks Ctrl+X, Cmd+X (macOS) from cutting code (does not copy to clipboard, does not delete code via cut).

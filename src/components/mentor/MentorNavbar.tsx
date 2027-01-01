@@ -73,8 +73,8 @@ export const MentorNavbar: React.FC<MentorNavbarProps> = ({ onToggleMobileSideba
         >
           <BrandLogo size="sm" orientation="horizontal" showWordmark={false} />
           <div className="flex items-center gap-2">
-            <span className="font-extrabold text-base sm:text-lg tracking-tight text-neutral-900">
-              Kalvi<span className="text-[#ED2A2B]">Learn</span>
+            <span className="font-extrabold text-base sm:text-lg tracking-tight text-neutral-900 whitespace-nowrap">
+              Sinc <span className="text-[#ED2A2B]">Learn</span>
             </span>
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-red-50 text-[#ED2A2B] border border-red-200">
               <ShieldCheck className="w-3 h-3" />
@@ -132,7 +132,7 @@ export const MentorNavbar: React.FC<MentorNavbarProps> = ({ onToggleMobileSideba
             <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-neutral-900 to-neutral-700 text-white font-bold text-xs flex items-center justify-center shadow-xs">
               {initials}
             </div>
-            <span className="font-semibold text-neutral-900">{mentorName}</span>
+            <span className="sr-only sm:not-sr-only font-semibold text-neutral-900">{mentorName}</span>
             <ChevronDown
               className={cn(
                 'w-3.5 h-3.5 text-neutral-500 transition-transform duration-200',

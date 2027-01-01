@@ -109,7 +109,7 @@ export const AppLayout: React.FC = () => {
             </button>
             <div className="hidden sm:flex items-center gap-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
-                Kalvi Learn
+                Sinc Learn
               </span>
               {user?.name && (
                 <>

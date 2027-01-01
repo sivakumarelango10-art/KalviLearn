@@ -29,7 +29,7 @@ export const CampusAnalyticsPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
-    document.title = 'Campus Analytics — KalviLearn'
+    document.title = 'Campus Analytics — Sinc Learn'
     let isMounted = true
 
     const load = async () => {

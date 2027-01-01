@@ -84,7 +84,7 @@ export const CampusProfilePage: React.FC = () => {
             <span>Assigned Campus Scope</span>
           </div>
           <h3 className="text-lg font-bold text-neutral-900">
-            Kalvi Learn — Campus Administration
+            Sinc Learn — Campus Administration
           </h3>
           <p className="text-xs text-neutral-500 leading-relaxed">
             Executive oversight across enrolled students, faculty mentors, and real-time curriculum progress.

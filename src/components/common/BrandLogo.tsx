@@ -11,10 +11,10 @@ interface BrandLogoProps {
 }
 
 /**
- * Official Kalvi Learn Brand Logo Component
+ * Official Sinc Learn Brand Logo Component
  *
- * Mark: Red geometric emblem matching the official Kalvi brand identity
- * Wordmark: "Kalvi" (Red #ED2A2B) + "Learn" (Black #111827)
+ * Mark: three figures joined in a red swirl (public/sinc-logo.png)
+ * Wordmark: "Sinc" (Red #ED2A2B) + "Learn" (Black #111827)
  */
 export const BrandLogo: FC<BrandLogoProps> = ({
   className,
@@ -26,22 +26,22 @@ export const BrandLogo: FC<BrandLogoProps> = ({
 }) => {
   const sizeStyles = {
     sm: {
-      icon: 'w-7 h-8',
+      icon: 'w-8 h-8',
       text: 'text-lg',
       gap: orientation === 'vertical' ? 'gap-2' : 'gap-2.5',
     },
     md: {
-      icon: 'w-9 h-11',
+      icon: 'w-11 h-11',
       text: 'text-xl',
       gap: orientation === 'vertical' ? 'gap-2.5' : 'gap-3',
     },
     lg: {
-      icon: 'w-12 h-14',
+      icon: 'w-14 h-14',
       text: 'text-2xl',
       gap: orientation === 'vertical' ? 'gap-3' : 'gap-3.5',
     },
     xl: {
-      icon: 'w-16 h-20',
+      icon: 'w-20 h-20',
       text: 'text-3xl',
       gap: orientation === 'vertical' ? 'gap-3.5' : 'gap-4',
     },
@@ -57,38 +57,18 @@ export const BrandLogo: FC<BrandLogoProps> = ({
         currentSize.gap,
         className
       )}
-      aria-label="Kalvi Learn"
+      aria-label="Sinc Learn"
       role="img"
     >
-      {/* Official Kalvi Geometric Emblem */}
-      <svg
-        viewBox="0 0 100 120"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        className={cn('flex-shrink-0 transition-transform duration-200', currentSize.icon, iconClassName)}
-        aria-hidden="true"
-      >
-        {/* Outer Red Frame */}
-        <rect
-          x="15"
-          y="15"
-          width="70"
-          height="90"
-          stroke="#ED2A2B"
-          strokeWidth="11"
-          strokeLinejoin="miter"
-        />
-        {/* Inner Chevron forming Stylized 'K' */}
-        <polyline
-          points="79.5 20.5 20.5 60 79.5 99.5"
-          stroke="#ED2A2B"
-          strokeWidth="11"
-          strokeLinecap="square"
-          strokeLinejoin="miter"
-        />
-      </svg>
+      <img
+        src="/sinc-logo.png"
+        alt=""
+        width={256}
+        height={256}
+        className={cn('flex-shrink-0 object-contain', currentSize.icon, iconClassName)}
+      />
 
-      {/* Brand Wordmark: Kalvi (Red) + Learn (Black) */}
+      {/* Brand Wordmark: Sinc (Red) + Learn (Black) */}
       {showWordmark && (
         <span
           className={cn(
@@ -97,7 +77,7 @@ export const BrandLogo: FC<BrandLogoProps> = ({
             textClassName
           )}
         >
-          <span className="text-[#ED2A2B]">Kalvi</span>
+          <span className="text-[#ED2A2B]">Sinc</span>
           <span className="text-neutral-900 ml-1.5 font-semibold">Learn</span>
         </span>
       )}

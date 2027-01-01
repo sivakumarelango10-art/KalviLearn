@@ -1,5 +1,5 @@
 /**
- * KalviLearn Question Sorting & Belt Hierarchy Service
+ * Sinc Learn Question Sorting & Belt Hierarchy Service
  *
  * Implements deterministic hierarchical sorting:
  * 1. Parent Belt numeric order (Belt 1 before Belt 2 .. Belt 10; missing belts last).

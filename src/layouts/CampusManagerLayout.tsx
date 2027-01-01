@@ -53,7 +53,7 @@ export const CampusManagerLayout: React.FC = () => {
               <Menu className="w-5 h-5" />
             </button>
             <span className="font-extrabold text-sm tracking-tight text-neutral-900">
-              Kalvi<span className="text-[#ED2A2B]">Learn</span>
+              Sinc <span className="text-[#ED2A2B]">Learn</span>
             </span>
           </div>
           <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-red-50 text-[#ED2A2B] border border-red-200 uppercase tracking-wider">
