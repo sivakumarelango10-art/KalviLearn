@@ -6,7 +6,7 @@ import { useAuth } from '@/contexts/AuthContext'
 
 /**
  * Dedicated 404 Page Not Found Screen
- * Clean, branded, accessible 404 error page adhering to the KalviLearn design system.
+ * Clean, branded, accessible 404 error page adhering to the Sinc Learn design system.
  */
 export const NotFoundPage: React.FC = () => {
   const navigate = useNavigate()
@@ -72,7 +72,7 @@ export const NotFoundPage: React.FC = () => {
 
         {/* Subtle Platform Reassurance */}
         <div className="pt-4 border-t border-neutral-100 text-[11px] text-neutral-400">
-          Kalvi Learn Student Platform &bull; Continuous Academic Progression
+          Sinc Learn Student Platform &bull; Continuous Academic Progression
         </div>
       </div>
     </main>

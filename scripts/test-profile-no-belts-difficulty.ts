@@ -5,7 +5,7 @@
  * 1. The Belt Mastery Badges section is absent from ProfilePage.tsx.
  * 2. The Problem Breakdown by Difficulty section is absent from ProfilePage.tsx.
  * 3. Associated belt badge cards (B1, B2, B3, solved counters) and difficulty progress bars are not rendered there.
- * 4. Other ProfilePage sections remain visible (Profile Header Card, Kalvi XP, Streak, GrowthMentorCard, Evaluation Engine & Workspace).
+ * 4. Other ProfilePage sections remain visible (Profile Header Card, Sinc XP, Streak, GrowthMentorCard, Evaluation Engine & Workspace).
  * 5. Belt progression and navigation still work elsewhere in the application.
  * 6. Problem difficulty information remains available wherever required in the codebase.
  * 7. Student progress, XP, streak, and submission behavior remain unchanged.
@@ -94,7 +94,7 @@ async function runProfileNoBeltsDifficultySuite() {
     assert(profileSrc.includes('initials'), 'Profile initials calculation must be preserved')
     assert(profileSrc.includes('user?.name'), 'User name display must be preserved')
     assert(profileSrc.includes('ACCOUNT', true) || profileSrc.includes('Account'), 'Account role badge must be preserved')
-    assert(profileSrc.includes('Kalvi XP'), 'Kalvi XP badge must be preserved')
+    assert(profileSrc.includes('Sinc XP'), 'Sinc XP badge must be preserved')
     assert(profileSrc.includes('userState.xp'), 'userState.xp must be displayed')
     assert(profileSrc.includes('Streak'), 'Streak badge must be preserved')
     assert(profileSrc.includes('userState.streak'), 'userState.streak must be displayed')

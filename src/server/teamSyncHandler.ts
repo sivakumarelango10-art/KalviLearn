@@ -430,8 +430,8 @@ export default async function handler(
           message: teamSyncResult.error?.message || 'Ticket saved locally; TeamSync synchronization will retry.',
         },
     message: teamSyncResult.success
-      ? 'Report successfully submitted to KalviLearn and synchronized with TeamSync.'
-      : 'Report saved locally in KalviLearn. TeamSync synchronization is queued.',
+      ? 'Report successfully submitted to Sinc Learn and synchronized with TeamSync.'
+      : 'Report saved locally in Sinc Learn. TeamSync synchronization is queued.',
   }
 
   // Cache response for idempotent deduplication

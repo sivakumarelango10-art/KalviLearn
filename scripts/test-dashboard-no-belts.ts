@@ -87,7 +87,7 @@ async function runDashboardNoBeltsSuite() {
 
     // Metrics Row
     assert(dashboardSrc.includes('Total Solved'), 'Total Solved metric card must be preserved')
-    assert(dashboardSrc.includes('Kalvi XP'), 'Kalvi XP metric card must be preserved')
+    assert(dashboardSrc.includes('Sinc XP'), 'Sinc XP metric card must be preserved')
     assert(dashboardSrc.includes('Learning Streak'), 'Learning Streak metric card must be preserved')
     assert(dashboardSrc.includes('Submissions'), 'Submissions metric card must be preserved')
 

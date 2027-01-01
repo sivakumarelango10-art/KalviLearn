@@ -7,7 +7,7 @@ export const ContentManagerProfilePage: React.FC = () => {
   const { profile, loading, refreshProfile } = useContentManager()
 
   useEffect(() => {
-    document.title = 'KalviLearn — Content Manager Profile'
+    document.title = 'Sinc Learn — Content Manager Profile'
   }, [])
 
   return (

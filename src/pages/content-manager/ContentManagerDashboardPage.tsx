@@ -35,7 +35,7 @@ export const ContentManagerDashboardPage: React.FC = () => {
   }
 
   useEffect(() => {
-    document.title = 'KalviLearn — Content Studio Overview'
+    document.title = 'Sinc Learn — Content Studio Overview'
     loadDashboard()
   }, [])
 

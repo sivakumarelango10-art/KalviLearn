@@ -54,10 +54,10 @@ export const AccessDeniedCard: React.FC<AccessDeniedCardProps> = ({
         </div>
         <p className="text-xs text-neutral-500 leading-relaxed">
           {isCheckFailed
-            ? 'We could not reach the Kalvi Learn database. This does not mean your account has a problem, and your progress is safe.'
+            ? 'We could not reach the Sinc Learn database. This does not mean your account has a problem, and your progress is safe.'
             : isInactive
-            ? 'This account was found in the Kalvi database, but its operational status is currently marked as INACTIVE. Access to the dashboard is blocked.'
-            : 'This Google account is authenticated, but it was not found in the official Kalvi Learn database.'}
+            ? 'This account was found in the Sinc Learn database, but its operational status is currently marked as INACTIVE. Access to the dashboard is blocked.'
+            : 'This Google account is authenticated, but it was not found in the official Sinc Learn database.'}
         </p>
       </div>
 

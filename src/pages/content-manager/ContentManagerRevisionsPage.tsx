@@ -30,7 +30,7 @@ export const ContentManagerRevisionsPage: React.FC = () => {
   }
 
   useEffect(() => {
-    document.title = 'KalviLearn — My Revisions'
+    document.title = 'Sinc Learn — My Revisions'
     if (canViewRevs) loadData()
   }, [canViewRevs])
 

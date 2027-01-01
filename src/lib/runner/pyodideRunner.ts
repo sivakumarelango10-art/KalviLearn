@@ -1,6 +1,6 @@
 
 /**
- * Pyodide execution runner for KalviLearn.
+ * Pyodide execution runner for Sinc Learn.
  *
  * Runs full standard CPython on WebAssembly within the sandbox child process.
  * All user code executes under strict security boundaries:

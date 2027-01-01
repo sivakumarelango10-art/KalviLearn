@@ -1,5 +1,5 @@
 /**
- * KalviLearn Super Admin — Content Manager Access Management & Publication Approvals
+ * Sinc Learn Super Admin — Content Manager Access Management & Publication Approvals
  *
  * Strictly executed only inside superAdminHandler.ts (verified SUPERADMIN sgjitbros@gmail.com).
  * Content Managers can NEVER access or invoke any of these endpoints.

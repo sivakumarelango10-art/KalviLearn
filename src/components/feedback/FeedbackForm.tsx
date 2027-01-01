@@ -223,7 +223,7 @@ export const FeedbackForm: React.FC<FeedbackFormProps> = ({
       case 'FEATURE_REQUEST':
         return {
           title: 'Suggest a Feature',
-          subtitle: 'What would you like to see on KalviLearn?',
+          subtitle: 'What would you like to see on Sinc Learn?',
           icon: Lightbulb,
           iconColor: 'text-amber-600 bg-amber-50 border-amber-200',
           titleLabel: 'Feature Title',

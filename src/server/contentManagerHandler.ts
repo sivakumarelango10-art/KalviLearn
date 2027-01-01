@@ -1,5 +1,5 @@
 /**
- * KalviLearn — Independent Content Manager API Handler (/api/content-manager)
+ * Sinc Learn — Independent Content Manager API Handler (/api/content-manager)
  *
  * Completely isolated from /api/super-admin.
  * Every endpoint enforces:

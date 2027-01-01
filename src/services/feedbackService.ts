@@ -95,7 +95,7 @@ export const feedbackService = {
   },
 
   /**
-   * Dispatches user feedback to the KalviLearn integration service.
+   * Dispatches user feedback to the Sinc Learn integration service.
    * Authenticates with live Supabase session token, enforces validation, stores in PostgreSQL,
    * and synchronizes with TeamSync.
    */

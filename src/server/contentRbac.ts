@@ -1,5 +1,5 @@
 /**
- * KalviLearn Server-Side Content Manager Authorization & Audit Enforcement
+ * Sinc Learn Server-Side Content Manager Authorization & Audit Enforcement
  *
  * Simplified Fixed-Profile Model:
  * 1. Valid Supabase Auth JWT + live `public.users` row (`role = 'CONTENT_MANAGER'`, `status = 'ACTIVE'`).

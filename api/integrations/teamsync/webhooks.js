@@ -22039,7 +22039,7 @@ async function processTeamSyncWebhook(rawPayload, _rawString, eventIdHeader) {
       eventType: rawEventType,
       ticketId: ticketId || void 0,
       reference: sourceReferenceId || void 0,
-      reason: "No matching KalviLearn feedback report found.",
+      reason: "No matching Sinc Learn feedback report found.",
       durationMs: Date.now() - startTime
     });
     await supabaseServer.from("teamsync_webhook_events").insert({
@@ -22049,14 +22049,14 @@ async function processTeamSyncWebhook(rawPayload, _rawString, eventIdHeader) {
       ticket_number: ticketNumber,
       payload: rawPayload,
       status: "UNMAPPED_TICKET",
-      error: "No matching KalviLearn feedback report found.",
+      error: "No matching Sinc Learn feedback report found.",
       processed_at: (/* @__PURE__ */ new Date()).toISOString()
     });
     return {
       success: false,
       statusCode: 202,
       code: "UNKNOWN_EXTERNAL_TICKET",
-      message: "No corresponding KalviLearn feedback report was found for this TeamSync ticket.",
+      message: "No corresponding Sinc Learn feedback report was found for this TeamSync ticket.",
       eventId,
       unmapped: true
     };
@@ -22123,7 +22123,7 @@ async function processTeamSyncWebhook(rawPayload, _rawString, eventIdHeader) {
         success: false,
         statusCode: 422,
         code: "ILLEGAL_STATUS_TRANSITION",
-        message: `Transition from current status '${targetReport.status}' to '${targetStatus}' is prohibited by KalviLearn lifecycle rules.`,
+        message: `Transition from current status '${targetReport.status}' to '${targetStatus}' is prohibited by Sinc Learn lifecycle rules.`,
         eventId
       };
     }

@@ -1,7 +1,7 @@
 # TeamSync Outbound Webhook Sender Specification (Phase 4B)
 
 ## 1. Overview
-The **TeamSync Webhook Sender** provides a resilient, auditable, and secure mechanism for propagating TeamSync ticket events back to KalviLearn. Whenever a ticket status changes, priority is updated, an engineer is assigned, or a staff comment is created, TeamSync generates an HMAC-signed webhook event and dispatches it to KalviLearn's inbound webhook gateway.
+The **TeamSync Webhook Sender** provides a resilient, auditable, and secure mechanism for propagating TeamSync ticket events back to Sinc Learn. Whenever a ticket status changes, priority is updated, an engineer is assigned, or a staff comment is created, TeamSync generates an HMAC-signed webhook event and dispatches it to Sinc Learn's inbound webhook gateway.
 
 ```
 ┌─────────────────────────────────────────────────────────┐
@@ -36,7 +36,7 @@ The **TeamSync Webhook Sender** provides a resilient, auditable, and secure mech
                              │   X-TeamSync-Event-ID
                              ▼
 ┌─────────────────────────────────────────────────────────┐
-│            KalviLearn Inbound Webhook API               │
+│            Sinc Learn Inbound Webhook API               │
 │      (/api/integrations/teamsync/webhooks)              │
 └─────────────────────────────────────────────────────────┘
 ```
@@ -192,7 +192,7 @@ Dispatched when staff post a note or response to the ticket:
   - `422 Unprocessable Entity` (e.g. illegal status transition)
 
 ### Idempotency & Stable `eventId`
-Every generated event receives a unique, stable `eventId` that is **persisted and reused across all retries**. This guarantees that KalviLearn's inbound receiver can deduplicate multiple delivery attempts of the same event without creating duplicate records.
+Every generated event receives a unique, stable `eventId` that is **persisted and reused across all retries**. This guarantees that Sinc Learn's inbound receiver can deduplicate multiple delivery attempts of the same event without creating duplicate records.
 
 ---
 
@@ -222,7 +222,7 @@ Outbound dispatches are persisted to `teamsync_webhook_deliveries`:
 ## 8. Environment Variables
 
 ```env
-# TeamSync Webhook Sender to KalviLearn (Phase 4B)
+# TeamSync Webhook Sender to Sinc Learn (Phase 4B)
 KALVILEARN_WEBHOOK_URL=https://kalvilearn.vercel.app/api/integrations/teamsync/webhooks
 KALVILEARN_WEBHOOK_SECRET=your_server_side_webhook_secret
 ```

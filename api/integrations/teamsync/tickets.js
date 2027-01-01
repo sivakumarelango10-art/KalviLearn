@@ -22750,7 +22750,7 @@ async function handler(req, res) {
       status: "QUEUED_FOR_RETRY",
       message: teamSyncResult.error?.message || "Ticket saved locally; TeamSync synchronization will retry."
     },
-    message: teamSyncResult.success ? "Report successfully submitted to KalviLearn and synchronized with TeamSync." : "Report saved locally in KalviLearn. TeamSync synchronization is queued."
+    message: teamSyncResult.success ? "Report successfully submitted to Sinc Learn and synchronized with TeamSync." : "Report saved locally in Sinc Learn. TeamSync synchronization is queued."
   };
   idempotencyCache.set(dedupeKey, {
     timestamp: Date.now(),

@@ -216,7 +216,7 @@ const withSuspense = (Component: ReactNode) => (
 )
 
 /**
- * Kalvi Learn Application Route Definitions with Code Splitting & Chunk Recovery
+ * Sinc Learn Application Route Definitions with Code Splitting & Chunk Recovery
  */
 export const router = createBrowserRouter([
   {
