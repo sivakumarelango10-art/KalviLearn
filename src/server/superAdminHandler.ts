@@ -102,10 +102,11 @@ async function recordAdminAudit(
 
 /**
  * Adding a person by email may only refresh an account that already has that role. Changing an existing account's role
- * is done on the Roles & Permissions page, which also cleans up the old role. Returns true when the request was refused.
+ * is done on the Roles & Permissions page, which also cleans up the old role. A deleted account has no access left and
+ * is not listed there, so it may be added again in any role. Returns true when the request was refused.
  */
 function refuseRoleOverwrite(
-  existing: { email: string; role: string | null },
+  existing: { email: string; role: string | null; deleted_at?: string | null },
   role: 'STUDENT' | 'MENTOR' | 'CAMPUS_MANAGER',
   res: ServerResponse
 ): boolean {
@@ -118,7 +119,7 @@ function refuseRoleOverwrite(
     return true
   }
   const currentRole = (existing.role || '').toUpperCase()
-  if (currentRole && currentRole !== role) {
+  if (currentRole && currentRole !== role && !existing.deleted_at) {
     sendJson(res, 409, {
       success: false,
       error: 'Account Has Another Role',
@@ -128,6 +129,9 @@ function refuseRoleOverwrite(
   }
   return false
 }
+
+/** Makes an account usable again when it is added, including one that was deleted earlier. */
+const REACTIVATED_ACCOUNT = { status: 'ACTIVE', deleted_at: null, deleted_by: null, deletion_reason: null }
 
 /** Loads the account behind a campus manager action. Refuses the super admin: answers the request and returns null. */
 async function findCampusManager(managerId: string, res: ServerResponse) {
@@ -1203,7 +1207,7 @@ async function handleProvisionManager(
 ) {
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''
   const name = typeof body.name === 'string' ? body.name.trim() : ''
-  const campusId = typeof body.campusId === 'string' && body.campusId !== 'NONE' ? body.campusId.trim() : null
+  const requestedCampusId = typeof body.campusId === 'string' && body.campusId !== 'NONE' ? body.campusId.trim() : null
 
   if (!email || !EMAIL_REGEX.test(email)) {
     return sendJson(res, 400, {
@@ -1232,11 +1236,13 @@ async function handleProvisionManager(
   // Check if user already exists
   const { data: existingUser, error: lookupErr } = await supabaseServer
     .from('users')
-    .select('id, email, role')
+    .select('id, email, role, campus_id, deleted_at')
     .eq('email', email)
     .maybeSingle()
   if (lookupErr) throw lookupErr
   if (existingUser && refuseRoleOverwrite(existingUser, 'CAMPUS_MANAGER', res)) return
+  // No campus chosen in the form: keep the one this person already has.
+  const campusId = requestedCampusId || existingUser?.campus_id || null
 
   let userId: string
   if (existingUser) {
@@ -1246,7 +1252,7 @@ async function handleProvisionManager(
       .update({
         name,
         role: 'CAMPUS_MANAGER',
-        status: 'ACTIVE',
+        ...REACTIVATED_ACCOUNT,
         campus_id: campusId,
         "updatedAt": new Date().toISOString(),
       })
@@ -1675,7 +1681,7 @@ async function handleProvisionMentor(
 ) {
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''
   const name = typeof body.name === 'string' ? body.name.trim() : ''
-  const campusId = typeof body.campusId === 'string' && body.campusId !== 'NONE' ? body.campusId.trim() : null
+  const requestedCampusId = typeof body.campusId === 'string' && body.campusId !== 'NONE' ? body.campusId.trim() : null
   const maxStudents = typeof body.maxStudents === 'number' && body.maxStudents > 0 ? body.maxStudents : 30
 
   if (!email || !EMAIL_REGEX.test(email)) {
@@ -1698,11 +1704,13 @@ async function handleProvisionMentor(
   let userId: string
   const { data: existingUser, error: lookupErr } = await supabaseServer
     .from('users')
-    .select('id, email, role')
+    .select('id, email, role, campus_id, deleted_at')
     .eq('email', email)
     .maybeSingle()
   if (lookupErr) throw lookupErr
   if (existingUser && refuseRoleOverwrite(existingUser, 'MENTOR', res)) return
+  // No campus chosen in the form: keep the one this person already has.
+  const campusId = requestedCampusId || existingUser?.campus_id || null
   if (existingUser) {
     userId = existingUser.id
     const { error: updErr } = await supabaseServer
@@ -1710,7 +1718,7 @@ async function handleProvisionMentor(
       .update({
         name,
         role: 'MENTOR',
-        status: 'ACTIVE',
+        ...REACTIVATED_ACCOUNT,
         campus_id: campusId,
         "updatedAt": new Date().toISOString(),
       })
@@ -1748,7 +1756,7 @@ async function handleProvisionMentor(
         name,
         email,
         max_students: maxStudents,
-        campus_id: campusId,
+        ...(campusId ? { campus_id: campusId } : {}),
         status: 'ACTIVE',
         updated_at: new Date().toISOString(),
       })
@@ -2025,7 +2033,7 @@ async function handleEnrollStudent(
 ) {
   const name = typeof body.name === 'string' ? body.name.trim() : ''
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''
-  const campusId = typeof body.campusId === 'string' && body.campusId !== 'NONE' ? body.campusId.trim() : null
+  const requestedCampusId = typeof body.campusId === 'string' && body.campusId !== 'NONE' ? body.campusId.trim() : null
   const mentorId = typeof body.mentorId === 'string' && body.mentorId !== 'NONE' ? body.mentorId.trim() : null
   const explicitCode = typeof body.studentCode === 'string' ? body.studentCode.trim().toUpperCase() : ''
 
@@ -2049,11 +2057,13 @@ async function handleEnrollStudent(
   let userId: string
   const { data: existingUser, error: lookupErr } = await supabaseServer
     .from('users')
-    .select('id, email, role')
+    .select('id, email, role, campus_id, deleted_at')
     .eq('email', email)
     .maybeSingle()
   if (lookupErr) throw lookupErr
   if (existingUser && refuseRoleOverwrite(existingUser, 'STUDENT', res)) return
+  // No campus chosen in the form: keep the one this person already has.
+  const campusId = requestedCampusId || existingUser?.campus_id || null
   if (existingUser) {
     userId = existingUser.id
     const { error: updErr } = await supabaseServer
@@ -2061,7 +2071,7 @@ async function handleEnrollStudent(
       .update({
         name,
         role: 'STUDENT',
-        status: 'ACTIVE',
+        ...REACTIVATED_ACCOUNT,
         campus_id: campusId,
         "updatedAt": new Date().toISOString(),
       })
@@ -2098,7 +2108,7 @@ async function handleEnrollStudent(
       .update({
         name,
         email,
-        campus_id: campusId,
+        ...(campusId ? { campus_id: campusId } : {}),
         status: 'ACTIVE',
         updated_at: new Date().toISOString(),
       })
@@ -6702,11 +6712,19 @@ async function handleUpdateBelt(
     })
   }
 
-  const updates: Record<string, any> = { updatedAt: new Date().toISOString() }
+  const updates: Record<string, any> = {}
   if (typeof body.title === 'string' && body.title.trim()) updates.title = body.title.trim()
   if (typeof body.name === 'string' && body.name.trim()) updates.name = body.name.trim()
   if (typeof body.description === 'string') updates.description = body.description.trim()
   if (typeof body.color === 'string' && body.color.trim()) updates.color = body.color.trim()
+
+  if (Object.keys(updates).length === 0) {
+    return sendJson(res, 400, {
+      success: false,
+      error: 'Nothing To Update',
+      message: 'Provide a belt title, description or color.',
+    })
+  }
 
   let query = supabaseServer.from('Belt').update(updates)
   if (typeof body.id === 'string') {

@@ -150904,7 +150904,7 @@ function refuseRoleOverwrite(existing, role, res) {
     return true;
   }
   const currentRole = (existing.role || "").toUpperCase();
-  if (currentRole && currentRole !== role) {
+  if (currentRole && currentRole !== role && !existing.deleted_at) {
     sendJson(res, 409, {
       success: false,
       error: "Account Has Another Role",
@@ -150914,6 +150914,7 @@ function refuseRoleOverwrite(existing, role, res) {
   }
   return false;
 }
+var REACTIVATED_ACCOUNT = { status: "ACTIVE", deleted_at: null, deleted_by: null, deletion_reason: null };
 async function findCampusManager(managerId, res) {
   const { data: manager, error } = await supabaseServer.from("users").select("id, email, name, role, status, campus_id").eq("id", managerId).maybeSingle();
   if (error) throw error;
@@ -151735,7 +151736,7 @@ async function handleListManagers(res) {
 async function handleProvisionManager(body, adminId, clientIp, res) {
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   const name = typeof body.name === "string" ? body.name.trim() : "";
-  const campusId = typeof body.campusId === "string" && body.campusId !== "NONE" ? body.campusId.trim() : null;
+  const requestedCampusId = typeof body.campusId === "string" && body.campusId !== "NONE" ? body.campusId.trim() : null;
   if (!email || !EMAIL_REGEX2.test(email)) {
     return sendJson(res, 400, {
       success: false,
@@ -151757,16 +151758,17 @@ async function handleProvisionManager(body, adminId, clientIp, res) {
       message: "Manager full name is required."
     });
   }
-  const { data: existingUser, error: lookupErr } = await supabaseServer.from("users").select("id, email, role").eq("email", email).maybeSingle();
+  const { data: existingUser, error: lookupErr } = await supabaseServer.from("users").select("id, email, role, campus_id, deleted_at").eq("email", email).maybeSingle();
   if (lookupErr) throw lookupErr;
   if (existingUser && refuseRoleOverwrite(existingUser, "CAMPUS_MANAGER", res)) return;
+  const campusId = requestedCampusId || existingUser?.campus_id || null;
   let userId;
   if (existingUser) {
     userId = existingUser.id;
     const { error: updErr } = await supabaseServer.from("users").update({
       name,
       role: "CAMPUS_MANAGER",
-      status: "ACTIVE",
+      ...REACTIVATED_ACCOUNT,
       campus_id: campusId,
       "updatedAt": (/* @__PURE__ */ new Date()).toISOString()
     }).eq("id", userId);
@@ -152082,7 +152084,7 @@ async function handleListMentors(res) {
 async function handleProvisionMentor(body, adminId, clientIp, res) {
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   const name = typeof body.name === "string" ? body.name.trim() : "";
-  const campusId = typeof body.campusId === "string" && body.campusId !== "NONE" ? body.campusId.trim() : null;
+  const requestedCampusId = typeof body.campusId === "string" && body.campusId !== "NONE" ? body.campusId.trim() : null;
   const maxStudents = typeof body.maxStudents === "number" && body.maxStudents > 0 ? body.maxStudents : 30;
   if (!email || !EMAIL_REGEX2.test(email)) {
     return sendJson(res, 400, {
@@ -152099,15 +152101,16 @@ async function handleProvisionMentor(body, adminId, clientIp, res) {
     });
   }
   let userId;
-  const { data: existingUser, error: lookupErr } = await supabaseServer.from("users").select("id, email, role").eq("email", email).maybeSingle();
+  const { data: existingUser, error: lookupErr } = await supabaseServer.from("users").select("id, email, role, campus_id, deleted_at").eq("email", email).maybeSingle();
   if (lookupErr) throw lookupErr;
   if (existingUser && refuseRoleOverwrite(existingUser, "MENTOR", res)) return;
+  const campusId = requestedCampusId || existingUser?.campus_id || null;
   if (existingUser) {
     userId = existingUser.id;
     const { error: updErr } = await supabaseServer.from("users").update({
       name,
       role: "MENTOR",
-      status: "ACTIVE",
+      ...REACTIVATED_ACCOUNT,
       campus_id: campusId,
       "updatedAt": (/* @__PURE__ */ new Date()).toISOString()
     }).eq("id", userId);
@@ -152133,7 +152136,7 @@ async function handleProvisionMentor(body, adminId, clientIp, res) {
       name,
       email,
       max_students: maxStudents,
-      campus_id: campusId,
+      ...campusId ? { campus_id: campusId } : {},
       status: "ACTIVE",
       updated_at: (/* @__PURE__ */ new Date()).toISOString()
     }).eq("id", mentorId);
@@ -152321,7 +152324,7 @@ async function handleListStudents(body, req, res) {
 async function handleEnrollStudent(body, adminId, clientIp, res) {
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-  const campusId = typeof body.campusId === "string" && body.campusId !== "NONE" ? body.campusId.trim() : null;
+  const requestedCampusId = typeof body.campusId === "string" && body.campusId !== "NONE" ? body.campusId.trim() : null;
   const mentorId = typeof body.mentorId === "string" && body.mentorId !== "NONE" ? body.mentorId.trim() : null;
   const explicitCode = typeof body.studentCode === "string" ? body.studentCode.trim().toUpperCase() : "";
   if (!name || name.length > 100) {
@@ -152339,15 +152342,16 @@ async function handleEnrollStudent(body, adminId, clientIp, res) {
     });
   }
   let userId;
-  const { data: existingUser, error: lookupErr } = await supabaseServer.from("users").select("id, email, role").eq("email", email).maybeSingle();
+  const { data: existingUser, error: lookupErr } = await supabaseServer.from("users").select("id, email, role, campus_id, deleted_at").eq("email", email).maybeSingle();
   if (lookupErr) throw lookupErr;
   if (existingUser && refuseRoleOverwrite(existingUser, "STUDENT", res)) return;
+  const campusId = requestedCampusId || existingUser?.campus_id || null;
   if (existingUser) {
     userId = existingUser.id;
     const { error: updErr } = await supabaseServer.from("users").update({
       name,
       role: "STUDENT",
-      status: "ACTIVE",
+      ...REACTIVATED_ACCOUNT,
       campus_id: campusId,
       "updatedAt": (/* @__PURE__ */ new Date()).toISOString()
     }).eq("id", userId);
@@ -152372,7 +152376,7 @@ async function handleEnrollStudent(body, adminId, clientIp, res) {
     await supabaseServer.from("students").update({
       name,
       email,
-      campus_id: campusId,
+      ...campusId ? { campus_id: campusId } : {},
       status: "ACTIVE",
       updated_at: (/* @__PURE__ */ new Date()).toISOString()
     }).eq("id", studentId);
@@ -155828,11 +155832,18 @@ async function handleUpdateBelt(body, adminId, clientIp, res) {
       message: "Belt id or order is required."
     });
   }
-  const updates = { updatedAt: (/* @__PURE__ */ new Date()).toISOString() };
+  const updates = {};
   if (typeof body.title === "string" && body.title.trim()) updates.title = body.title.trim();
   if (typeof body.name === "string" && body.name.trim()) updates.name = body.name.trim();
   if (typeof body.description === "string") updates.description = body.description.trim();
   if (typeof body.color === "string" && body.color.trim()) updates.color = body.color.trim();
+  if (Object.keys(updates).length === 0) {
+    return sendJson(res, 400, {
+      success: false,
+      error: "Nothing To Update",
+      message: "Provide a belt title, description or color."
+    });
+  }
   let query = supabaseServer.from("Belt").update(updates);
   if (typeof body.id === "string") {
     query = query.eq("id", body.id);

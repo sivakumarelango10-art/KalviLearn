@@ -200,6 +200,10 @@ export const BELT_DEFINITIONS: Array<{
     const defs = getBeltDefinitions()
     return Reflect.get(defs, prop, receiver)
   },
+  // Array methods such as map() skip indexes that do not "exist".
+  has(_target, prop) {
+    return Reflect.has(getBeltDefinitions(), prop)
+  },
 })
 
 export function deduplicateSubmissions<T extends { userId?: string; studentId?: string; problemId?: string; problemSlug?: string; language?: string; createdAt?: string; createdAtRaw?: string; code?: string; status?: string }>(
