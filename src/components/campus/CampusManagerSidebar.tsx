@@ -11,6 +11,7 @@ import {
   LogOut,
 } from 'lucide-react'
 import { BrandLogo } from '@/components/common/BrandLogo'
+import { SincAttribution } from '@/components/common/SincAttribution'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/contexts/AuthContext'
 
@@ -166,6 +167,8 @@ export const CampusManagerSidebar: React.FC<CampusManagerSidebarProps> = ({
           <LogOut className="w-4 h-4" />
         </button>
       </div>
+
+      <SincAttribution className="px-4 pb-3" />
     </aside>
   )
 }

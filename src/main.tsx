@@ -28,11 +28,15 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@/styles/index.css'
 import { App } from '@/app/App'
+import { router } from '@/app/routes'
+import { syncDocumentHead } from '@/lib/documentHead'
 import { GlobalErrorBoundary } from '@/components/common/GlobalErrorBoundary'
 
 const rootElement = document.getElementById('root')
 
-if (rootElement) {
+syncDocumentHead(router)
+
+function mount(rootElement: HTMLElement) {
   try {
     createRoot(rootElement).render(
       <StrictMode>
@@ -43,6 +47,19 @@ if (rootElement) {
     )
   } catch (err) {
     console.error('Fatal initialization error in React mount:', err)
+  }
+}
+
+if (rootElement) {
+  if (router.state.initialized) {
+    mount(rootElement)
+  } else {
+    // A prerendered page is on screen: keep it until its code has loaded.
+    const unsubscribe = router.subscribe((state) => {
+      if (!state.initialized) return
+      unsubscribe()
+      mount(rootElement)
+    })
   }
 }
 

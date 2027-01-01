@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   type LucideIcon,
 } from 'lucide-react'
+import { SincAttribution } from '@/components/common/SincAttribution'
 import { useAuth } from '@/contexts/AuthContext'
 import { useContentManager } from '@/contexts/ContentManagerContext'
 
@@ -39,7 +40,7 @@ export const ContentManagerLayout: React.FC = () => {
     <aside className="flex h-full w-[264px] shrink-0 flex-col border-r border-white/[0.08] bg-[#080808] text-slate-300">
       <div className="flex h-[72px] items-center justify-between border-b border-white/[0.07] px-5">
         <Link to="/content-manager" className="flex min-w-0 items-center gap-3" onClick={() => setMobileOpen(false)}>
-          <img src="/sinc-logo.png" alt="" width={256} height={256} className="h-7 w-7 shrink-0 object-contain" />
+          <img src="/sinc-logo.webp" alt="" width={160} height={160} className="h-7 w-7 shrink-0 object-contain" />
           <span className="min-w-0 leading-tight">
             <span className="block text-sm font-extrabold tracking-tight text-white">Sinc Learn</span>
             <span className="mt-0.5 block text-[10px] font-bold uppercase tracking-[0.14em] text-[#FF6266]">
@@ -95,6 +96,7 @@ export const ContentManagerLayout: React.FC = () => {
         >
           <LogOut className="h-4 w-4" /> Sign Out
         </button>
+        <SincAttribution tone="dark" className="mt-2" />
       </div>
     </aside>
   )

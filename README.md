@@ -1,5 +1,7 @@
 # Sinc Learn 🔴
 
+**A Product of [SINC](https://sincommunity.in)**, developed by the SINC Team. Contact: [contact@sincommunity.in](mailto:contact@sincommunity.in)
+
 > An advanced, gamified competitive programming education platform featuring 85 Belt Mastery Problems, a 10-Module Curriculum, full-featured Monaco Code Editor, and automated test evaluation.
 
 ---

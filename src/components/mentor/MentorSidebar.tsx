@@ -9,6 +9,7 @@ import {
   GraduationCap,
   ExternalLink,
 } from 'lucide-react'
+import { SincAttribution } from '@/components/common/SincAttribution'
 import { cn } from '@/lib/utils'
 
 interface MentorSidebarProps {
@@ -140,6 +141,7 @@ export const MentorSidebar: React.FC<MentorSidebarProps> = ({ className, onClose
           </div>
           <ExternalLink className="w-3.5 h-3.5 text-neutral-400 group-hover:text-neutral-700" />
         </Link>
+        <SincAttribution className="pt-3" />
       </div>
     </aside>
   )
