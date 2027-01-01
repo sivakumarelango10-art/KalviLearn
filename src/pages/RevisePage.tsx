@@ -50,6 +50,7 @@ interface SolvedProblemItem {
   solutions: Partial<Record<LanguageKey, ProblemSolution>>
   totalAttempts: number
   latestSolvedAt: string
+  isInPractice: boolean // false once an admin has taken the question off the Practice pages
 }
 
 const ALL_LANGUAGES: LanguageKey[] = ['python', 'java', 'nodejs', 'cpp']
@@ -178,6 +179,7 @@ export const RevisePage: React.FC = () => {
             solutions,
             totalAttempts: Math.max(totalAttempts, 1),
             latestSolvedAt,
+            isInPractice: shown.has(p.slug),
           })
         }
       }
@@ -513,19 +515,23 @@ export const RevisePage: React.FC = () => {
 
               {/* Action Buttons */}
               <div className="flex items-center gap-2 self-start sm:self-center">
-                <button
-                  onClick={() =>
-                    navigate(`/practice/${activeLanguage}/${currentProblem.slug}`)
-                  }
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#ED2A2B] hover:bg-red-600 text-white text-xs font-semibold shadow-sm transition-all duration-200 interactive-btn shadow-red-600/20"
-                >
-                  <RotateCcw className="w-3.5 h-3.5 transition-transform duration-200 group-hover:rotate-45" />
-                  <span>
-                    {currentSolution?.bestCode
-                      ? `Re-attempt in ${LANGUAGE_LABELS[activeLanguage]}`
-                      : `Solve in ${LANGUAGE_LABELS[activeLanguage]}`}
-                  </span>
-                </button>
+                {currentProblem.isInPractice ? (
+                  <button
+                    onClick={() =>
+                      navigate(`/practice/${activeLanguage}/${currentProblem.slug}`)
+                    }
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#ED2A2B] hover:bg-red-600 text-white text-xs font-semibold shadow-sm transition-all duration-200 interactive-btn shadow-red-600/20"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5 transition-transform duration-200 group-hover:rotate-45" />
+                    <span>
+                      {currentSolution?.bestCode
+                        ? `Re-attempt in ${LANGUAGE_LABELS[activeLanguage]}`
+                        : `Solve in ${LANGUAGE_LABELS[activeLanguage]}`}
+                    </span>
+                  </button>
+                ) : (
+                  <span className="text-xs font-medium text-neutral-500">No longer in Practice</span>
+                )}
               </div>
             </div>
 
@@ -604,16 +610,21 @@ export const RevisePage: React.FC = () => {
                           No {LANGUAGE_LABELS[activeLanguage]} Solution Yet
                         </h3>
                         <p className="text-xs text-neutral-400 max-w-sm">
-                          You haven't solved {currentProblem.title} in {LANGUAGE_LABELS[activeLanguage]} yet. Solve it in {LANGUAGE_LABELS[activeLanguage]} to earn XP and save your solution here.
+                          You haven't solved {currentProblem.title} in {LANGUAGE_LABELS[activeLanguage]} yet.{' '}
+                          {currentProblem.isInPractice
+                            ? `Solve it in ${LANGUAGE_LABELS[activeLanguage]} to earn XP and save your solution here.`
+                            : 'This question is no longer in Practice.'}
                         </p>
                       </div>
-                      <Link
-                        to={`/practice/${activeLanguage}/${currentProblem.slug}`}
-                        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#ED2A2B] hover:bg-red-600 text-white text-xs font-semibold shadow-sm transition-all"
-                      >
-                        <span>Solve in {LANGUAGE_LABELS[activeLanguage]}</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </Link>
+                      {currentProblem.isInPractice && (
+                        <Link
+                          to={`/practice/${activeLanguage}/${currentProblem.slug}`}
+                          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#ED2A2B] hover:bg-red-600 text-white text-xs font-semibold shadow-sm transition-all"
+                        >
+                          <span>Solve in {LANGUAGE_LABELS[activeLanguage]}</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </Link>
+                      )}
                     </div>
                   )}
                 </div>
