@@ -105,6 +105,11 @@ async function main() {
     db.Problem.push(problem)
     return problem
   }
+  // A database that was filled from the built-in questions, like the live one.
+  const addAllBuiltIn = () => {
+    for (const belt of getBuiltInCatalog().belts) for (const p of belt.problems) add({ ...p, beltId: `uuid-${belt.order}` })
+  }
+  const edit = (slug: string, changes: any) => Object.assign(db.Problem.find((p: any) => p.slug === slug), changes)
   const addTests = (slug: string, cases: Array<[number, boolean]>) => {
     for (const [displayOrder, isHidden] of cases)
       db.ProblemTestCase.push({ id: `${slug}-${displayOrder}`, problemId: `id-${slug}`, displayOrder, isHidden, input: `${isHidden ? 'SECRET' : 'shown'}-in-${displayOrder}`, expectedOutput: `${isHidden ? 'SECRET' : 'shown'}-out-${displayOrder}` })
@@ -136,9 +141,11 @@ async function main() {
       }
     }
   })
-  await check('a partly imported database hides nothing', async () => {
-    add({ slug: ACTIVE })
+  await check('a database without practice questions still shows the built-in ones', async () => {
+    add({ slug: 'learn-one', learningUnitId: 'LU-1' })
+    add({ slug: 'no-belt', beltId: null })
     assert.equal((await list()).length, TOTAL)
+    assert.equal((await open(ACTIVE)).status, 200)
   })
   await check('questions imported with their archived duplicates are all shown', async () => {
     for (const belt of getBuiltInCatalog().belts) for (const p of belt.problems) add({ ...p, beltId: `uuid-${belt.order}`, id: p.id, canonicalProblemId: p.slug === ARCHIVED ? ACTIVE : null, ...(p.slug === ARCHIVED ? { isActive: false, status: 'ARCHIVED' } : {}) })
@@ -146,6 +153,21 @@ async function main() {
   })
 
   console.log('\n--- 2. Admin edits reach students ---')
+  await check('students see exactly the questions in the database, and no built-in one beside them', async () => {
+    addAllBuiltIn()
+    const renamed = 'finding-the-runner-up-on-the-leaderboard'
+    edit(renamed, { slug: 'renamed-by-admin' })
+    const slugs = (await list()).map((p: any) => p.slug)
+    assert.equal(slugs.length, TOTAL)
+    assert.ok(slugs.includes('renamed-by-admin') && !slugs.includes(renamed))
+    assert.equal((await open(renamed)).status, 404)
+  })
+  await check('a question deleted in Super Admin does not come back', async () => {
+    addAllBuiltIn()
+    db.Problem.splice(db.Problem.findIndex((p: any) => p.slug === ACTIVE), 1)
+    assert.equal((await list()).length, TOTAL - 1)
+    assert.deepEqual([await listed(ACTIVE), (await open(ACTIVE)).status], [undefined, 404])
+  })
   await check('an edited title, description, belt and order are shown in the list', async () => {
     add({ slug: ACTIVE, title: 'New title', order: 99, beltId: 'uuid-2' })
     const { body } = await call()
@@ -164,6 +186,7 @@ async function main() {
     assert.deepEqual(problem.testCases.map((t) => [t.testIndex, t.isHidden, t.input]), [[1, false, 'shown-in-1'], [2, true, undefined], [3, false, 'shown-in-3'], [4, true, undefined]])
   })
   await check('a new question is listed, opens, and has starter code in a language the admin left out', async () => {
+    addAllBuiltIn()
     add({ slug: 'made-by-admin', order: 500 })
     addTests('made-by-admin', [[1, false]])
     assert.equal((await list()).length, TOTAL + 1)
@@ -182,7 +205,7 @@ async function main() {
   await check('all rows are read when the database holds more than one page of them', async () => {
     for (let i = 0; i < 1100; i++) add({ slug: `learn-${String(i).padStart(4, '0')}`, id: `a-${String(i).padStart(4, '0')}`, learningUnitId: 'LU', beltId: null })
     add({ slug: 'made-by-admin', id: 'z-last' })
-    assert.equal((await list()).length, TOTAL + 1)
+    assert.deepEqual((await list()).map((p: any) => p.slug), ['made-by-admin'])
   })
 
   console.log('\n--- 3. Hidden tests ---')
@@ -219,14 +242,16 @@ async function main() {
     })
   }
   await check('Learn questions and questions without a belt are not Practice questions', async () => {
+    add({ slug: ACTIVE })
     add({ slug: 'learn-one', learningUnitId: 'LU-1' })
     add({ slug: 'no-belt', beltId: null })
-    assert.equal((await list()).length, TOTAL)
+    assert.deepEqual((await list()).map((p: any) => p.slug), [ACTIVE])
     assert.deepEqual([(await open('learn-one')).status, (await open('no-belt')).status], [404, 404])
   })
   await check('with the practice archive on, an archived duplicate opens the question that replaced it', async () => {
     setPracticeArchiveEnabled(true)
     assert.equal((await open(ARCHIVED)).body.data.slug, ACTIVE)
+    add({ slug: ACTIVE })
     add({ slug: ARCHIVED, isActive: false, status: 'ARCHIVED', canonicalProblemId: ACTIVE })
     forget()
     assert.equal((await open(ARCHIVED)).body.data.slug, ACTIVE)
@@ -299,8 +324,9 @@ async function main() {
   })
   await check('dashboard totals match the list', async () => {
     openBrowser()
+    addAllBuiltIn()
     add({ slug: 'made-by-admin' })
-    add({ slug: ACTIVE, isActive: false, status: 'DRAFT' })
+    edit(ACTIVE, { isActive: false, status: 'DRAFT' })
     assert.equal(await fetchTotalProblemCount(true), TOTAL)
     const slugs = (await fetchAuthoritativeBeltsWithProblems()).flatMap((b) => b.Problem.map((p) => p.slug))
     assert.ok(slugs.includes('made-by-admin') && !slugs.includes(ACTIVE))

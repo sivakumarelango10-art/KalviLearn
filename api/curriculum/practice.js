@@ -65195,22 +65195,22 @@ async function readBelts() {
     orderOf: (row) => orderById.get(String(row.beltId)) ?? findBuiltInProblem(row.slug)?.beltOrder
   };
 }
+function isPracticeQuestion(row) {
+  return !row.learningUnitId && Boolean(row.beltId);
+}
 function isShown(row) {
-  return !row.learningUnitId && Boolean(row.beltId) && isOpenToStudents(row, isBuiltInPracticeSlug(row.slug));
+  return isPracticeQuestion(row) && isOpenToStudents(row, isBuiltInPracticeSlug(row.slug));
+}
+async function holdsPracticeQuestions() {
+  return (await readAllRows("Problem", "id, beltId, learningUnitId")).some(isPracticeQuestion);
 }
 async function getStudentCatalog() {
   const [rows, { belts, orderOf }] = await Promise.all([readAllRows("Problem", LIST_COLUMNS), readBelts()]);
   const beltByOrder = new Map(belts.map((b) => [b.order, b]));
-  const stored = /* @__PURE__ */ new Set();
-  for (const row of rows) {
-    stored.add(row.slug);
-    stored.add(row.id);
-    if (!isShown(row)) continue;
-    beltByOrder.get(orderOf(row))?.problems.push(toCatalogProblem(row));
-  }
-  for (const builtIn of getBuiltInCatalog().belts) {
-    const missing = builtIn.problems.filter((p) => !stored.has(p.slug) && !stored.has(p.id));
-    beltByOrder.get(builtIn.order)?.problems.push(...missing);
+  if (rows.some(isPracticeQuestion)) {
+    for (const row of rows) if (isShown(row)) beltByOrder.get(orderOf(row))?.problems.push(toCatalogProblem(row));
+  } else {
+    for (const builtIn of getBuiltInCatalog().belts) beltByOrder.get(builtIn.order)?.problems.push(...builtIn.problems);
   }
   for (const belt of belts) belt.problems.sort((a, b) => a.order - b.order || a.slug.localeCompare(b.slug));
   return { belts };
@@ -65232,7 +65232,7 @@ async function getStudentProblem(slugOrId, followCanonical = true) {
     const canonicalId = (row || builtIn?.problem)?.canonicalProblemId;
     return followCanonical && canonicalId && isPracticeArchiveEnabled() ? getStudentProblem(canonicalId, false) : null;
   }
-  if (!row) return toBuiltInDetail(builtIn);
+  if (!row) return await holdsPracticeQuestions() ? null : toBuiltInDetail(builtIn);
   const [content, { orderOf }] = await Promise.all([loadQuestionContent(row), readBelts()]);
   const beltOrder = orderOf(row);
   if (beltOrder === void 0) return null;

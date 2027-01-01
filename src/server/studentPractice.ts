@@ -15,9 +15,9 @@ import {
 } from '../lib/builtInPractice'
 
 /**
- * What students see on the Practice pages. The database decides: its text, tests and order are used, and a question it holds
- * but keeps closed is not shown. A built-in question the database does not hold at all is still shown, exactly as the judge
- * still runs it, so a partly imported database never makes questions disappear.
+ * What students see on the Practice pages. The database decides: its questions, text, tests and order are used, and nothing
+ * else is shown, so every question students see can be managed in Super Admin and one that is deleted there stays deleted.
+ * The built-in questions are only used while the database holds no practice questions at all.
  */
 
 const LIST_COLUMNS =
@@ -55,24 +55,26 @@ async function readBelts(): Promise<{ belts: CatalogBelt[]; orderOf: (row: any) 
 }
 
 /** Learn questions and questions without a belt are not Practice questions; submissions to them earn no Practice credit. */
+function isPracticeQuestion(row: any): boolean {
+  return !row.learningUnitId && Boolean(row.beltId)
+}
+
 function isShown(row: any): boolean {
-  return !row.learningUnitId && Boolean(row.beltId) && isOpenToStudents(row, isBuiltInPracticeSlug(row.slug))
+  return isPracticeQuestion(row) && isOpenToStudents(row, isBuiltInPracticeSlug(row.slug))
+}
+
+async function holdsPracticeQuestions(): Promise<boolean> {
+  return (await readAllRows('Problem', 'id, beltId, learningUnitId')).some(isPracticeQuestion)
 }
 
 export async function getStudentCatalog(): Promise<PracticeCatalog> {
   const [rows, { belts, orderOf }] = await Promise.all([readAllRows('Problem', LIST_COLUMNS), readBelts()])
   const beltByOrder = new Map(belts.map((b) => [b.order, b]))
-  const stored = new Set<string>()
 
-  for (const row of rows) {
-    stored.add(row.slug)
-    stored.add(row.id)
-    if (!isShown(row)) continue
-    beltByOrder.get(orderOf(row) as number)?.problems.push(toCatalogProblem(row))
-  }
-  for (const builtIn of getBuiltInCatalog().belts) {
-    const missing = builtIn.problems.filter((p) => !stored.has(p.slug) && !stored.has(p.id))
-    beltByOrder.get(builtIn.order)?.problems.push(...missing)
+  if (rows.some(isPracticeQuestion)) {
+    for (const row of rows) if (isShown(row)) beltByOrder.get(orderOf(row) as number)?.problems.push(toCatalogProblem(row))
+  } else {
+    for (const builtIn of getBuiltInCatalog().belts) beltByOrder.get(builtIn.order)?.problems.push(...builtIn.problems)
   }
   for (const belt of belts) belt.problems.sort((a, b) => a.order - b.order || a.slug.localeCompare(b.slug))
   return { belts }
@@ -99,7 +101,7 @@ export async function getStudentProblem(slugOrId: string, followCanonical = true
     const canonicalId = (row || builtIn?.problem)?.canonicalProblemId
     return followCanonical && canonicalId && isPracticeArchiveEnabled() ? getStudentProblem(canonicalId, false) : null
   }
-  if (!row) return toBuiltInDetail(builtIn!)
+  if (!row) return (await holdsPracticeQuestions()) ? null : toBuiltInDetail(builtIn!)
 
   const [content, { orderOf }] = await Promise.all([loadQuestionContent(row), readBelts()])
   const beltOrder = orderOf(row)
