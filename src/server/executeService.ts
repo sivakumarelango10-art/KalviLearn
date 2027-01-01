@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { outputsMatch } from './judge/compare'
 import { selectEngine, type EngineCaseResult, type EngineName } from './judge/engines'
-import { resolveQuestionAsync, type JudgeCase } from './judge/testRepository'
-import { isPythonOnlyQuestion, isLanguageSupportedForQuestion, normalizeLanguage } from './judge/questionId'
+import { findLanguageProblem, getLanguageProblem, resolveQuestionAsync, type JudgeCase } from './judge/testRepository'
 
 /**
  * The single judge pipeline used by BOTH question banks (practice + coding) and BOTH actions:
@@ -135,20 +134,18 @@ export async function executeQuestion(req: ExecuteRequest): Promise<ExecuteRespo
   if (code.length > 65536) {
     return failure('COMPILATION_ERROR', 'Payload Too Large', 'Submitted code exceeds the maximum allowed limit of 64KB.', total, base)
   }
-  const normLang = normalizeLanguage(language)
-  if (!normLang || !isLanguageSupportedForQuestion(questionSlug, normLang)) {
-    const displayLang = language === 'nodejs' ? 'JavaScript' : language === 'cpp' ? 'C++' : language === 'java' ? 'Java' : language
-    return failure(
-      'COMPILATION_ERROR',
-      'Unsupported Language',
-      isPythonOnlyQuestion(questionSlug)
-        ? 'This question only supports Python.'
-        : `${displayLang} isn't available for this question yet.`,
-      total,
-      base
-    )
-  }
+  const languageProblem = getLanguageProblem(questionSlug, language, suite)
+  if (languageProblem) return failure('COMPILATION_ERROR', 'Unsupported Language', languageProblem, total, base)
   if (!suite) {
+    if ('error' in resolved && resolved.error === 'db_unavailable') {
+      return failure(
+        'SYSTEM_ERROR',
+        'Database Unavailable',
+        'The judge database is temporarily unavailable. Please retry shortly.',
+        total,
+        base
+      )
+    }
     const ambiguous = 'error' in resolved && resolved.error === 'ambiguous'
     return failure(
       'SYSTEM_ERROR',
@@ -165,7 +162,7 @@ export async function executeQuestion(req: ExecuteRequest): Promise<ExecuteRespo
       console.error(`[judge] invalid suite ${suite.questionId}: ${suite.visibleCount} visible / ${suite.hiddenCount} hidden`)
       return failure('SYSTEM_ERROR', 'Invalid Question Configuration', 'This question is misconfigured on the server.', total, base)
     }
-  } else if (suite.fromDatabase || suite.source === 'custom') {
+  } else if (suite.source === 'custom' || suite.fromDatabase) {
     if (suite.testCases.length < 1) {
       console.error(`[judge] invalid suite ${suite.questionId}: custom question has no test cases`)
       return failure('SYSTEM_ERROR', 'Invalid Question Configuration', 'This question has no test cases configured on the server.', total, base)
@@ -176,10 +173,6 @@ export async function executeQuestion(req: ExecuteRequest): Promise<ExecuteRespo
       console.error(`[judge] invalid suite ${suite.questionId}: ${suite.visibleCount} visible / ${suite.hiddenCount} hidden`)
       return failure('SYSTEM_ERROR', 'Invalid Question Configuration', 'This question is misconfigured on the server.', total, base)
     }
-  }
-
-  if (casesToRun.length === 0) {
-    return failure('SYSTEM_ERROR', 'No Visible Tests', 'This question has no sample tests to run. Use Submit to check your code.', total, base)
   }
 
   const engine = selectEngine(language)
@@ -300,19 +293,8 @@ export async function executeCustomInput(req: ExecuteCustomRequest): Promise<Exe
     return failure('SYSTEM_ERROR', 'Payload Too Large', 'Custom test input exceeds maximum limit of 64KB.', 1, base)
   }
   if (req.questionSlug) {
-    const normLang = normalizeLanguage(language)
-    if (!normLang || !isLanguageSupportedForQuestion(req.questionSlug, normLang)) {
-      const displayLang = language === 'nodejs' ? 'JavaScript' : language === 'cpp' ? 'C++' : language === 'java' ? 'Java' : language
-      return failure(
-        'COMPILATION_ERROR',
-        'Unsupported Language',
-        isPythonOnlyQuestion(req.questionSlug)
-          ? 'This question only supports Python.'
-          : `${displayLang} isn't available for this question yet.`,
-        1,
-        base
-      )
-    }
+    const languageProblem = await findLanguageProblem(req.questionSlug, language)
+    if (languageProblem) return failure('COMPILATION_ERROR', 'Unsupported Language', languageProblem, 1, base)
   }
 
   const engine = selectEngine(language)

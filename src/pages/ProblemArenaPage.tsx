@@ -20,13 +20,16 @@ import {
   X,
 } from 'lucide-react'
 import {
-  getCurriculum,
-  getProblemByLanguageAndSlug,
   normalizeLanguageSlug,
   ProgrammingLanguage,
+  type LanguageBelt,
+  type LanguageCurriculum,
+  type LanguageProblem,
 } from '@/data/curriculum/index'
-import { isPracticeContentFresh, loadPracticeContent, usePracticeContentVersion } from '@/data/practiceBank'
+import { toLanguageCurriculum, toWorkspaceQuestion } from '@/lib/practiceCatalog'
+import { usePracticeCatalog, usePracticeProblem } from '@/hooks/usePracticeCatalog'
 import { findLearnQuestionBySlug } from '@/data/learn/coding'
+import { QuestionLoadState } from '@/components/common/QuestionLoadState'
 import { executeCode, isAuthoritativeAccept, TestCaseExecution, type RunResult, executeCustomCode } from '@/lib/runner/codeRunner'
 import {
   getUserState,
@@ -42,20 +45,6 @@ import { CustomTestCaseEditor } from '@/components/arena/CustomTestCaseEditor'
 import { type CustomTestCase } from '@/types/customTest'
 import { outputsMatch, validateJsonInput } from '@/lib/judge/compare'
 
-function findArenaProblem(language: ProgrammingLanguage, slug: string) {
-  const problem = getProblemByLanguageAndSlug(language, slug)
-  if (!problem) return null
-  // Copied because `belts` is a getter that builds the whole list on every read.
-  const curriculum = { ...getCurriculum(language) }
-  const belt = curriculum.belts.find((b) => b.order === problem.belt)!
-  // Next problem in the same language track, skipping belts without problems.
-  const track = curriculum.belts.flatMap((b) => b.problems)
-  const index = track.findIndex((p) => p.slug === problem.slug)
-  return { curriculum, belt, problem, nextSlug: track[index + 1]?.slug ?? null }
-}
-
-type ArenaProblem = NonNullable<ReturnType<typeof findArenaProblem>>
-
 export const ProblemArenaPage: React.FC = () => {
   const { lang, slug } = useParams<{ lang?: string; slug?: string }>()
   const [searchParams] = useSearchParams()
@@ -66,30 +55,18 @@ export const ProblemArenaPage: React.FC = () => {
     return normalizeLanguageSlug(lang || langParam || localStorage.getItem('kalvi_preferred_language'))
   }, [lang, langParam])
 
-  // Redirection for old bookmarks to Learn questions (/practice/<slug> or /practice/:lang/<slug>)
+  // 1. Redirection for old bookmarks to Learn questions (/practice/<slug> or /practice/:lang/<slug>)
   const learnQuestion = useMemo(() => (slug ? findLearnQuestionBySlug(slug) : undefined), [slug])
 
-  // Get the latest admin changes before showing a problem, so its text and its tests are of the same version.
-  const key = `${currentLanguage}:${slug}`
-  const contentVersion = usePracticeContentVersion()
-  const [loadedKey, setLoadedKey] = useState<string | null>(null)
-  useEffect(() => {
-    let active = true
-    loadPracticeContent().then(() => active && setLoadedKey(key))
-    return () => {
-      active = false
-    }
-  }, [key])
-  const isReady = loadedKey === key || isPracticeContentFresh()
-
-  const found = useMemo(
-    () => (isReady && !learnQuestion ? findArenaProblem(currentLanguage, slug || '') : null),
-    [isReady, learnQuestion, currentLanguage, slug, contentVersion]
+  const catalog = usePracticeCatalog()
+  const { status, question: problem, retry } = usePracticeProblem(learnQuestion ? undefined : slug)
+  const curriculum = useMemo(() => toLanguageCurriculum(catalog, currentLanguage), [catalog, currentLanguage])
+  const question = useMemo(
+    () => (problem ? toWorkspaceQuestion(catalog, problem, currentLanguage) : null),
+    [catalog, problem, currentLanguage]
   )
-  // An open problem stays as it is, so a later admin change cannot reset the code a student is writing.
-  const opened = useRef<{ key: string; data: ArenaProblem } | null>(null)
-  if (found && opened.current?.key !== key) opened.current = { key, data: found }
 
+  // Redirect if this was a Learn question
   if (learnQuestion) {
     return (
       <Navigate
@@ -98,34 +75,59 @@ export const ProblemArenaPage: React.FC = () => {
       />
     )
   }
-  if (opened.current?.key === key) {
-    return <ProblemArena data={opened.current.data} currentLanguage={currentLanguage} />
+
+  // If not a Practice problem, render not found card
+  if (!slug || status === 'missing') {
+    return <ProblemNotFoundCard slug={slug} language={currentLanguage} />
   }
-  if (!isReady) {
-    return (
-      <div role="status" className="flex items-center justify-center min-h-[60vh]">
-        <span className="w-6 h-6 border-2 border-[#ED2A2B] border-t-transparent rounded-full animate-spin" />
-        <span className="sr-only">Loading problem...</span>
-      </div>
-    )
+
+  if (!question) {
+    return <QuestionLoadState status={status === 'unavailable' ? status : 'loading'} onRetry={retry} />
   }
-  return <ProblemNotFoundCard slug={slug} language={currentLanguage} />
+
+  return (
+    <ProblemArenaWorkspace
+      slug={slug}
+      currentLanguage={currentLanguage}
+      curriculum={curriculum}
+      currentBelt={question.belt}
+      currentProblem={question.problem}
+      nextProblemSlug={question.nextSlug}
+    />
+  )
 }
 
-const ProblemArena: React.FC<{ data: ArenaProblem; currentLanguage: ProgrammingLanguage }> = ({
-  data: currentProblemData,
+interface ProblemArenaWorkspaceProps {
+  slug: string
+  currentLanguage: ProgrammingLanguage
+  curriculum: LanguageCurriculum
+  currentBelt: LanguageBelt
+  currentProblem: LanguageProblem
+  nextProblemSlug: string | null
+}
+
+const ProblemArenaWorkspace: React.FC<ProblemArenaWorkspaceProps> = ({
+  slug,
   currentLanguage,
+  curriculum,
+  currentBelt,
+  currentProblem,
+  nextProblemSlug,
 }) => {
   const navigate = useNavigate()
-  const { curriculum } = currentProblemData
-  const currentBelt = currentProblemData.belt
-  const currentProblem = currentProblemData.problem
-  const nextProblemSlug = currentProblemData.nextSlug
-  const authoritativeTotalCount = currentProblem.testCases?.length || 10
-  const visibleCount = useMemo(() => {
-    if (!currentProblem.testCases || currentProblem.testCases.length === 0) return 3
-    return currentProblem.testCases.filter((tc) => !tc.isHidden).length
+
+  // Admins choose how many tests a question has and which are visible, so the numbers come from the question itself.
+  const { allCaseIndexes, visibleCaseIndexes } = useMemo(() => {
+    const cases = currentProblem.testCases.map((tc, idx) => ({ index: tc.testIndex || idx + 1, isHidden: tc.isHidden }))
+    if (cases.length === 0) return { allCaseIndexes: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], visibleCaseIndexes: [1, 2, 3] }
+    return {
+      allCaseIndexes: cases.map((c) => c.index),
+      visibleCaseIndexes: cases.filter((c) => !c.isHidden).map((c) => c.index),
+    }
   }, [currentProblem])
+  const authoritativeTotalCount = allCaseIndexes.length
+  const visibleCount = visibleCaseIndexes.length
+  const firstCaseTab = allCaseIndexes[0]
 
   // State
   const [activeTab, setActiveTab] = useState<'description' | 'submissions' | 'help'>('description')
@@ -147,7 +149,7 @@ const ProblemArena: React.FC<{ data: ArenaProblem; currentLanguage: ProgrammingL
   const [compilationError, setCompilationError] = useState<string | null>(null)
   // True when `compilationError` is a server/infrastructure failure rather than an error in the student's code.
   const [errorIsSystem, setErrorIsSystem] = useState(false)
-  const [activeCaseTab, setActiveCaseTab] = useState<number | string>(1)
+  const [activeCaseTab, setActiveCaseTab] = useState<number | string>(firstCaseTab)
   const [showSuccessModal, setShowSuccessModal] = useState(false)
   const [submissionFailed, setSubmissionFailed] = useState<{ passed: number; total: number } | null>(null)
   const [recentSubmissions, setRecentSubmissions] = useState<SubmissionRecord[]>([])
@@ -165,8 +167,8 @@ const ProblemArena: React.FC<{ data: ArenaProblem; currentLanguage: ProgrammingL
 
   // Namespaced custom cases storage key: strictly per practice problem + language in localStorage
   const customStorageKey = useMemo(() => {
-    return `kalvi_custom_cases:practice:${currentProblem.slug}:${currentLanguage}`
-  }, [currentProblem.slug, currentLanguage])
+    return `kalvi_custom_cases:practice:${currentProblem.slug || slug || 'unknown'}:${currentLanguage}`
+  }, [currentProblem.slug, slug, currentLanguage])
 
   // Load custom cases from localStorage
   useEffect(() => {
@@ -216,7 +218,7 @@ const ProblemArena: React.FC<{ data: ArenaProblem; currentLanguage: ProgrammingL
       if (renumbered.length > 0) {
         setActiveCaseTab(renumbered[renumbered.length - 1].id)
       } else {
-        setActiveCaseTab(1)
+        setActiveCaseTab(firstCaseTab)
       }
     }
   }
@@ -255,6 +257,14 @@ const ProblemArena: React.FC<{ data: ArenaProblem; currentLanguage: ProgrammingL
   // Server-issued id of the evaluation currently being displayed; events for any other evaluation are ignored.
   const activeSubmissionIdRef = useRef<string | null>(null)
 
+  // A result that arrives after the workspace has closed is saved, but nothing is shown for it any more.
+  useEffect(
+    () => () => {
+      contextVersionRef.current += 1
+    },
+    []
+  )
+
   // Initialize code on problem or language change
   useEffect(() => {
     contextVersionRef.current += 1
@@ -274,7 +284,7 @@ const ProblemArena: React.FC<{ data: ArenaProblem; currentLanguage: ProgrammingL
     setCompilationError(null)
     setShowSuccessModal(false)
     setSubmissionFailed(null)
-    setActiveCaseTab(1)
+    setActiveCaseTab(firstCaseTab)
 
     // Load submission history for this problem and language
     const userState = getUserState()
@@ -318,7 +328,7 @@ const ProblemArena: React.FC<{ data: ArenaProblem; currentLanguage: ProgrammingL
     setSubmissionFailed((prev) => (prev !== null ? null : prev))
   }, [])
 
-  // Unified Execution Pipeline across all Test Cases
+  // Unified Execution Pipeline across all 10 Test Cases
   const handleExecute = async (isSubmit: boolean) => {
     // If Custom Case is selected and user clicked Run: run ONLY that custom test case!
     if (!isSubmit && typeof activeCaseTab === 'string') {
@@ -385,7 +395,7 @@ const ProblemArena: React.FC<{ data: ArenaProblem; currentLanguage: ProgrammingL
     const executedLanguage = currentLanguage
 
     if (typeof activeCaseTab === 'string') {
-      setActiveCaseTab(1)
+      setActiveCaseTab(firstCaseTab)
     }
 
     if (isSubmit) {
@@ -402,17 +412,16 @@ const ProblemArena: React.FC<{ data: ArenaProblem; currentLanguage: ProgrammingL
     setJudgePhase('connecting')
     // Immediate, honest scope: Run executes the visible cases, Submit the full suite. Nothing is marked
     // passed/failed until the server reports that specific case.
-    const allIndexes = (currentProblem.testCases || []).map((tc, idx) => tc.testIndex || idx + 1)
     setRunScope({
       mode: isSubmit ? 'submit' : 'run',
-      caseIndexes: isSubmit ? allIndexes : allIndexes.filter((i) => i <= visibleCount),
+      caseIndexes: isSubmit ? allCaseIndexes : visibleCaseIndexes,
       judgeTotal: authoritativeTotalCount,
     })
 
     // Read current code directly from Monaco editor ref if mounted, avoiding any stale React state
     const currentCode = editorRef.current?.getValue() ?? code
 
-    const visibleCases = (currentProblem.testCases || []).slice(0, visibleCount).map((tc, idx) => ({
+    const visibleCases = currentProblem.testCases.filter((tc) => !tc.isHidden).map((tc, idx) => ({
       testIndex: tc.testIndex || idx + 1,
       input: tc.input || '',
       expectedOutput: tc.expectedOutput || '',
@@ -546,7 +555,7 @@ const ProblemArena: React.FC<{ data: ArenaProblem; currentLanguage: ProgrammingL
     setExecutionSummary(null)
     setCompilationError(null)
     setSubmissionFailed(null)
-    setActiveCaseTab(1)
+    setActiveCaseTab(firstCaseTab)
     setShowResetConfirmModal(false)
   }
 
@@ -640,7 +649,7 @@ const ProblemArena: React.FC<{ data: ArenaProblem; currentLanguage: ProgrammingL
           >
             {isSubmitting && <span className="absolute inset-0 animate-shimmer pointer-events-none" />}
             <Send className="w-3.5 h-3.5" />
-            <span>{isSubmitting ? `Testing All ${authoritativeTotalCount}...` : 'Submit'}</span>
+            <span>{isSubmitting ? 'Testing All 10...' : 'Submit'}</span>
           </button>
         </div>
       </div>
@@ -729,13 +738,13 @@ const ProblemArena: React.FC<{ data: ArenaProblem; currentLanguage: ProgrammingL
                 </div>
 
                 {/* Constraints */}
-                {currentProblem.constraints && (
+                {(currentProblem as any).constraints && (
                   <div className="space-y-1.5">
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
                       Constraints
                     </h3>
                     <div className="p-3 bg-neutral-950 rounded-lg text-xs font-mono text-neutral-300 border border-neutral-800/80 whitespace-pre-wrap">
-                      {currentProblem.constraints}
+                      {(currentProblem as any).constraints}
                     </div>
                   </div>
                 )}
@@ -747,7 +756,7 @@ const ProblemArena: React.FC<{ data: ArenaProblem; currentLanguage: ProgrammingL
                   </h3>
                   {((currentProblem.examples && currentProblem.examples.length > 0)
                     ? currentProblem.examples
-                    : currentProblem.testCases.slice(0, 3)
+                    : currentProblem.testCases.filter((tc) => !tc.isHidden).slice(0, 3)
                   ).map((ex: any, idx: number) => {
                     const inputVal = ex.input ?? ''
                     const outputVal = ex.output ?? ex.expectedOutput ?? ''
@@ -892,8 +901,8 @@ const ProblemArena: React.FC<{ data: ArenaProblem; currentLanguage: ProgrammingL
                 <span className="text-xs font-semibold text-neutral-400 mr-1.5 flex-shrink-0">
                   Test Cases:
                 </span>
-                {Array.from({ length: authoritativeTotalCount }, (_, i) => i + 1).map((caseNum) => {
-                  const isVisible = caseNum <= visibleCount
+                {allCaseIndexes.map((caseNum) => {
+                  const isVisible = visibleCaseIndexes.includes(caseNum)
                   const tcResult = testResults?.[caseNum] ?? null
                   const inScope = runScope?.caseIndexes.includes(caseNum) ?? false
                   const executing = isRunning || isSubmitting
@@ -1079,7 +1088,7 @@ const ProblemArena: React.FC<{ data: ArenaProblem; currentLanguage: ProgrammingL
                   )
                 }
 
-                const isHiddenCase = numCaseTab > visibleCount
+                const isHiddenCase = !visibleCaseIndexes.includes(numCaseTab)
                 const tcResult = activeResult
                 const caseNotRun = !!runScope && !runScope.caseIndexes.includes(numCaseTab)
 
@@ -1091,7 +1100,8 @@ const ProblemArena: React.FC<{ data: ArenaProblem; currentLanguage: ProgrammingL
                           <Lock className="w-3.5 h-3.5 text-neutral-400 flex-shrink-0" />
                           <span>Hidden Test Case #{activeCaseTab}</span>
                           <span className="text-[10px] font-normal text-neutral-500">
-                            • {numCaseTab - visibleCount} of {authoritativeTotalCount - visibleCount} Hidden Tests
+                            • {allCaseIndexes.filter((i) => i <= numCaseTab && !visibleCaseIndexes.includes(i)).length} of{' '}
+                            {authoritativeTotalCount - visibleCount} Hidden Tests
                           </span>
                         </div>
                         <p className="text-[11px] text-neutral-400 leading-relaxed">
@@ -1156,8 +1166,7 @@ const ProblemArena: React.FC<{ data: ArenaProblem; currentLanguage: ProgrammingL
                   )
                 }
 
-                // Visible Test Case (1, 2, 3)
-                const visibleTestCase = currentProblem.testCases[numCaseTab - 1]
+                const visibleTestCase = currentProblem.testCases[allCaseIndexes.indexOf(numCaseTab)]
 
                 return (
                   <div className="space-y-3">

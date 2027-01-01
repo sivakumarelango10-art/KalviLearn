@@ -1,10 +1,10 @@
-import { getPracticeBank } from '../practiceBank'
+import problemsData from '../problems.json'
 import { LanguageCurriculum, LanguageBelt, LanguageProblem } from './types'
 import { isPracticeArchiveEnabled } from '../../lib/featureFlags'
 
 function buildBelts(): LanguageBelt[] {
   const archiveEnabled = isPracticeArchiveEnabled()
-  return getPracticeBank().map((rawBelt) => {
+  return problemsData.map((rawBelt) => {
     const meta = {
       order: rawBelt.order,
       name: `${rawBelt.name} (${rawBelt.title})`,
@@ -14,12 +14,12 @@ function buildBelts(): LanguageBelt[] {
     }
 
     const problems: LanguageProblem[] = rawBelt.problems
-      .filter((p) => !archiveEnabled || p.isActive !== false)
+      .filter((p: any) => !archiveEnabled || p.isActive !== false)
       .map((p) => ({
         id: `java_${p.slug}`,
         slug: p.slug,
-        legacySlug: p.legacySlug,
-        learningUnitId: p.learningUnitId || p.id,
+        legacySlug: (p as any).legacySlug,
+        learningUnitId: (p as any).learningUnitId || (p as any).id,
         language: 'java',
         belt: rawBelt.order,
         beltName: meta.name,
@@ -27,20 +27,19 @@ function buildBelts(): LanguageBelt[] {
         beltColor: meta.color,
         beltDescription: meta.description,
         order: p.order,
-        globalNumber: p.globalNumber,
-        subdivision: p.subdivision,
+        globalNumber: (p as any).globalNumber,
+        subdivision: (p as any).subdivision,
         title: p.title,
         description: p.description,
         inputFormat: p.inputFormat,
         outputFormat: p.outputFormat,
-        constraints: p.constraints,
-        explanation: p.explanation,
-        exampleExplanation: p.exampleExplanation,
-        examples: p.examples || [],
+        explanation: (p as any).explanation,
+        exampleExplanation: (p as any).exampleExplanation,
+        examples: (p as any).examples || [],
         difficulty: p.difficulty as 'Easy' | 'Medium' | 'Hard',
         xp: 50,
-        isActive: p.isActive !== false,
-        canonicalProblemId: p.canonicalProblemId || null,
+        isActive: (p as any).isActive !== false,
+        canonicalProblemId: (p as any).canonicalProblemId || null,
         starterCode:
           p.starterCodes?.java ||
           'import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        scanner.close();\n    }\n}\n',

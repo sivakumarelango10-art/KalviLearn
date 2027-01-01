@@ -27,7 +27,7 @@ export const ProfilePage: React.FC = () => {
         .join('')
         .slice(0, 2)
         .toUpperCase()
-    : 'KS'
+    : 'SS'
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -49,7 +49,7 @@ export const ProfilePage: React.FC = () => {
               </span>
             </div>
             <p className="text-xs sm:text-sm text-neutral-500">
-              {user?.email || 'Enrolled in Kalvi Learn Mastery Program'} • Joined 2026
+              {user?.email || 'Enrolled in Sinc Learn Mastery Program'} • Joined 2026
             </p>
           </div>
         </div>
@@ -57,7 +57,7 @@ export const ProfilePage: React.FC = () => {
         {/* Quick Stats Badges */}
         <div className="flex items-center gap-3">
           <div className="bg-neutral-50 border border-neutral-200 rounded-2xl px-4 py-2.5 text-center transition-transform hover:scale-105">
-            <div className="text-xs text-neutral-500 font-medium">Kalvi XP</div>
+            <div className="text-xs text-neutral-500 font-medium">Sinc XP</div>
             <div className="text-lg font-bold text-neutral-900 flex items-center justify-center gap-1">
               <Zap className="w-4 h-4 text-amber-500 fill-amber-500" />
               <span>{userState.xp}</span>
@@ -84,7 +84,7 @@ export const ProfilePage: React.FC = () => {
           <h3 className="font-bold text-sm">Evaluation Engine & Workspace</h3>
         </div>
         <p className="text-xs text-neutral-400 leading-relaxed">
-          The Kalvi Practice Arena provides a full-featured Monaco editor with copy, paste, and developer shortcut support (<code className="text-neutral-200">Ctrl+C / Ctrl+V / Ctrl+X</code>) alongside comprehensive automated test case evaluation.
+          The Sinc Practice Arena provides a full-featured Monaco editor with copy, paste, and developer shortcut support (<code className="text-neutral-200">Ctrl+C / Ctrl+V / Ctrl+X</code>) alongside comprehensive automated test case evaluation.
         </p>
       </div>
     </div>

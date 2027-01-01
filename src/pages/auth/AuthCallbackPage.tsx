@@ -21,7 +21,7 @@ import { BrandLogo } from '@/components/common/BrandLogo'
  */
 export const AuthCallbackPage: React.FC = () => {
   const navigate = useNavigate()
-  const [statusMessage, setStatusMessage] = useState('Verifying your credentials with KalviLearn...')
+  const [statusMessage, setStatusMessage] = useState('Verifying your credentials with Sinc Learn...')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   useEffect(() => {
@@ -86,7 +86,7 @@ export const AuthCallbackPage: React.FC = () => {
           return
         }
 
-        // 3. User authenticated by Google: verify identity in KalviLearn database
+        // 3. User authenticated by Google: verify identity in Sinc Learn database
         const activeUser = session.user
         const email = typeof activeUser.email === 'string' ? activeUser.email.toLowerCase() : undefined
         if (!email) {
@@ -153,7 +153,7 @@ export const AuthCallbackPage: React.FC = () => {
           setErrorMessage('We could not check your account right now. You are still signed in, so please try again in a moment.')
           setTimeout(() => navigate('/login', { replace: true }), 2500)
         } else {
-          // Access Denied: User is not authorized in KalviLearn
+          // Access Denied: User is not authorized in Sinc Learn
           console.warn(`User ${email} access denied: ${result.reason}`)
           await signOutUser()
           localStorage.removeItem('kalvi_active_user')
@@ -163,7 +163,7 @@ export const AuthCallbackPage: React.FC = () => {
             setErrorMessage(
               result.reason === 'ACCOUNT_INACTIVE'
                 ? 'Your account is inactive. Please contact your Campus Manager or Mentor.'
-                : 'Your email is not registered in KalviLearn. Please log in with your authorized student or staff email.'
+                : 'Your email is not registered in Sinc Learn. Please log in with your authorized student or staff email.'
             )
             setTimeout(() => navigate('/login', { replace: true }), 3500)
           }
@@ -203,7 +203,7 @@ export const AuthCallbackPage: React.FC = () => {
           <div className="space-y-4 w-full">
             <div className="w-8 h-8 border-3 border-[#ED2A2B] border-t-transparent rounded-full animate-spin mx-auto" />
             <div className="space-y-1">
-              <h3 className="text-sm font-semibold text-neutral-900">Welcome to KalviLearn</h3>
+              <h3 className="text-sm font-semibold text-neutral-900">Welcome to Sinc Learn</h3>
               <p className="text-xs text-neutral-500">{statusMessage}</p>
             </div>
           </div>

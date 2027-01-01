@@ -1,7 +1,8 @@
 import { supabase } from './supabase'
 import { registerCacheClearer } from './cacheRegistry'
-import { getPracticeBank, loadPracticeContent, type PracticeBankBelt, type PracticeBankProblem } from '../data/practiceBank'
+import problemsData from '../data/problems.json'
 import { isPracticeArchiveEnabled } from './featureFlags'
+import { loadPracticeCatalog } from './practiceCatalog'
 
 export interface BeltStat {
   order: number
@@ -23,70 +24,68 @@ export interface ProblemStats {
   beltStats: BeltStat[]
 }
 
-interface PracticeCatalog {
-  belts: PracticeBankBelt[]
-  all: PracticeBankProblem[]
-  active: PracticeBankProblem[]
-  /** Archived duplicate slug/id -> id of the problem that replaces it. */
-  canonicalIds: Map<string, string>
-  /** Active problem id/slug -> slug. */
-  canonicalSlugs: Map<string, string>
-}
+// All practice problems
+const ALL_PRACTICE_PROBLEMS = problemsData.flatMap((b) => b.problems)
+export const TOTAL_ALL_PRACTICE_PROBLEMS = ALL_PRACTICE_PROBLEMS.length
 
-let catalog: PracticeCatalog | null = null
+// All active practice problems (58)
+const ALL_ACTIVE_PRACTICE_PROBLEMS = problemsData.flatMap((b) =>
+  b.problems.filter((p: any) => p.isActive !== false)
+)
+export const TOTAL_ACTIVE_PRACTICE_PROBLEMS = ALL_ACTIVE_PRACTICE_PROBLEMS.length // 58
 
-/** Lookup tables for the current Practice content, rebuilt when an admin change arrives. */
-function getCatalog(): PracticeCatalog {
-  const belts = getPracticeBank()
-  if (catalog?.belts === belts) return catalog
-  const all = belts.flatMap((b) => b.problems)
-  const active = all.filter((p) => p.isActive !== false)
-  catalog = {
-    belts,
-    all,
-    active,
-    canonicalIds: new Map(
-      all.flatMap((p) =>
-        p.canonicalProblemId ? [p.id, p.slug].map((key) => [key, p.canonicalProblemId!] as [string, string]) : []
-      )
-    ),
-    canonicalSlugs: new Map(active.flatMap((p) => [p.id, p.slug].map((key) => [key, p.slug] as [string, string]))),
+// Fast canonical map for archived duplicates: slug/id -> canonicalProblemId
+const CANONICAL_PROBLEM_MAP = new Map<string, string>()
+const CANONICAL_SLUG_MAP = new Map<string, string>()
+
+for (const b of problemsData) {
+  for (const p of b.problems) {
+    if ((p as any).canonicalProblemId) {
+      CANONICAL_PROBLEM_MAP.set(p.id, (p as any).canonicalProblemId)
+      CANONICAL_PROBLEM_MAP.set(p.slug, (p as any).canonicalProblemId)
+    }
   }
-  return catalog
 }
 
-function currentProblems(): PracticeBankProblem[] {
-  return isPracticeArchiveEnabled() ? getCatalog().active : getCatalog().all
+// Build map from canonical problem ID to canonical problem slug
+for (const p of ALL_ACTIVE_PRACTICE_PROBLEMS) {
+  CANONICAL_SLUG_MAP.set(p.id, p.slug)
+  CANONICAL_SLUG_MAP.set(p.slug, p.slug)
 }
 
 export function mapToCanonicalPracticeSlug(slugOrId: string): string {
   if (!isPracticeArchiveEnabled()) {
     return slugOrId
   }
-  const { canonicalIds, canonicalSlugs } = getCatalog()
-  const targetId = canonicalIds.get(slugOrId) || slugOrId
-  return canonicalSlugs.get(targetId) || targetId
+  const targetId = CANONICAL_PROBLEM_MAP.get(slugOrId) || slugOrId
+  return CANONICAL_SLUG_MAP.get(targetId) || targetId
 }
 
 export function isPracticeProblemActive(slugOrId: string): boolean {
   if (!isPracticeArchiveEnabled()) {
     return true
   }
-  return !getCatalog().canonicalIds.has(slugOrId)
+  return !CANONICAL_PROBLEM_MAP.has(slugOrId)
 }
 
 export function getActiveProblemsCount(): number {
-  return currentProblems().length
+  return isPracticeArchiveEnabled() ? TOTAL_ACTIVE_PRACTICE_PROBLEMS : TOTAL_ALL_PRACTICE_PROBLEMS
 }
 
 export function getCanonicalPracticeProblem(slugOrId: string) {
-  const key = mapToCanonicalPracticeSlug(slugOrId)
-  return currentProblems().find((p) => p.slug === key || p.id === key)
+  if (!isPracticeArchiveEnabled()) {
+    return ALL_PRACTICE_PROBLEMS.find((p) => p.slug === slugOrId || p.id === slugOrId)
+  }
+  const canonicalSlug = mapToCanonicalPracticeSlug(slugOrId)
+  return ALL_ACTIVE_PRACTICE_PROBLEMS.find((p) => p.slug === canonicalSlug || p.id === canonicalSlug)
 }
 
 // Per-user in-memory stats cache for rapid successive component calls
 const userStatsCache = new Map<string, { stats: ProblemStats; timestamp: number }>()
 const USER_STATS_TTL_MS = 5 * 1000 // 5 seconds (invalidated immediately on updates)
+
+let cachedDbProblemCount: { count: number; timestamp: number } | null = null
+const DB_COUNT_CACHE_TTL_MS = 30 * 1000 // 30 seconds
 
 // Register with cache registry to guarantee clear on logout and account switch
 registerCacheClearer(() => {
@@ -98,15 +97,46 @@ registerCacheClearer(() => {
  */
 export function clearProblemStatsCache(): void {
   userStatsCache.clear()
+  cachedDbProblemCount = null
 }
 
 /**
- * Fetches the authoritative total problem count: the shipped problems plus admin changes.
- * Does NOT query the remote database for Problem.isActive, guaranteeing seamless operation
- * even if merged before the database migration is applied.
+ * Fetches authoritative total problem count.
+ * Counts the questions on the Practice pages, so the total always matches what students see there. Without that list, it
+ * queries Supabase Problem table for active, published, and approved questions with a 30s cache.
+ * Gracefully falls back to the authoritative local catalog if the database is offline or unmigrated.
  */
-export async function fetchTotalProblemCount(_forceRefresh = false): Promise<number> {
-  await loadPracticeContent()
+export async function fetchTotalProblemCount(forceRefresh = false): Promise<number> {
+  if (!forceRefresh && cachedDbProblemCount && Date.now() - cachedDbProblemCount.timestamp < DB_COUNT_CACHE_TTL_MS) {
+    return cachedDbProblemCount.count
+  }
+
+  const catalog = await loadPracticeCatalog()
+  if (catalog) return catalog.belts.reduce((sum, b) => sum + b.problems.length, 0)
+
+  try {
+    const archiveEnabled = isPracticeArchiveEnabled()
+    let query = supabase
+      .from('Problem')
+      .select('id', { count: 'exact', head: true })
+      .is('learningUnitId', null)
+      .not('beltId', 'is', null)
+      .or('status.eq.PUBLISHED,status.is.null')
+      .or('approvalStatus.eq.APPROVED,approvalStatus.is.null')
+
+    if (archiveEnabled) {
+      query = query.eq('isActive', true)
+    }
+
+    const { count, error } = await query
+    if (!error && typeof count === 'number' && count > 0) {
+      cachedDbProblemCount = { count, timestamp: Date.now() }
+      return count
+    }
+  } catch {
+    // Graceful fallback to local catalog count
+  }
+
   return getActiveProblemsCount()
 }
 
@@ -121,17 +151,28 @@ export async function fetchAuthoritativeBeltsWithProblems(_forceRefresh = false)
   color: string
   Problem: Array<{ id: string; slug: string }>
 }>> {
-  await loadPracticeContent()
+  const catalog = await loadPracticeCatalog()
+  if (catalog) {
+    return catalog.belts.map(({ order, name, title, color, problems }) => ({
+      id: `belt-${order}`,
+      order,
+      name,
+      title,
+      color,
+      Problem: problems.map((p) => ({ id: p.id, slug: p.slug })),
+    }))
+  }
+
   const archiveEnabled = isPracticeArchiveEnabled()
-  return getPracticeBank().map((b) => ({
+  return problemsData.map((b) => ({
     id: `belt-${b.order}`,
     order: b.order,
     name: b.name,
     title: b.title,
     color: b.color,
     Problem: b.problems
-      .filter((p) => !archiveEnabled || p.isActive !== false)
-      .map((p) => ({ id: p.id, slug: p.slug })),
+      .filter((p: any) => !archiveEnabled || p.isActive !== false)
+      .map((p: any) => ({ id: p.id, slug: p.slug })),
   }))
 }
 
@@ -143,7 +184,7 @@ export async function fetchAuthoritativeBeltsWithProblems(_forceRefresh = false)
  * 2. Uniqueness: Multi-language solves (Python, Java, JS, C++) on the same problem count as 1 solve.
  * 3. Authoritative state: Queries UserProgress (SOLVED) and Submission (PASSED 10/10).
  * 4. Carry-over: Archived duplicates map to their canonical active problem at most once, with no double XP.
- * 5. Active totals: totalProblems counts what students can open now, and empty belts report 0 problems cleanly.
+ * 5. Active totals: totalProblems equals 58, and empty belts report 0 problems cleanly.
  * 6. Remaining calculation: remaining = Math.max(totalProblems - solvedCount, 0).
  */
 export async function fetchAuthoritativeProblemStats(
@@ -203,7 +244,10 @@ export async function fetchAuthoritativeProblemStats(
   // Deduplicate solved problems across languages and submission records
   const uniqueSolvedProblemKeys = new Set<string>()
   const archiveEnabled = isPracticeArchiveEnabled()
-  const validProblemSet = new Set(currentProblems().map((p) => p.slug))
+  const validProblemSet = new Set([
+    ...(archiveEnabled ? ALL_ACTIVE_PRACTICE_PROBLEMS : ALL_PRACTICE_PROBLEMS).map((p) => p.slug),
+    ...beltResult.flatMap((b) => b.Problem.map((p) => p.slug)),
+  ])
 
   function registerSolvedProblem(rawKey: string) {
     if (archiveEnabled) {

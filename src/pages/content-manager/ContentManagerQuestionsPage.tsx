@@ -16,10 +16,10 @@ export const ContentManagerQuestionsPage: React.FC<ContentManagerQuestionsPagePr
   useEffect(() => {
     document.title =
       questionMode === 'practice'
-        ? 'KalviLearn — Practice Questions Studio'
+        ? 'Sinc Learn — Practice Questions Studio'
         : questionMode === 'learn-coding'
-          ? 'KalviLearn — Learn Coding Questions Studio'
-          : 'KalviLearn — Coding Questions Studio'
+          ? 'Sinc Learn — Learn Coding Questions Studio'
+          : 'Sinc Learn — Coding Questions Studio'
 
     if (questionMode !== 'practice') {
       fetchCmCurriculumModules().then((res) => {

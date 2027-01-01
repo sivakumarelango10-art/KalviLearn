@@ -32,7 +32,7 @@ export const RouteErrorBoundary: React.FC = () => {
 
   if (isChunk) {
     title = 'New Update Available'
-    message = 'A new version of Kalvi Learn has been deployed. Please refresh your browser to load the latest resources.'
+    message = 'A new version of Sinc Learn has been deployed. Please refresh your browser to load the latest resources.'
     icon = <RotateCcw className="w-8 h-8" />
     iconBg = 'bg-blue-50 border-blue-200 text-blue-600'
   } else if (isRouteError) {

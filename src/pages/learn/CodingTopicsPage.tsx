@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, Search, Code2 } from 'lucide-react'
 import { searchLearnTopics } from '@/data/learn/coding'
+import { useLearnCatalog } from '@/hooks/useLearnCatalog'
 import { CodingTopicCard } from '@/components/learn/CodingTopicCard'
 
 /**
@@ -11,6 +12,7 @@ import { CodingTopicCard } from '@/components/learn/CodingTopicCard'
  */
 export const CodingTopicsPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('')
+  const catalog = useLearnCatalog()
 
   const filteredTopics = useMemo(() => {
     return searchLearnTopics(searchQuery)
@@ -64,7 +66,7 @@ export const CodingTopicsPage: React.FC = () => {
       {filteredTopics.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredTopics.map((topic) => (
-            <CodingTopicCard key={topic.id} topic={topic} />
+            <CodingTopicCard key={topic.id} topic={topic} questionCount={catalog[topic.slug]?.length ?? 0} />
           ))}
         </div>
       ) : (

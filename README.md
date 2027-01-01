@@ -1,4 +1,4 @@
-# Kalvi Learn 🔴
+# Sinc Learn 🔴
 
 > An advanced, gamified competitive programming education platform featuring 85 Belt Mastery Problems, a 10-Module Curriculum, full-featured Monaco Code Editor, and automated test evaluation.
 

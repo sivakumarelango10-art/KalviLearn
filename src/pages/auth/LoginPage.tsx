@@ -6,7 +6,7 @@ import { AccessDeniedCard } from '@/features/auth/components/AccessDeniedCard'
 import { useAuth } from '@/contexts/AuthContext'
 
 /**
- * Kalvi Learn Login Page
+ * Sinc Learn Login Page
  *
  * Implements the authorization flow:
  * Google returns user -> Supabase Auth -> Query 'users' table:
@@ -43,7 +43,7 @@ export const LoginPage: React.FC = () => {
   }
 
   useEffect(() => {
-    document.title = 'KalviLearn — Login'
+    document.title = 'Sinc Learn — Login'
   }, [])
 
   // If already authorized, proceed to preserved destination or role home

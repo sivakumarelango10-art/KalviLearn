@@ -9,7 +9,7 @@ export const LearningModeSelectPage: React.FC = () => {
       <div className="text-center space-y-3 max-w-2xl mx-auto">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-red-50 text-[#ED2A2B] border border-red-200">
           <Compass className="w-3.5 h-3.5" />
-          <span>KalviLearn Learning Paths</span>
+          <span>Sinc Learn Learning Paths</span>
         </div>
         <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-neutral-900">
           Choose Your Learning Path

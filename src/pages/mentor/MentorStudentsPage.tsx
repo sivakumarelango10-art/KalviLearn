@@ -1025,7 +1025,7 @@ export const MentorStudentsPage: React.FC = () => {
                     <span>Permanent Deletion Warning:</span>
                   </p>
                   <p className="mt-1">
-                    Permanent deletion will purge the student profile, login account, mentor assignments, all solved problems, and submission history from KalviLearn.
+                    Permanent deletion will purge the student profile, login account, mentor assignments, all solved problems, and submission history from Sinc Learn.
                   </p>
                 </div>
               )}

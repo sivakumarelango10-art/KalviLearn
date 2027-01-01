@@ -11,7 +11,7 @@ export interface CodeEditorProps extends EditorProps {
 }
 
 /**
- * Shared KalviLearn Monaco Code Editor Component
+ * Shared Sinc Learn Monaco Code Editor Component
  *
  * Automatically enforces platform-wide restrictions against copy, cut, paste,
  * right-click context menu, and external drag-drop within source-code editor bounds.

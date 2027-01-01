@@ -216,7 +216,7 @@ const withSuspense = (Component: ReactNode) => (
 )
 
 /**
- * Kalvi Learn Application Route Definitions with Code Splitting & Chunk Recovery
+ * Sinc Learn Application Route Definitions with Code Splitting & Chunk Recovery
  */
 export const router = createBrowserRouter([
   {
@@ -440,11 +440,11 @@ export const router = createBrowserRouter([
             element: withSuspense(<SuperAdminCoursesPage />),
           },
           {
-            path: 'content/learn-coding/:topicId?/:slug?',
+            path: 'content/learn-coding',
             element: withSuspense(<SuperAdminLearnCodingPage />),
           },
           {
-            path: 'content/practice-coding/:beltId?/:slug?',
+            path: 'content/practice-coding',
             element: withSuspense(<SuperAdminPracticeCodingPage />),
           },
           {

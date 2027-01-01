@@ -68,6 +68,7 @@ import {
   fetchCmBelts,
 } from '@/lib/contentManagerService'
 import { CODING_TOPICS } from '@/coding/topics'
+import { getLearnTopicOf, LEARN_TOPICS } from '@/lib/learnQuestions'
 import { cn } from '@/lib/utils'
 
 const DIFFICULTY_COLORS: Record<string, { bg: string; text: string; border: string }> = {
@@ -174,7 +175,8 @@ export interface SuperAdminQuestionsPageProps {
   apiMode?: 'super-admin' | 'content-manager'
   grantedPermissions?: string[]
   scopedUnits?: Array<{ id: string; title: string; moduleId?: string }>
-  questionMode?: 'practice' | 'learn-coding' | 'all'
+  /** 'learn-coding' is for lesson questions, 'learn-topic' for the topics under Learn Coding. */
+  questionMode?: 'practice' | 'learn-coding' | 'learn-topic' | 'all'
   availableBelts?: Array<{ id: string; order: number; name: string; title: string }>
 }
 
@@ -195,7 +197,7 @@ export const SuperAdminQuestionsPage: React.FC<SuperAdminQuestionsPageProps> = (
   availableBelts,
 }) => {
   const isCmMode = apiMode === 'content-manager'
-  useDocumentTitle(customTitle || (isCmMode ? 'Content Studio Questions' : 'Questions Management'))
+  useDocumentTitle(isEmbedded ? '' : customTitle || (isCmMode ? 'Content Studio Questions' : 'Questions Management'))
   const permSet = new Set(grantedPermissions)
   const hasPerm = (p: string) => !isCmMode || permSet.has(p)
   const canCreateQ = hasPerm('content.question.create')
@@ -274,6 +276,8 @@ export const SuperAdminQuestionsPage: React.FC<SuperAdminQuestionsPageProps> = (
   const [formData, setFormData] = useState<QuestionFormData>(DEFAULT_FORM)
   const [editorTab, setEditorTab] = useState<'info' | 'content' | 'formats' | 'examples' | 'testcases' | 'languages' | 'runner' | 'revisions'>('info')
   const [formErrors, setFormErrors] = useState<Record<string, string>>({})
+  // Also true for a Learn question opened from the list of all questions.
+  const isLearnTopicForm = isEditing ? Boolean(getLearnTopicOf(formData)) : questionMode === 'learn-topic'
 
   // Revisions state
   const [revisions, setRevisions] = useState<AdminQuestionRevision[]>([])
@@ -361,7 +365,7 @@ export const SuperAdminQuestionsPage: React.FC<SuperAdminQuestionsPageProps> = (
         topic: topicFilter !== 'ALL' ? topicFilter : undefined,
         status: statusFilter !== 'ALL' ? statusFilter : undefined,
         belt: learningUnitId || questionMode === 'learn-coding' ? undefined : (beltFilter !== 'ALL' ? String(beltFilter) : undefined),
-        questionType: questionMode === 'practice' ? 'PRACTICE' : questionMode === 'learn-coding' ? 'LEARN_CODING' : undefined,
+        questionType: ({ practice: 'PRACTICE', 'learn-coding': 'LEARN_CODING', 'learn-topic': 'LEARN_TOPIC', all: undefined } as const)[questionMode],
         learningUnitId: learningUnitId || undefined,
         page,
         limit: isEmbedded ? 50 : 15,
@@ -402,7 +406,7 @@ export const SuperAdminQuestionsPage: React.FC<SuperAdminQuestionsPageProps> = (
   const handleResetFilters = () => {
     setSearch('')
     setDifficultyFilter('ALL')
-    setTopicFilter('ALL')
+    setTopicFilter(questionMode === 'learn-topic' ? initialTopic ?? 'ALL' : 'ALL')
     setStatusFilter('ALL')
     setPage(1)
   }
@@ -428,7 +432,7 @@ export const SuperAdminQuestionsPage: React.FC<SuperAdminQuestionsPageProps> = (
   const handleOpenAdd = () => {
     setIsEditing(false)
     let initialBeltId: string | null = null
-    if (!learningUnitId && questionMode !== 'learn-coding') {
+    if (!learningUnitId && questionMode !== 'learn-coding' && questionMode !== 'learn-topic') {
       if (initialBelt && initialBelt !== 'ALL') {
         const found = effectiveBelts.find((b) => b.order === Number(initialBelt) || b.id === String(initialBelt))
         initialBeltId = found ? found.id : effectiveBelts[0]?.id || null
@@ -490,7 +494,7 @@ export const SuperAdminQuestionsPage: React.FC<SuperAdminQuestionsPageProps> = (
         subdivision: question.subdivision,
         beltId: question.learningUnitId
           ? null
-          : (effectiveBelts.find((b) => b.id === question.beltId || b.order === question.beltOrder)?.id || question.beltId || null),
+          : (effectiveBelts.find((b) => b.id === question.beltId || (question.beltOrder !== undefined && b.order === question.beltOrder))?.id || question.beltId || null),
         learningUnitId: question.learningUnitId ?? (learningUnitId || null),
         status: question.status || (question.isActive ? 'PUBLISHED' : 'DRAFT'),
         description: question.description || '',
@@ -660,7 +664,7 @@ export const SuperAdminQuestionsPage: React.FC<SuperAdminQuestionsPageProps> = (
     try {
       const res = await qApi.remove(questionToDelete.id)
       if (res.success) {
-        setSuccessMsg(`Question "${questionToDelete.title}" deleted successfully.`)
+        setSuccessMsg((res as { message?: string }).message || `Question "${questionToDelete.title}" deleted successfully.`)
         setQuestionToDelete(null)
         loadQuestions()
       } else {
@@ -685,7 +689,7 @@ export const SuperAdminQuestionsPage: React.FC<SuperAdminQuestionsPageProps> = (
     if (isCmMode && questionMode === 'learn-coding' && !(learningUnitId || formData.learningUnitId)) {
       errors.learningUnitId = 'Please select a Learning Unit for this Learn Coding question.'
     }
-    if (!learningUnitId && !formData.learningUnitId && questionMode !== 'learn-coding') {
+    if (!learningUnitId && !formData.learningUnitId && questionMode !== 'learn-coding' && !isLearnTopicForm) {
       if (!formData.beltId || !formData.beltId.trim()) {
         errors.beltId = 'Please select a Practice Belt.'
       }
@@ -694,10 +698,13 @@ export const SuperAdminQuestionsPage: React.FC<SuperAdminQuestionsPageProps> = (
     if (!formData.testCases || formData.testCases.length === 0) {
       errors.testCases = 'At least 1 test case is required.'
     } else {
-      const emptyTc = formData.testCases.find(
-        (tc) => !tc.input.trim() || !tc.expectedOutput.trim()
-      )
-      if (emptyTc) {
+      // Some Learn questions test an empty input or print nothing, and spaces can be part of the test.
+      const isBlank = (text: string) => !text.trim()
+      if (isLearnTopicForm) {
+        if (!isEditing && formData.testCases.some((tc) => isBlank(tc.input) && isBlank(tc.expectedOutput))) {
+          errors.testCases = 'Each test case needs an Input or an Expected Output.'
+        }
+      } else if (formData.testCases.some((tc) => isBlank(tc.input) || isBlank(tc.expectedOutput))) {
         errors.testCases = 'All test cases must have non-empty Input and Expected Output.'
       }
     }
@@ -741,10 +748,12 @@ export const SuperAdminQuestionsPage: React.FC<SuperAdminQuestionsPageProps> = (
         memoryLimitMb: formData.memoryLimitMb || 256,
         changeSummary: formData.changeSummary?.trim() || undefined,
         isActive: activeState,
-        examples: (!isEditing || canManageExamplesQ) ? formData.examples.filter((e) => e.input.trim() && e.output.trim()) : undefined,
+        examples: (!isEditing || canManageExamplesQ)
+          ? formData.examples.filter((e) => (isLearnTopicForm ? e.input.trim() || e.output.trim() : e.input.trim() && e.output.trim()))
+          : undefined,
         testCases: formData.testCases.map((tc, idx) => ({
-          input: tc.input.trim(),
-          expectedOutput: tc.expectedOutput.trim(),
+          input: isLearnTopicForm ? tc.input : tc.input.trim(),
+          expectedOutput: isLearnTopicForm ? tc.expectedOutput : tc.expectedOutput.trim(),
           isHidden: tc.isHidden,
           points: tc.points ?? 10,
           displayOrder: idx + 1,
@@ -754,6 +763,7 @@ export const SuperAdminQuestionsPage: React.FC<SuperAdminQuestionsPageProps> = (
         // Scope question to lesson and nullify beltId
         learningUnitId: learningUnitId || formData.learningUnitId || undefined,
         beltId: (learningUnitId || formData.learningUnitId) ? null : (formData.beltId || undefined),
+        questionType: isLearnTopicForm ? ('LEARN_TOPIC' as const) : undefined,
       }
 
       let res
@@ -1484,7 +1494,8 @@ export const SuperAdminQuestionsPage: React.FC<SuperAdminQuestionsPageProps> = (
             </select>
           </div>
 
-          {/* Topic Filter */}
+          {/* Topic Filter (a Learn topic is managed on its own) */}
+          {questionMode !== 'learn-topic' && (
           <div className="md:col-span-2">
             <select
               value={topicFilter}
@@ -1502,8 +1513,10 @@ export const SuperAdminQuestionsPage: React.FC<SuperAdminQuestionsPageProps> = (
               ))}
             </select>
           </div>
+          )}
 
-          {(!isCmMode || questionMode === 'practice') && (
+          {/* Belt Filter (the page of one belt shows only that belt) */}
+          {questionMode !== 'learn-topic' && !initialBelt && (!isCmMode || questionMode === 'practice') && (
           <div className="md:col-span-2">
             <select
               value={beltFilter}
@@ -1626,6 +1639,10 @@ export const SuperAdminQuestionsPage: React.FC<SuperAdminQuestionsPageProps> = (
                           ) : q.learningUnitId ? (
                             <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-blue-950/60 text-blue-300 border border-blue-800/60">
                               Lesson
+                            </span>
+                          ) : getLearnTopicOf(q) ? (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-emerald-950/60 text-emerald-300 border border-emerald-800/60">
+                              Learn
                             </span>
                           ) : (
                             <span className="text-xs text-neutral-500">—</span>
@@ -2036,11 +2053,17 @@ export const SuperAdminQuestionsPage: React.FC<SuperAdminQuestionsPageProps> = (
                         }
                         className="w-full bg-[#181818] border border-[#333] focus:border-[#ED2A2B] rounded-lg px-3 py-2 text-sm text-white outline-none"
                       >
-                        {CODING_TOPICS.map((topic) => (
-                          <option key={topic.id} value={topic.sourceTitle}>
-                            {topic.title}
-                          </option>
-                        ))}
+                        {isLearnTopicForm
+                          ? LEARN_TOPICS.map((topic) => (
+                              <option key={topic.slug} value={topic.title}>
+                                {topic.title}
+                              </option>
+                            ))
+                          : CODING_TOPICS.map((topic) => (
+                              <option key={topic.id} value={topic.sourceTitle}>
+                                {topic.title}
+                              </option>
+                            ))}
                       </select>
                     </div>
                   </div>
@@ -2050,7 +2073,17 @@ export const SuperAdminQuestionsPage: React.FC<SuperAdminQuestionsPageProps> = (
                     <h4 className="text-xs font-bold text-neutral-300 uppercase tracking-wider">
                       Question Association
                     </h4>
-                    {questionMode !== 'practice' && (isCmMode && !learningUnitId && (questionMode === 'learn-coding' || (scopedUnits && scopedUnits.length > 0))) ? (
+                    {isLearnTopicForm ? (
+                      <div className="flex items-center gap-2 text-xs text-neutral-300">
+                        <span className="px-2.5 py-1 rounded-lg bg-emerald-950/60 border border-emerald-800 text-emerald-300 font-semibold">
+                          Learn Coding
+                        </span>
+                        <span>
+                          Shown to students under <strong className="text-white">{formData.subdivision}</strong>, in the languages that have
+                          starter code.
+                        </span>
+                      </div>
+                    ) : questionMode !== 'practice' && (isCmMode && !learningUnitId && (questionMode === 'learn-coding' || (scopedUnits && scopedUnits.length > 0))) ? (
                       <div>
                         <label className="block text-xs font-medium text-neutral-400 mb-1">
                           Learning Unit {questionMode === 'learn-coding' ? '*' : ''}

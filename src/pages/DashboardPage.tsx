@@ -12,11 +12,11 @@ import {
   Clock,
   Eye,
 } from 'lucide-react'
-import { getPracticeBank, usePracticeContentVersion } from '@/data/practiceBank'
 import curriculumData from '@/data/curriculum.json'
 import { getUserState, subscribeProgress, UserState } from '@/lib/progress'
 import { useAuth } from '@/contexts/AuthContext'
 import { useProblemStats } from '@/hooks/useProblemStats'
+import { usePracticeCatalog } from '@/hooks/usePracticeCatalog'
 import { GrowthMentorCard } from '@/components/student/GrowthMentorCard'
 import { isPracticeArchiveEnabled } from '@/lib/featureFlags'
 
@@ -44,14 +44,11 @@ export const DashboardPage: React.FC = () => {
     return userState.solvedSlugs
   }, [problemStats?.solvedProblemSlugs, userState.solvedSlugs])
 
-  const contentVersion = usePracticeContentVersion()
-
   // Find next problem to solve based on authoritative database progress
+  const catalog = usePracticeCatalog()
   const nextProblem = useMemo(() => {
-    const archiveEnabled = isPracticeArchiveEnabled()
-    for (const belt of getPracticeBank()) {
+    for (const belt of catalog.belts) {
       for (const p of belt.problems) {
-        if (archiveEnabled && p.isActive === false) continue
         if (!authoritativeSolvedSlugs.includes(p.slug)) {
           return {
             ...p,
@@ -62,7 +59,7 @@ export const DashboardPage: React.FC = () => {
       }
     }
     return null
-  }, [authoritativeSolvedSlugs, contentVersion])
+  }, [authoritativeSolvedSlugs, catalog])
 
   const totalProblems = problemStats?.totalProblems ?? null
   const totalSolved = problemStats?.solvedCount ?? null
@@ -126,7 +123,7 @@ export const DashboardPage: React.FC = () => {
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-3 max-w-xl">
             <div className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-white/10 text-white border border-white/15">
-              <span>Kalvi Learn Student Platform</span>
+              <span>Sinc Learn Student Platform</span>
             </div>
             <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight">
               Welcome back, {displayName}
@@ -249,7 +246,7 @@ export const DashboardPage: React.FC = () => {
 
         <div className="bg-white rounded-2xl p-5 border border-neutral-200/80 shadow-sm space-y-2 interactive-card">
           <div className="flex items-center justify-between text-neutral-500">
-            <span className="text-xs font-semibold">Kalvi XP</span>
+            <span className="text-xs font-semibold">Sinc XP</span>
             <Zap className="w-4 h-4 text-amber-500 fill-amber-500" />
           </div>
           <div className="text-2xl font-bold text-neutral-900">{userState.xp}</div>

@@ -17,8 +17,11 @@ const userLimiter = new RateLimiter(30, 60_000)
 const IDEMPOTENCY_TTL_MS = 60_000
 const idempotencyCache = new Map<string, { timestamp: number; promise: Promise<SubmitOutcome> }>()
 
-// Problem slug -> id never changes at runtime; cache removes a Supabase round-trip per submission.
-const problemIdCache = new Map<string, string>()
+// Problem slug -> resolved Practice eligibility never changes at runtime; cache avoids repeated Supabase round-trips.
+type ResolvedProblemEntry =
+  | { status: 'practice'; id: string }
+  | { status: 'isolated' }
+const problemIdCache = new Map<string, ResolvedProblemEntry>()
 
 export function resetSubmitStateForTesting() {
   ipLimiter.reset()
@@ -53,18 +56,28 @@ function pruneIdempotencyCache() {
   }
 }
 
-import { isValidQuestionId, normalizeLanguage, isPythonOnlyQuestion, isLanguageSupportedForQuestion, MAX_CODE_CHARS } from './judge/questionId'
+import { isValidQuestionId, normalizeLanguage, MAX_CODE_CHARS } from './judge/questionId'
+import { findLanguageProblem } from './judge/testRepository'
 
-async function resolveProblemId(slug: string): Promise<string | null> {
-  const cachedId = problemIdCache.get(slug)
-  if (cachedId) return cachedId
-  const { data } = await supabaseServer.from('Problem').select('id').eq('slug', slug).maybeSingle()
+export async function resolvePracticeProblem(slug: string): Promise<ResolvedProblemEntry | { status: 'not_found' }> {
+  const cached = problemIdCache.get(slug)
+  if (cached) return cached
+  const { data } = await supabaseServer
+    .from('Problem')
+    .select('id, learningUnitId, beltId')
+    .eq('slug', slug)
+    .maybeSingle()
   if (data?.id) {
-    const id = String(data.id)
-    problemIdCache.set(slug, id)
-    return id
+    if (data.learningUnitId || !data.beltId) {
+      const isolated: ResolvedProblemEntry = { status: 'isolated' }
+      problemIdCache.set(slug, isolated)
+      return isolated
+    }
+    const practice: ResolvedProblemEntry = { status: 'practice', id: String(data.id) }
+    problemIdCache.set(slug, practice)
+    return practice
   }
-  return null
+  return { status: 'not_found' }
 }
 
 interface PersistenceResult {
@@ -287,14 +300,16 @@ async function processSubmission(params: {
     persistence.reason = 'evaluation_failed'
   } else {
     try {
-      const problemId = await resolveProblemId(questionKey)
-      if (!problemId) {
+      const resolvedProblem = await resolvePracticeProblem(questionKey)
+      if (resolvedProblem.status === 'isolated') {
+        persistence.reason = 'learn_practice_isolated'
+      } else if (resolvedProblem.status === 'not_found') {
         persistence.reason = 'question_not_registered'
         console.warn(`[api/submit] ${evalResult.questionId} has no Problem row; submission not persisted`)
       } else {
         persistence = await persistSubmission({
           userId,
-          problemId,
+          problemId: resolvedProblem.id,
           language,
           code,
           allPassed,
@@ -428,14 +443,12 @@ export default async function handler(
     })
   }
 
-  if (!isLanguageSupportedForQuestion(questionSlug, language)) {
-    const displayLang = language === 'nodejs' ? 'JavaScript' : language === 'cpp' ? 'C++' : language === 'java' ? 'Java' : language
+  const languageProblem = await findLanguageProblem(questionSlug, language)
+  if (languageProblem) {
     return sendJson(400, {
       success: false,
       error: 'Unsupported Language',
-      message: isPythonOnlyQuestion(questionSlug)
-        ? 'This question only supports Python.'
-        : `${displayLang} isn't available for this question yet.`,
+      message: languageProblem,
     })
   }
 

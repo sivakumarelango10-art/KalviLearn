@@ -106,7 +106,7 @@ export const ContentManagerCurriculumPage: React.FC<ContentManagerCurriculumPage
   }
 
   useEffect(() => {
-    document.title = focusMode === 'learning-units' ? 'KalviLearn — Learning Units' : 'KalviLearn — Curriculum'
+    document.title = focusMode === 'learning-units' ? 'Sinc Learn — Learning Units' : 'Sinc Learn — Curriculum'
     loadCurriculum()
   }, [])
 

@@ -29,12 +29,9 @@ export const SuperAdminLayout: React.FC = () => {
     <aside className="flex h-full w-[264px] shrink-0 flex-col border-r border-white/[0.08] bg-[#080808] text-slate-300">
       <div className="flex h-[72px] items-center justify-between border-b border-white/[0.07] px-5">
         <Link to="/super-admin/dashboard" className="flex min-w-0 items-center gap-3" onClick={() => setMobileOpen(false)}>
-          <svg viewBox="0 0 100 120" className="h-8 w-7 shrink-0" fill="none" aria-hidden="true">
-            <rect x="15" y="15" width="70" height="90" stroke="#ED2A2B" strokeWidth="11" />
-            <polyline points="79.5 20.5 20.5 60 79.5 99.5" stroke="#ED2A2B" strokeWidth="11" strokeLinecap="square" />
-          </svg>
+          <img src="/sinc-logo.png" alt="" width={256} height={256} className="h-8 w-8 shrink-0 object-contain" />
           <span className="min-w-0 leading-tight">
-            <span className="block text-sm font-extrabold tracking-tight text-white">KalviAdmin</span>
+            <span className="block text-sm font-extrabold tracking-tight text-white">Sinc Admin</span>
             <span className="mt-0.5 block text-[10px] font-bold uppercase tracking-[0.16em] text-[#ED2A2B]">Super Admin</span>
           </span>
         </Link>
@@ -84,7 +81,7 @@ export const SuperAdminLayout: React.FC = () => {
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <header className="flex h-14 shrink-0 items-center border-b border-white/[0.07] bg-[#050505] px-4 lg:hidden">
           <button type="button" aria-label="Open navigation" onClick={() => setMobileOpen(true)} className="rounded-lg p-2 text-slate-300 hover:bg-white/[0.06]"><Menu className="h-5 w-5" /></button>
-          <span className="ml-3 text-sm font-semibold text-white">KalviAdmin <span className="text-[#ED2A2B]">/ Super Admin</span></span>
+          <span className="ml-3 text-sm font-semibold text-white">Sinc Admin <span className="text-[#ED2A2B]">/ Super Admin</span></span>
         </header>
         <main className="min-h-0 flex-1 overflow-y-auto bg-[#000000]">
           <Outlet />

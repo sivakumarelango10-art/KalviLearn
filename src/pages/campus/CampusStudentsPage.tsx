@@ -566,7 +566,7 @@ export const CampusStudentsPage: React.FC = () => {
                   <h3 className="font-bold">Danger Zone</h3>
                 </div>
                 <p className="text-neutral-600 text-[11px] leading-relaxed">
-                  Permanently delete this student account, profile, mentor assignments, and submission history from KalviLearn. This action is irreversible.
+                  Permanently delete this student account, profile, mentor assignments, and submission history from Sinc Learn. This action is irreversible.
                 </p>
                 <button
                   type="button"

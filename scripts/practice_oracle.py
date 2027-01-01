@@ -73,6 +73,14 @@ def f_arithmetic(inp):
     return str((a + b) * c - b)
 
 
+def f_runner_up(inp):
+    _, scores = head_and_array(inp, 1)
+    distinct = sorted(set(scores))
+    if len(distinct) < 2:
+        raise Invalid('needs at least two distinct scores')
+    return str(distinct[-2])
+
+
 def f_absdiff(inp):
     a, b = single_line(inp, 2)
     return str(abs(a - b))
@@ -806,6 +814,8 @@ def f_lower_bound(inp, statement=''):
 
 FAMILIES = {
     'arithmetic-check': f_arithmetic,
+    'finding-the-runner-up-on-the-leaderboard': f_runner_up,
+    'prob-finding-runner-up-leaderboard': f_runner_up,
     'absolute-difference': f_absdiff,
     'largest-of-three': f_largest3,
     'middle-value': f_middle,

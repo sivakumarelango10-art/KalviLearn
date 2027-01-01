@@ -33630,5 +33630,139 @@
         "isHidden": true
       }
     ]
+  },
+  "finding-the-runner-up-on-the-leaderboard": {
+    "title": "Finding the Runner-Up on the Leaderboard",
+    "slug": "finding-the-runner-up-on-the-leaderboard",
+    "id": "prob-finding-runner-up-leaderboard",
+    "testCases": [
+      {
+        "testIndex": 1,
+        "input": "5\n2 3 6 6 5",
+        "expectedOutput": "5",
+        "isHidden": false
+      },
+      {
+        "testIndex": 2,
+        "input": "6\n10 20 9 10 20 8",
+        "expectedOutput": "10",
+        "isHidden": false
+      },
+      {
+        "testIndex": 3,
+        "input": "2\n-1 0",
+        "expectedOutput": "-1",
+        "isHidden": false
+      },
+      {
+        "testIndex": 4,
+        "input": "4\n-10 -20 -10 -30",
+        "expectedOutput": "-20",
+        "isHidden": true
+      },
+      {
+        "testIndex": 5,
+        "input": "7\n100 100 100 100 100 100 99",
+        "expectedOutput": "99",
+        "isHidden": true
+      },
+      {
+        "testIndex": 6,
+        "input": "5\n-100 0 100 50 -100",
+        "expectedOutput": "50",
+        "isHidden": true
+      },
+      {
+        "testIndex": 7,
+        "input": "6\n-100 -50 -100 -20 -20 -50",
+        "expectedOutput": "-50",
+        "isHidden": true
+      },
+      {
+        "testIndex": 8,
+        "input": "5\n5 4 3 2 1",
+        "expectedOutput": "4",
+        "isHidden": true
+      },
+      {
+        "testIndex": 9,
+        "input": "5\n1 2 2 3 3",
+        "expectedOutput": "2",
+        "isHidden": true
+      },
+      {
+        "testIndex": 10,
+        "input": "2\n-100 100",
+        "expectedOutput": "-100",
+        "isHidden": true
+      }
+    ]
+  },
+  "prob-finding-runner-up-leaderboard": {
+    "title": "Finding the Runner-Up on the Leaderboard",
+    "slug": "finding-the-runner-up-on-the-leaderboard",
+    "id": "prob-finding-runner-up-leaderboard",
+    "testCases": [
+      {
+        "testIndex": 1,
+        "input": "5\n2 3 6 6 5",
+        "expectedOutput": "5",
+        "isHidden": false
+      },
+      {
+        "testIndex": 2,
+        "input": "6\n10 20 9 10 20 8",
+        "expectedOutput": "10",
+        "isHidden": false
+      },
+      {
+        "testIndex": 3,
+        "input": "2\n-1 0",
+        "expectedOutput": "-1",
+        "isHidden": false
+      },
+      {
+        "testIndex": 4,
+        "input": "4\n-10 -20 -10 -30",
+        "expectedOutput": "-20",
+        "isHidden": true
+      },
+      {
+        "testIndex": 5,
+        "input": "7\n100 100 100 100 100 100 99",
+        "expectedOutput": "99",
+        "isHidden": true
+      },
+      {
+        "testIndex": 6,
+        "input": "5\n-100 0 100 50 -100",
+        "expectedOutput": "50",
+        "isHidden": true
+      },
+      {
+        "testIndex": 7,
+        "input": "6\n-100 -50 -100 -20 -20 -50",
+        "expectedOutput": "-50",
+        "isHidden": true
+      },
+      {
+        "testIndex": 8,
+        "input": "5\n5 4 3 2 1",
+        "expectedOutput": "4",
+        "isHidden": true
+      },
+      {
+        "testIndex": 9,
+        "input": "5\n1 2 2 3 3",
+        "expectedOutput": "2",
+        "isHidden": true
+      },
+      {
+        "testIndex": 10,
+        "input": "2\n-100 100",
+        "expectedOutput": "-100",
+        "isHidden": true
+      }
+    ]
   }
 }

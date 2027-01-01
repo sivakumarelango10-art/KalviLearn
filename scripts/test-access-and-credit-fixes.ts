@@ -167,7 +167,7 @@ await test('The forms never change the role of an account in use', async () => {
       db.users.push({ ...row })
       const res = await superAdmin({ action, name: 'Changed', email, campusId: 'campus-b' })
       assert.equal(res.status, 409, `${action} on ${role}`)
-      assert.match(res.body.message, /Roles & Access/)
+      assert.match(res.body.message, /Roles & Permissions/)
       assert.deepEqual(userByEmail(email), row)
     }
     const res = await superAdmin({ action, name: 'Changed', email: 'sgjitbros@gmail.com' })
@@ -196,6 +196,20 @@ await test('A deleted account can be added again and is no longer marked as dele
   assert.deepEqual([user.role, user.status, user.deleted_at], ['STUDENT', 'ACTIVE', null])
 })
 
+await test('Saving belt details only sends columns that the Belt table has', async () => {
+  const belt = db.Belt[0]
+  const before = Object.keys(belt)
+  assert.equal((await superAdmin({ action: 'update_belt', id: belt.id, title: 'New Title' })).status, 200)
+  assert.equal(db.Belt[0].title, 'New Title')
+  assert.deepEqual(Object.keys(db.Belt[0]).filter((column) => !before.includes(column)), [])
+  assert.equal((await superAdmin({ action: 'update_belt', id: belt.id })).status, 400)
+})
+
+await test('The mentor belt list has an entry for every belt', async () => {
+  const { BELT_DEFINITIONS, getBeltDefinitions } = await import('../src/lib/mentorService')
+  assert.deepEqual(BELT_DEFINITIONS.map((belt) => belt), getBeltDefinitions())
+})
+
 console.log('\n--- 2. Account check during a database failure ---')
 let lookup: () => Promise<any>
 ;(supabase as any).from = () => {
@@ -221,6 +235,8 @@ await test('A successful lookup without a match is still "not registered"', asyn
 })
 
 console.log('\n--- 3. Credit when the same code is submitted again ---')
+const jwtPart = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url')
+const STUDENT_JWT = `${jwtPart({ alg: 'HS256', typ: 'JWT' })}.${jwtPart({ sub: 'auth-1' })}.signature`
 const submissions: any[] = []
 const progress: any[] = []
 let progressWriteFails = false
@@ -235,7 +251,7 @@ let progressWriteFails = false
   let update: any
   const run = async (): Promise<any> => {
     if (table === 'users') return { data: { id: 'u1', email: 's@kalvilearn.test', name: 'S', role: 'STUDENT', status: 'ACTIVE' }, error: null }
-    if (table === 'Problem') return { data: { id: 'p1' }, error: null }
+    if (table === 'Problem') return { data: { id: 'p1', slug: 'belt-1-q1-arithmetic-check-v1', beltId: 'belt-1', learningUnitId: null }, error: null }
     const rows = table === 'Submission' ? submissions : table === 'UserProgress' ? progress : []
     if ((insert || update) && table === 'UserProgress' && progressWriteFails) return { data: null, error: { code: '08006' } }
     if (insert) {
@@ -265,7 +281,7 @@ let progressWriteFails = false
 }
 const submit = async () => {
   const code = "const [a, b, c] = require('fs').readFileSync(0, 'utf8').trim().split(/\\s+/).map(Number)\nconsole.log((a + b) * c - b)"
-  const res = await call(submitHandler, '/api/submit', 'student-token', {
+  const res = await call(submitHandler, '/api/submit', STUDENT_JWT, {
     questionSlug: 'belt-1-q1-arithmetic-check-v1',
     language: 'nodejs',
     code,

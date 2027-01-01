@@ -42,6 +42,10 @@ import {
 } from '@/lib/superAdminService'
 import { cn } from '@/lib/utils'
 
+const SuperAdminQuestionsPage = React.lazy(() =>
+  import('./SuperAdminQuestionsPage').then((m) => ({ default: m.SuperAdminQuestionsPage }))
+)
+
 /**
  * Rich text parser for inline bold (**text**), inline code (`code`), and italics (*text*).
  */
@@ -1187,6 +1191,16 @@ export const SuperAdminCoursesPage: React.FC = () => {
                     </div>
                   </div>
                 )}
+
+                {/* 7. Coding questions attached to this lesson */}
+                <React.Suspense fallback={<p className="p-6 text-center text-xs text-neutral-400">Loading questions...</p>}>
+                  <SuperAdminQuestionsPage
+                    key={activeUnit.id}
+                    learningUnitId={activeUnit.id}
+                    isEmbedded={true}
+                    unitTitle={activeUnit.title}
+                  />
+                </React.Suspense>
               </div>
 
               {/* Bottom Unit Navigation (Previous / Next) */}

@@ -3,22 +3,16 @@ import { authenticateFeedbackRequest, supabaseServer, getPrivilegedServerKeyErro
 import { applyCors, getClientIp, RateLimiter, readJsonBody, PayloadTooLargeError } from './httpSecurity'
 import { formatErrorMessage } from '../lib/errorUtils'
 import { resolveRoute } from './routeResolver'
-import { isBuiltInPracticeSlug, registerCustomSuite, unregisterCustomSuite } from './judge/testRepository'
+import { registerCustomSuite, unregisterCustomSuite, invalidateJudgeSuiteCache } from './judge/testRepository'
+import { invalidateCurriculumCache } from './curriculumHandler'
 import { selectEngine } from './judge/engines'
 import { outputsMatch } from './judge/compare'
-import { normalizeLanguage } from './judge/questionId'
+import { isBuiltInLearnSlug, normalizeLanguage } from './judge/questionId'
+import { contentFromSnapshot, loadQuestionContent, saveQuestion, toExampleRows, toTestCaseRows } from './questionContent'
+import { getNextLearnOrder, handleImportLearnTopic, handleListLearnTopics } from './superAdminLearnHandlers'
+import { readAllRows } from './readAllRows'
+import { findLearnTopic, getLearnTopicOf } from '../lib/learnQuestions'
 import problemsData from '../data/problems.json'
-import { resetPracticeContentCache } from './practiceContent'
-import {
-  BUILT_IN_DELETE_ERROR,
-  getBuiltInVersion,
-  isShippedSlug,
-  keepLiveVersion,
-  loadTestCaseRows,
-  nextOrderInBelt,
-  prepareForEdit,
-  withLiveStatus,
-} from './practiceEditing'
 import {
   buildBeltOrderMap,
   compareProblemsHierarchically,
@@ -88,8 +82,6 @@ async function recordAdminAudit(
   errorMessage: string | null = null,
   ipAddress: string | null = null
 ) {
-  // Called after every admin change, so the judge does not keep using what it looked up before.
-  resetPracticeContentCache()
   try {
     await supabaseServer.from('admin_audit_logs').insert({
       admin_email: adminEmail,
@@ -106,6 +98,95 @@ async function recordAdminAudit(
   } catch (err) {
     console.error('[superadmin-audit] Audit log write failure:', err)
   }
+}
+
+/**
+ * Adding a person by email may only refresh an account that already has that role. Changing an existing account's role
+ * is done on the Roles & Permissions page, which also cleans up the old role. A deleted account has no access left and
+ * is not listed there, so it may be added again in any role. Returns true when the request was refused.
+ */
+function refuseRoleOverwrite(
+  existing: { email: string; role: string | null; deleted_at?: string | null },
+  role: 'STUDENT' | 'MENTOR' | 'CAMPUS_MANAGER',
+  res: ServerResponse
+): boolean {
+  if (existing.email.toLowerCase().trim() === SUPER_ADMIN_EMAIL) {
+    sendJson(res, 403, {
+      success: false,
+      error: 'Operation Forbidden',
+      message: 'Forbidden: The Super Administrator account cannot be given another role.',
+    })
+    return true
+  }
+  const currentRole = (existing.role || '').toUpperCase()
+  if (currentRole && currentRole !== role && !existing.deleted_at) {
+    sendJson(res, 409, {
+      success: false,
+      error: 'Account Has Another Role',
+      message: `This email already belongs to a ${currentRole} account. Change its role on the Roles & Permissions page first.`,
+    })
+    return true
+  }
+  return false
+}
+
+/** Makes an account usable again when it is added, including one that was deleted earlier. */
+const REACTIVATED_ACCOUNT = { status: 'ACTIVE', deleted_at: null, deleted_by: null, deletion_reason: null }
+
+/** Loads the account behind a campus manager action. Refuses the super admin: answers the request and returns null. */
+async function findCampusManager(managerId: string, res: ServerResponse) {
+  const { data: manager, error } = await supabaseServer
+    .from('users')
+    .select('id, email, name, role, status, campus_id')
+    .eq('id', managerId)
+    .maybeSingle()
+  if (error) throw error
+  if (!manager) {
+    sendJson(res, 404, {
+      success: false,
+      error: 'Manager Not Found',
+      message: 'Campus manager does not exist.',
+    })
+    return null
+  }
+  if ((manager.email || '').toLowerCase().trim() === SUPER_ADMIN_EMAIL) {
+    sendJson(res, 403, {
+      success: false,
+      error: 'Operation Forbidden',
+      message: 'Forbidden: Super Administrator account cannot be modified as a Campus Manager.',
+    })
+    return null
+  }
+  return manager
+}
+
+/**
+ * Makes `managerId` the manager of a campus (null leaves it without one). The previous manager's own campus link is
+ * cleared first: the campus API falls back to that link, so leaving it would keep their access.
+ */
+async function setCampusManager(campusId: string, managerId: string | null) {
+  const { data: campus, error: campusErr } = await supabaseServer
+    .from('campuses')
+    .select('id, manager_id')
+    .eq('id', campusId)
+    .maybeSingle()
+  if (campusErr) throw campusErr
+
+  const now = new Date().toISOString()
+  if (campus?.manager_id && campus.manager_id !== managerId) {
+    const { error } = await supabaseServer
+      .from('users')
+      .update({ campus_id: null, "updatedAt": now })
+      .eq('id', campus.manager_id)
+      .eq('campus_id', campusId)
+    if (error) throw error
+  }
+
+  const { error: linkErr } = await supabaseServer
+    .from('campuses')
+    .update({ manager_id: managerId, updated_at: now })
+    .eq('id', campusId)
+  if (linkErr) throw linkErr
 }
 
 export default async function handler(
@@ -465,6 +546,14 @@ export default async function handler(
       return await handleApproveOrRejectContent(cmDeps, 'REJECT', body, auth.user.id, clientIp, res)
     }
 
+    // Learn Coding topics
+    if (action === 'list_learn_topics') {
+      return await handleListLearnTopics(cmDeps, res)
+    }
+    if (action === 'import_learn_topic') {
+      return await handleImportLearnTopic(cmDeps, body, auth.user.id, clientIp, res)
+    }
+
     // 10. Practice Belts Management
     if (action === 'list_belts' || (method === 'GET' && (sub === 'belts' || url.includes('/belts')))) {
       return await handleListBelts(res)
@@ -800,7 +889,8 @@ async function handleUpdateCampus(
   if (typeof body.country === 'string') updates.country = body.country.trim() || null
   if (typeof body.status === 'string') updates.status = body.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE'
   if ('managerId' in body) {
-    updates.manager_id = typeof body.managerId === 'string' && body.managerId !== 'NONE' ? body.managerId.trim() : null
+    updates.manager_id = typeof body.managerId === 'string' && body.managerId !== 'NONE' ? body.managerId.trim() || null : null
+    await setCampusManager(campusId, updates.manager_id as string | null)
   }
 
   const { data: updated, error } = await supabaseServer
@@ -813,7 +903,8 @@ async function handleUpdateCampus(
   if (error) throw error
 
   if ('manager_id' in updates && updates.manager_id) {
-    await supabaseServer.from('users').update({ campus_id: campusId }).eq('id', updates.manager_id)
+    const { error: linkErr } = await supabaseServer.from('users').update({ campus_id: campusId }).eq('id', updates.manager_id)
+    if (linkErr) throw linkErr
   }
 
   await recordAdminAudit(
@@ -899,12 +990,6 @@ async function handleAssignCampusManager(
     })
   }
 
-  // Unbind previous manager from this campus if changed
-  const { data: currentCampus } = await supabaseServer.from('campuses').select('id, manager_id').eq('id', campusId).maybeSingle()
-  if (currentCampus?.manager_id && currentCampus.manager_id !== managerId) {
-    await supabaseServer.from('users').update({ campus_id: null, "updatedAt": new Date().toISOString() }).eq('id', currentCampus.manager_id)
-  }
-
   let managerName = 'Unassigned'
   if (managerId) {
     const { data: mgr } = await supabaseServer.from('users').select('id, name, email, role').eq('id', managerId).maybeSingle()
@@ -916,8 +1001,14 @@ async function handleAssignCampusManager(
       })
     }
     managerName = mgr.name || mgr.email
-    await supabaseServer.from('users').update({ campus_id: campusId, "updatedAt": new Date().toISOString() }).eq('id', managerId)
+    const { error: linkErr } = await supabaseServer
+      .from('users')
+      .update({ campus_id: campusId, "updatedAt": new Date().toISOString() })
+      .eq('id', managerId)
+    if (linkErr) throw linkErr
   }
+
+  await setCampusManager(campusId, managerId)
 
   const { data: updated, error } = await supabaseServer
     .from('campuses')
@@ -947,54 +1038,6 @@ async function handleAssignCampusManager(
     data: updated,
   })
 }
-
-// ─── Adding people by email (managers, mentors and students) ─────────────────
-
-const ROLE_LABELS: Record<string, string> = {
-  STUDENT: 'student',
-  MENTOR: 'mentor',
-  CAMPUS_MANAGER: 'campus manager',
-  CONTENT_MANAGER: 'content manager',
-  ADMIN: 'admin',
-}
-
-/**
- * Finds the account that an "add" form would update. An account in use must already have that role: "Roles & Access"
- * is the place to change a role, because it also releases campuses and content access. A deleted account no longer has
- * any access, so it may be added again in any role.
- */
-async function findAccountToProvision(
-  email: string,
-  role: 'STUDENT' | 'MENTOR' | 'CAMPUS_MANAGER'
-): Promise<{ account: { id: string; campus_id: string | null } | null; refusal?: ApiResponse }> {
-  const { data: account, error } = await supabaseServer
-    .from('users')
-    .select('id, role, campus_id, deleted_at')
-    .eq('email', email)
-    .maybeSingle()
-  if (error) throw error
-  if (!account) return { account: null }
-
-  const currentRole = (account.role || '').toUpperCase().trim()
-  const isProtected = email === SUPER_ADMIN_EMAIL || currentRole === SUPER_ADMIN_ROLE
-  if (isProtected || (currentRole !== role && !account.deleted_at)) {
-    const current = ROLE_LABELS[currentRole]
-    return {
-      account,
-      refusal: {
-        success: false,
-        error: 'Account Has Another Role',
-        message: isProtected
-          ? 'This email belongs to a Super Administrator, whose role cannot be changed.'
-          : `This email already belongs to ${current ? `an existing ${current}` : 'an account with another role'}, so nothing was changed. To make them a ${ROLE_LABELS[role]}, use Roles & Access.`,
-      },
-    }
-  }
-  return { account }
-}
-
-/** Columns that make an account usable again when it is added, including one that was deleted earlier. */
-const REACTIVATED_ACCOUNT = { status: 'ACTIVE', deleted_at: null, deleted_by: null, deletion_reason: null }
 
 // ─── 3. Campus Managers Management ───────────────────────────────────────────
 
@@ -1191,11 +1234,16 @@ async function handleProvisionManager(
   }
 
   // Check if user already exists
-  const { account: existingUser, refusal } = await findAccountToProvision(email, 'CAMPUS_MANAGER')
-  if (refusal) return sendJson(res, 409, refusal)
-
-  // No campus chosen in the form: keep the one this person already has
+  const { data: existingUser, error: lookupErr } = await supabaseServer
+    .from('users')
+    .select('id, email, role, campus_id, deleted_at')
+    .eq('email', email)
+    .maybeSingle()
+  if (lookupErr) throw lookupErr
+  if (existingUser && refuseRoleOverwrite(existingUser, 'CAMPUS_MANAGER', res)) return
+  // No campus chosen in the form: keep the one this person already has.
   const campusId = requestedCampusId || existingUser?.campus_id || null
+
   let userId: string
   if (existingUser) {
     userId = existingUser.id
@@ -1230,7 +1278,7 @@ async function handleProvisionManager(
 
   // If campusId provided, link campus manager_id
   if (campusId) {
-    await supabaseServer.from('campuses').update({ manager_id: userId }).eq('id', campusId)
+    await setCampusManager(campusId, userId)
   }
 
   // Ensure dedicated campus_managers profile row is synchronized
@@ -1312,28 +1360,8 @@ async function handleUpdateManager(
     })
   }
 
-  const { data: targetUser, error: findErr } = await supabaseServer
-    .from('users')
-    .select('id, email, name, role, status, campus_id')
-    .eq('id', managerId)
-    .maybeSingle()
-
-  if (findErr) throw findErr
-  if (!targetUser) {
-    return sendJson(res, 404, {
-      success: false,
-      error: 'Manager Not Found',
-      message: 'Campus manager does not exist.',
-    })
-  }
-
-  if ((targetUser.email || '').toLowerCase().trim() === SUPER_ADMIN_EMAIL) {
-    return sendJson(res, 403, {
-      success: false,
-      error: 'Operation Forbidden',
-      message: 'Forbidden: Super Administrator account cannot be modified as a Campus Manager.',
-    })
-  }
+  const targetUser = await findCampusManager(managerId, res)
+  if (!targetUser) return
 
   const name = typeof body.name === 'string' ? body.name.trim() : targetUser.name
   const campusId = 'campusId' in body
@@ -1356,7 +1384,7 @@ async function handleUpdateManager(
   if ('campusId' in body && campusId !== targetUser.campus_id) {
     await supabaseServer.from('campuses').update({ manager_id: null, updated_at: new Date().toISOString() }).eq('manager_id', managerId)
     if (campusId) {
-      await supabaseServer.from('campuses').update({ manager_id: managerId, updated_at: new Date().toISOString() }).eq('id', campusId)
+      await setCampusManager(campusId, managerId)
     }
   }
 
@@ -1507,6 +1535,8 @@ async function handleAssignManagerCampus(
     })
   }
 
+  if (!(await findCampusManager(managerId, res))) return
+
   // Clear this manager from any existing campus assignment first
   await supabaseServer.from('campuses').update({ manager_id: null, updated_at: new Date().toISOString() }).eq('manager_id', managerId)
 
@@ -1520,7 +1550,7 @@ async function handleAssignManagerCampus(
   if (uErr) throw uErr
 
   if (campusId) {
-    await supabaseServer.from('campuses').update({ manager_id: managerId, updated_at: new Date().toISOString() }).eq('id', campusId)
+    await setCampusManager(campusId, managerId)
   }
 
   // Ensure dedicated campus_managers profile row is synchronized
@@ -1567,6 +1597,8 @@ async function handleToggleManagerStatus(
       message: 'Manager ID is required.',
     })
   }
+
+  if (!(await findCampusManager(managerId, res))) return
 
   const { data: user, error } = await supabaseServer
     .from('users')
@@ -1669,12 +1701,16 @@ async function handleProvisionMentor(
   }
 
   // 1. Check or upsert `users`
-  const { account: existingUser, refusal } = await findAccountToProvision(email, 'MENTOR')
-  if (refusal) return sendJson(res, 409, refusal)
-
-  // No campus chosen in the form: keep the one this person already has
-  const campusId = requestedCampusId || existingUser?.campus_id || null
   let userId: string
+  const { data: existingUser, error: lookupErr } = await supabaseServer
+    .from('users')
+    .select('id, email, role, campus_id, deleted_at')
+    .eq('email', email)
+    .maybeSingle()
+  if (lookupErr) throw lookupErr
+  if (existingUser && refuseRoleOverwrite(existingUser, 'MENTOR', res)) return
+  // No campus chosen in the form: keep the one this person already has.
+  const campusId = requestedCampusId || existingUser?.campus_id || null
   if (existingUser) {
     userId = existingUser.id
     const { error: updErr } = await supabaseServer
@@ -1687,7 +1723,6 @@ async function handleProvisionMentor(
         "updatedAt": new Date().toISOString(),
       })
       .eq('id', userId)
-
     if (updErr) throw updErr
   } else {
     const { data: created, error: crtErr } = await supabaseServer
@@ -2019,12 +2054,16 @@ async function handleEnrollStudent(
   }
 
   // 1. Check or upsert `users`
-  const { account: existingUser, refusal } = await findAccountToProvision(email, 'STUDENT')
-  if (refusal) return sendJson(res, 409, refusal)
-
-  // No campus chosen in the form: keep the one this person already has
-  const campusId = requestedCampusId || existingUser?.campus_id || null
   let userId: string
+  const { data: existingUser, error: lookupErr } = await supabaseServer
+    .from('users')
+    .select('id, email, role, campus_id, deleted_at')
+    .eq('email', email)
+    .maybeSingle()
+  if (lookupErr) throw lookupErr
+  if (existingUser && refuseRoleOverwrite(existingUser, 'STUDENT', res)) return
+  // No campus chosen in the form: keep the one this person already has.
+  const campusId = requestedCampusId || existingUser?.campus_id || null
   if (existingUser) {
     userId = existingUser.id
     const { error: updErr } = await supabaseServer
@@ -2037,7 +2076,6 @@ async function handleEnrollStudent(
         "updatedAt": new Date().toISOString(),
       })
       .eq('id', userId)
-
     if (updErr) throw updErr
   } else {
     const { data: created, error: crtErr } = await supabaseServer
@@ -2314,11 +2352,12 @@ async function handleDeleteStudent(
   // 2. Strict check: Target user must NOT be a manager, mentor, or admin
   let authUidToDelete: string | null = null
   if (canonicalUserId) {
-    const { data: userRow } = await supabaseServer
+    const { data: userRow, error: userRowErr } = await supabaseServer
       .from('users')
       .select('id, name, role, email, "authUid"')
       .eq('id', canonicalUserId)
       .maybeSingle()
+    if (userRowErr) throw userRowErr
 
     if (userRow) {
       if (userRow.role && userRow.role !== 'STUDENT') {
@@ -2334,32 +2373,40 @@ async function handleDeleteStudent(
     }
   }
 
-  // 3. Execute authoritative deletion in dependency order:
-  // Step A: Delete mentor assignments
-  if (canonicalStudentId) {
-    await supabaseServer.from('mentor_students').delete().eq('student_id', canonicalStudentId)
+  // 3. Execute authoritative deletion in dependency order. Stop at the first failure and report it.
+  const deleteRows = async (table: string, column: string, value: string) => {
+    const { error } = await supabaseServer.from(table).delete().eq(column, value)
+    if (error) throw error
+  }
+  try {
+    if (canonicalStudentId) await deleteRows('mentor_students', 'student_id', canonicalStudentId)
+    if (canonicalUserId) {
+      await deleteRows('Submission', 'userId', canonicalUserId)
+      await deleteRows('UserProgress', 'userId', canonicalUserId)
+    }
+    if (canonicalStudentId) await deleteRows('students', 'id', canonicalStudentId)
+    if (canonicalUserId) await deleteRows('users', 'id', canonicalUserId)
+  } catch (deleteErr) {
+    await recordAdminAudit(
+      SUPER_ADMIN_EMAIL,
+      adminId,
+      'DELETE_STUDENT',
+      'STUDENT',
+      canonicalStudentId || canonicalUserId,
+      `${studentName} (${studentEmail})`,
+      { canonicalStudentId, canonicalUserId },
+      'FAILED',
+      formatErrorMessage(deleteErr, 'Student deletion failed.'),
+      clientIp
+    )
+    throw deleteErr
   }
 
-  // Step B: Delete student submissions and progress
-  if (canonicalUserId) {
-    await supabaseServer.from('Submission').delete().eq('userId', canonicalUserId)
-    await supabaseServer.from('UserProgress').delete().eq('userId', canonicalUserId)
-  }
-
-  // Step C: Delete student profile
-  if (canonicalStudentId) {
-    await supabaseServer.from('students').delete().eq('id', canonicalStudentId)
-  }
-
-  // Step D: Delete user record
-  if (canonicalUserId) {
-    await supabaseServer.from('users').delete().eq('id', canonicalUserId)
-  }
-
-  // Step E: Delete Supabase Auth account if linked
+  // Delete Supabase Auth account if linked. The app account is already gone, so a failure here only needs a warning.
   if (authUidToDelete) {
     try {
-      await supabaseServer.auth.admin.deleteUser(authUidToDelete)
+      const { error: authErr } = await supabaseServer.auth.admin.deleteUser(authUidToDelete)
+      if (authErr) console.warn(`[superadmin-delete] Auth deletion note:`, authErr)
     } catch (authErr) {
       console.warn(`[superadmin-delete] Auth deletion note:`, authErr)
     }
@@ -3578,7 +3625,9 @@ async function handleListQuestions(
     ? body.learningUnitId.trim()
     : (urlObj.searchParams.get('learningUnitId') || '').trim()
   const onlyLearningUnits = body.onlyLearningUnits === true || urlObj.searchParams.get('onlyLearningUnits') === 'true'
-  const onlyBelts = body.onlyBelts === true || urlObj.searchParams.get('onlyBelts') === 'true'
+  const questionType = String(body.questionType || urlObj.searchParams.get('questionType') || '').trim().toUpperCase()
+  const onlyLearnTopics = questionType === 'LEARN_TOPIC'
+  const onlyBelts = body.onlyBelts === true || urlObj.searchParams.get('onlyBelts') === 'true' || questionType === 'PRACTICE'
   const belt = typeof body.belt === 'string'
     ? body.belt.trim()
     : typeof body.belt === 'number'
@@ -3590,20 +3639,36 @@ async function handleListQuestions(
   const page = Number.isFinite(requestedPage) ? Math.max(1, requestedPage) : 1
   const limit = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, requestedLimit)) : 50
 
-  const [problemsRes, beltsRes] = await Promise.all([
-    supabaseServer
-      .from('Problem')
-      .select('id, beltId, learningUnitId, order, title, slug, difficulty, subdivision, canonicalProblemId, isActive, status, approvalStatus, timeLimitMs, memoryLimitMb, examples, starterCodes, createdAt, updatedAt, updatedBy'),
+  const [problems, beltsRes] = await Promise.all([
+    readAllRows(
+      'Problem',
+      'id, beltId, learningUnitId, order, title, slug, difficulty, subdivision, canonicalProblemId, isActive, status, approvalStatus, timeLimitMs, memoryLimitMb, examples, starterCodes, createdAt, updatedAt'
+    ),
     supabaseServer
       .from('Belt')
       .select('id, order, name, title'),
   ])
 
-  if (problemsRes.error) throw problemsRes.error
-
   const beltOrderMap = buildBeltOrderMap(beltsRes?.data)
-  const problems = (problemsRes.data || []).map(withLiveStatus)
-  const statsSubset = learningUnitId ? problems.filter((p: any) => p.learningUnitId === learningUnitId) : problems
+  const isInBelt = (problem: any): boolean => {
+    if (problem.learningUnitId) return false
+    const beltNum = parseInt(belt.replace(/[^0-9]/g, ''), 10)
+    const hasBeltNumber = Number.isFinite(beltNum)
+    const matchesBeltOrder = hasBeltNumber && getProblemBeltOrder(problem, beltOrderMap) === beltNum
+    const matchesBeltId = problem.beltId === belt || (hasBeltNumber && problem.beltId === 'mock-belt-' + beltNum)
+    const matchesSlug = hasBeltNumber && typeof problem.slug === 'string' && problem.slug.startsWith('belt-' + beltNum + '-')
+    return matchesBeltOrder || matchesBeltId || matchesSlug
+  }
+  const isPractice = (problem: any): boolean => !problem.learningUnitId && !getLearnTopicOf(problem)
+
+  // A Learn topic and a practice belt are managed on their own, so their totals describe only what is on that page.
+  const statsSubset = learningUnitId
+    ? problems.filter((p: any) => p.learningUnitId === learningUnitId)
+    : onlyLearnTopics
+      ? problems.filter((p: any) => getLearnTopicOf(p) && (topic === 'ALL' || p.subdivision === topic))
+      : questionType === 'PRACTICE'
+        ? problems.filter((p: any) => isPractice(p) && (belt === 'ALL' || isInBelt(p)))
+        : problems
   let totalPublished = 0
   let totalDraft = 0
   let totalArchived = 0
@@ -3634,7 +3699,8 @@ async function handleListQuestions(
   const filtered = problems.filter((problem: any) => {
     if (learningUnitId && problem.learningUnitId !== learningUnitId) return false
     if (!learningUnitId && onlyLearningUnits && !problem.learningUnitId) return false
-    if (!learningUnitId && onlyBelts && problem.learningUnitId) return false
+    if (!learningUnitId && onlyBelts && !isPractice(problem)) return false
+    if (onlyLearnTopics && !getLearnTopicOf(problem)) return false
     if (difficulty !== 'ALL' && problem.difficulty !== difficulty) return false
     if (topic !== 'ALL' && (problem.subdivision || 'General') !== topic) return false
     const rawSt = String(problem.status || '').toUpperCase()
@@ -3644,18 +3710,7 @@ async function handleListQuestions(
     if (status === 'PENDING_REVIEW' && rawSt !== 'PENDING_REVIEW' && String(problem.approvalStatus || '').toUpperCase() !== 'PENDING_REVIEW') return false
     if (status === 'ARCHIVED' && rawSt !== 'ARCHIVED') return false
 
-    if (belt !== 'ALL' && !learningUnitId) {
-      if (problem.learningUnitId) return false
-      const beltNum = parseInt(belt.replace(/[^0-9]/g, ''), 10)
-      const hasBeltNumber = Number.isFinite(beltNum)
-      const problemBeltOrder = getProblemBeltOrder(problem, beltOrderMap)
-      const matchesBeltOrder = hasBeltNumber && problemBeltOrder === beltNum
-      const matchesBeltId = problem.beltId === belt || (
-        hasBeltNumber && problem.beltId === 'mock-belt-' + beltNum
-      )
-      const matchesSlug = hasBeltNumber && typeof problem.slug === 'string' && problem.slug.startsWith('belt-' + beltNum + '-')
-      if (!matchesBeltOrder && !matchesBeltId && !matchesSlug) return false
-    }
+    if (belt !== 'ALL' && !learningUnitId && !isInBelt(problem)) return false
 
     if (search) {
       const matchTitle = (problem.title || '').toLowerCase().includes(search)
@@ -3706,7 +3761,7 @@ async function handleListQuestions(
   const enrichedQuestions = pageProblems.map((problem: any) => {
     const testCaseCount = testCaseCounts.get(problem.id) || { total: 0, visible: 0, hidden: 0 }
     const examples = Array.isArray(problem.examples) ? problem.examples : []
-    const inferredBeltOrder = getProblemBeltOrder(problem, beltOrderMap)
+    const inferredBeltOrder = getLearnTopicOf(problem) ? undefined : getProblemBeltOrder(problem, beltOrderMap)
     const resolvedStatus = resolvePublicationStatus(problem.status, problem.isActive, problem.approvalStatus)
 
     return {
@@ -3718,7 +3773,7 @@ async function handleListQuestions(
       topic: problem.subdivision || 'General',
       subdivision: problem.subdivision,
       learningUnitId: problem.learningUnitId || null,
-      beltId: problem.learningUnitId ? (problem.beltId || null) : (problem.beltId || 'mock-belt-' + inferredBeltOrder),
+      beltId: problem.learningUnitId || !inferredBeltOrder ? (problem.beltId || null) : (problem.beltId || 'mock-belt-' + inferredBeltOrder),
       beltOrder: inferredBeltOrder,
       status: resolvedStatus,
       approvalStatus: problem.approvalStatus || 'APPROVED',
@@ -3805,16 +3860,14 @@ async function handleGetQuestion(
     })
   }
 
-  const row = await findQuestionByIdOrSlug(idOrSlug)
-  if (!row) {
+  const question = await findQuestionByIdOrSlug(idOrSlug)
+  if (!question) {
     return sendJson(res, 404, {
       success: false,
       error: 'Question Not Found',
       message: `Question with identifier "${idOrSlug}" was not found.`,
     })
   }
-  const builtIn = getBuiltInVersion(row)
-  const question = builtIn?.row ?? row
 
   // 1. Fetch Examples (try normalized ProblemExample first, fallback to JSON column)
   let examples: any[] = []
@@ -3824,7 +3877,7 @@ async function handleGetQuestion(
     .eq('problemId', question.id)
     .order('displayOrder', { ascending: true })
 
-  if (!builtIn && peRows && peRows.length > 0) {
+  if (peRows && peRows.length > 0) {
     examples = peRows.map((pe: any, idx: number) => ({
       id: pe.id,
       problemId: pe.problemId,
@@ -3849,13 +3902,11 @@ async function handleGetQuestion(
 
   // 2. Fetch Test Cases (try normalized ProblemTestCase first, fallback to TestCase)
   let testCases: any[] = []
-  const { data: ptcRows } = builtIn
-    ? { data: builtIn.testCases }
-    : await supabaseServer
-        .from('ProblemTestCase')
-        .select('*')
-        .eq('problemId', question.id)
-        .order('displayOrder', { ascending: true })
+  const { data: ptcRows } = await supabaseServer
+    .from('ProblemTestCase')
+    .select('*')
+    .eq('problemId', question.id)
+    .order('displayOrder', { ascending: true })
 
   if (ptcRows && ptcRows.length > 0) {
     testCases = ptcRows.map((tc: any, idx: number) => ({
@@ -3898,7 +3949,7 @@ async function handleGetQuestion(
     .select('*')
     .eq('problemId', question.id)
 
-  if (!builtIn && pscRows && pscRows.length > 0) {
+  if (pscRows && pscRows.length > 0) {
     for (const sc of pscRows) {
       if (sc.language) starterCodes[sc.language] = sc.code || ''
     }
@@ -3975,29 +4026,25 @@ async function handleGetQuestionPreview(
     })
   }
 
-  const row = await findQuestionByIdOrSlug(idOrSlug)
-  if (!row) {
+  const question = await findQuestionByIdOrSlug(idOrSlug)
+  if (!question) {
     return sendJson(res, 404, {
       success: false,
       error: 'Question Not Found',
       message: `Question with identifier "${idOrSlug}" was not found.`,
     })
   }
-  const builtIn = getBuiltInVersion(row)
-  const question = builtIn?.row ?? row
 
   // Fetch test cases (STRICT SECURITY GUARANTEE: isHidden === false only)
   let visibleCases: any[] = []
   let totalCount = 0
   let hiddenCount = 0
 
-  const { data: ptcCases } = builtIn
-    ? { data: builtIn.testCases }
-    : await supabaseServer
-        .from('ProblemTestCase')
-        .select('id, displayOrder, input, expectedOutput, explanation, isHidden, points')
-        .eq('problemId', question.id)
-        .order('displayOrder', { ascending: true })
+  const { data: ptcCases } = await supabaseServer
+    .from('ProblemTestCase')
+    .select('id, displayOrder, input, expectedOutput, explanation, isHidden, points')
+    .eq('problemId', question.id)
+    .order('displayOrder', { ascending: true })
 
   if (ptcCases && ptcCases.length > 0) {
     totalCount = ptcCases.length
@@ -4041,7 +4088,7 @@ async function handleGetQuestionPreview(
     .eq('problemId', question.id)
     .order('displayOrder', { ascending: true })
 
-  if (!builtIn && peList && peList.length > 0) {
+  if (peList && peList.length > 0) {
     examples = peList.map((pe: any, idx: number) => ({
       label: `Example ${pe.displayOrder || idx + 1}`,
       input: pe.input,
@@ -4058,7 +4105,7 @@ async function handleGetQuestionPreview(
     .select('language, code')
     .eq('problemId', question.id)
 
-  if (!builtIn && pscList && pscList.length > 0) {
+  if (pscList && pscList.length > 0) {
     for (const sc of pscList) {
       if (sc.language) starterCodes[sc.language] = sc.code
     }
@@ -4114,7 +4161,10 @@ async function handleCreateQuestion(
   const title = typeof body.title === 'string' ? body.title.trim() : ''
   const slug = typeof body.slug === 'string' ? body.slug.trim().toLowerCase() : ''
   const difficulty = typeof body.difficulty === 'string' ? body.difficulty.trim() : 'Easy'
-  const topic = typeof body.topic === 'string' ? body.topic.trim() : (typeof body.subdivision === 'string' ? body.subdivision.trim() : 'General')
+  const requestedTopic = typeof body.topic === 'string' ? body.topic.trim() : (typeof body.subdivision === 'string' ? body.subdivision.trim() : 'General')
+  const isLearnTopicQuestion = body.questionType === 'LEARN_TOPIC'
+  const learnTopic = isLearnTopicQuestion ? findLearnTopic(requestedTopic) : undefined
+  const topic = learnTopic?.title ?? requestedTopic
   const description = typeof body.description === 'string' ? body.description.trim() : ''
   const inputFormat = typeof body.inputFormat === 'string' ? body.inputFormat.trim() : ''
   const outputFormat = typeof body.outputFormat === 'string' ? body.outputFormat.trim() : ''
@@ -4179,9 +4229,18 @@ async function handleCreateQuestion(
     }
   }
 
-  const { data: existingList } = await supabaseServer.from('Problem').select('id, slug')
-  const isSlugTaken = (existingList || []).some((p: any) => p.slug === slug) || (!body.learningUnitId && isShippedSlug(slug))
-  if (isSlugTaken) {
+  if (isLearnTopicQuestion && !learnTopic) {
+    return sendJson(res, 400, {
+      success: false,
+      error: 'Invalid Topic',
+      message: 'Choose one of the Learn Coding topics.',
+    })
+  }
+
+  // The built-in Learn questions count too: students see them whether or not they have been imported.
+  const { data: sameSlug, error: slugErr } = await supabaseServer.from('Problem').select('id').eq('slug', slug).maybeSingle()
+  if (slugErr) throw slugErr
+  if (sameSlug || isBuiltInLearnSlug(slug)) {
     return sendJson(res, 409, {
       success: false,
       error: 'Slug Conflict',
@@ -4198,7 +4257,7 @@ async function handleCreateQuestion(
 
   const problemId = `prob-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`
 
-  const learningUnitId = typeof body.learningUnitId === 'string' && body.learningUnitId.trim()
+  const learningUnitId = !learnTopic && typeof body.learningUnitId === 'string' && body.learningUnitId.trim()
     ? body.learningUnitId.trim()
     : null
 
@@ -4219,8 +4278,7 @@ async function handleCreateQuestion(
   }
 
   let beltId: string | null = null
-  let defaultOrder = 1
-  if (learningUnitId) {
+  if (learningUnitId || learnTopic) {
     beltId = null
   } else {
     const rawBelt = body.beltId !== undefined ? body.beltId : body.belt
@@ -4246,10 +4304,13 @@ async function handleCreateQuestion(
       })
     }
     beltId = matchedBelt.id
-    defaultOrder = await nextOrderInBelt(matchedBelt.id, matchedBelt.order)
   }
 
-  const order = typeof body.order === 'number' && !isNaN(body.order) ? body.order : defaultOrder
+  const order = typeof body.order === 'number' && !isNaN(body.order)
+    ? body.order
+    : learnTopic
+      ? await getNextLearnOrder(learnTopic.title, learnTopic.slug)
+      : 1
 
   const legacyExamples = examples.map((ex: any, idx: number) => ({
     label: ex.label || `Example ${idx + 1}`,
@@ -4399,6 +4460,9 @@ async function handleCreateQuestion(
     clientIp
   )
 
+  invalidateCurriculumCache()
+  invalidateJudgeSuiteCache(slug)
+
   const visibleCount = ptcRows.filter((c: any) => !c.isHidden).length
   const hiddenCount = ptcRows.filter((c: any) => c.isHidden).length
 
@@ -4469,7 +4533,29 @@ async function handleUpdateQuestion(
 
   if (typeof body.title === 'string' && body.title.trim()) updates.title = body.title.trim()
   if (typeof body.difficulty === 'string' && ['Easy', 'Medium', 'Hard'].includes(body.difficulty)) updates.difficulty = body.difficulty
-  if (typeof body.topic === 'string') updates.subdivision = body.topic.trim()
+  const requestedTopic = typeof body.topic === 'string' ? body.topic : body.subdivision
+  if (typeof requestedTopic === 'string' && requestedTopic.trim()) updates.subdivision = requestedTopic.trim()
+  if (getLearnTopicOf(existing)) {
+    const learnTopic = findLearnTopic(updates.subdivision ?? existing.subdivision)
+    if (!learnTopic) {
+      return sendJson(res, 400, {
+        success: false,
+        error: 'Invalid Topic',
+        message: 'Choose one of the Learn Coding topics.',
+      })
+    }
+    if (body.beltId || body.belt || body.learningUnitId) {
+      return sendJson(res, 400, {
+        success: false,
+        error: 'Learn Coding Question',
+        message: 'This question belongs to Learn Coding. To use it in Practice or a lesson, create a new question there.',
+      })
+    }
+    updates.subdivision = learnTopic.title
+    delete body.beltId
+    delete body.belt
+    delete body.learningUnitId
+  }
   if (typeof body.description === 'string') updates.description = body.description.trim()
   if (typeof body.inputFormat === 'string') updates.inputFormat = body.inputFormat.trim()
   if (typeof body.outputFormat === 'string') updates.outputFormat = body.outputFormat.trim()
@@ -4584,73 +4670,43 @@ async function handleUpdateQuestion(
     updates.order = body.order
   }
 
-  // Everything is validated: from here on the question is written.
-  existing = await prepareForEdit(existing)
-  if (updates.approvalStatus === 'PENDING_REVIEW') await keepLiveVersion(existing)
+  // Content that is not part of this request keeps its stored value
+  const content = await loadQuestionContent(existing)
 
-  // Synchronize Examples
-  let currentExamples = existing.examples || []
   if (Array.isArray(body.examples)) {
-    currentExamples = body.examples.map((ex: any, idx: number) => ({
+    content.examples = body.examples.map((ex: any, idx: number) => ({
       label: ex.label || `Example ${idx + 1}`,
       input: ex.input || '',
       output: ex.output || ex.expectedOutput || '',
       explanation: ex.explanation || '',
     }))
-    updates.examples = currentExamples
-
-    await supabaseServer.from('ProblemExample').delete().eq('problemId', existing.id)
-    const peRows = body.examples.map((ex: any, idx: number) => ({
-      id: `pe-${existing.id}-${idx + 1}`,
-      problemId: existing.id,
-      input: ex.input || '',
-      expectedOutput: ex.output || ex.expectedOutput || '',
-      explanation: ex.explanation || null,
-      displayOrder: idx + 1,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    }))
-    if (peRows.length > 0) {
-      await supabaseServer.from('ProblemExample').insert(peRows)
-    }
   }
 
-  // Synchronize Test Cases
-  let currentTestCases: any[] = []
-  if (Array.isArray(body.testCases) && body.testCases.length > 0) {
-    await supabaseServer.from('ProblemTestCase').delete().eq('problemId', existing.id)
-    await supabaseServer.from('TestCase').delete().eq('problemId', existing.id)
+  const testsChanged = Array.isArray(body.testCases) && body.testCases.length > 0
+  if (testsChanged) {
+    content.testCases = toTestCaseRows(existing.id, body.testCases as any[])
+  }
 
-    const ptcRows = body.testCases.map((tc: any, idx: number) => ({
-      id: `ptc-${existing.id}-${idx + 1}`,
-      problemId: existing.id,
-      input: tc.input,
-      expectedOutput: tc.expectedOutput,
-      isHidden: Boolean(tc.isHidden),
-      displayOrder: tc.displayOrder || tc.testIndex || idx + 1,
-      points: typeof tc.points === 'number' ? tc.points : 10,
-      explanation: tc.explanation || tc.description || null,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    }))
-    const { error: casesErr } = await supabaseServer.from('ProblemTestCase').insert(ptcRows)
-    if (casesErr) throw casesErr
+  if (body.starterCodes && typeof body.starterCodes === 'object') {
+    content.starterCodes = { ...(body.starterCodes as Record<string, string>) }
+  }
 
-    const legacyRows = body.testCases.map((tc: any, idx: number) => ({
-      id: `tc-${existing.id}-${idx + 1}`,
-      problemId: existing.id,
-      testIndex: tc.testIndex || tc.displayOrder || idx + 1,
-      input: tc.input,
-      expectedOutput: tc.expectedOutput,
-      explanation: tc.explanation || tc.description || null,
-      isHidden: Boolean(tc.isHidden),
-    }))
-    await supabaseServer.from('TestCase').insert(legacyRows)
-    currentTestCases = ptcRows
+  const changeSummary = typeof body.changeSummary === 'string' && body.changeSummary.trim()
+    ? body.changeSummary.trim()
+    : 'Updated question details'
 
+  const { updated, version: nextVer } = await saveQuestion({
+    existing,
+    updates,
+    content,
+    actorId: adminId,
+    changeSummary,
+  })
+
+  if (testsChanged) {
     registerCustomSuite(existing.slug, {
       title: updates.title || existing.title,
-      testCases: ptcRows.map((r: any) => ({
+      testCases: content.testCases.map((r: any) => ({
         testIndex: r.displayOrder,
         input: r.input,
         expectedOutput: r.expectedOutput,
@@ -4658,65 +4714,6 @@ async function handleUpdateQuestion(
       })),
     })
   }
-
-  // Synchronize Starter Code
-  let currentStarterCodes = existing.starterCodes || {}
-  if (body.starterCodes && typeof body.starterCodes === 'object') {
-    currentStarterCodes = { ...body.starterCodes }
-    updates.starterCodes = currentStarterCodes
-
-    await supabaseServer.from('ProblemStarterCode').delete().eq('problemId', existing.id)
-    const pscRows = Object.entries(body.starterCodes).map(([lang, code]) => ({
-      id: `psc-${existing.id}-${lang}`,
-      problemId: existing.id,
-      language: lang,
-      code: String(code),
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    }))
-    if (pscRows.length > 0) {
-      await supabaseServer.from('ProblemStarterCode').insert(pscRows)
-    }
-  }
-
-  if (currentTestCases.length === 0) currentTestCases = await loadTestCaseRows(existing.id)
-
-  // Update Problem row
-  const { data: updated, error: updErr } = await supabaseServer
-    .from('Problem')
-    .update(updates)
-    .eq('id', existing.id)
-    .select()
-    .single()
-
-  if (updErr) throw updErr
-
-  // Record Revision History Snapshot
-  const { data: revList } = await supabaseServer
-    .from('ProblemRevision')
-    .select('version')
-    .eq('problemId', existing.id)
-
-  const maxVer = (revList || []).reduce((max: number, r: any) => Math.max(max, r.version || 0), 0)
-  const nextVer = maxVer + 1
-  const changeSummary = typeof body.changeSummary === 'string' && body.changeSummary.trim()
-    ? body.changeSummary.trim()
-    : 'Updated question details'
-
-  await supabaseServer.from('ProblemRevision').insert({
-    id: `rev-${existing.id}-${nextVer}`,
-    problemId: existing.id,
-    version: nextVer,
-    snapshot: {
-      problem: updated,
-      examples: currentExamples,
-      testCases: currentTestCases,
-      starterCodes: currentStarterCodes,
-    },
-    changedBy: adminId,
-    changeSummary,
-    createdAt: new Date().toISOString(),
-  })
 
   await recordAdminAudit(
     SUPER_ADMIN_EMAIL,
@@ -4731,8 +4728,12 @@ async function handleUpdateQuestion(
     clientIp
   )
 
-  const visibleCount = currentTestCases.filter((c: any) => !c.isHidden).length
-  const hiddenCount = currentTestCases.filter((c: any) => c.isHidden).length
+  invalidateCurriculumCache()
+  invalidateJudgeSuiteCache(existing.slug)
+
+  const finalCases = content.testCases
+  const visibleCount = finalCases.filter((c: any) => !c.isHidden).length
+  const hiddenCount = finalCases.filter((c: any) => c.isHidden).length
 
   return sendJson(res, 200, {
     success: true,
@@ -4741,7 +4742,7 @@ async function handleUpdateQuestion(
       ...updated,
       status: updated.status || (updated.isActive ? 'PUBLISHED' : 'DRAFT'),
       testCaseCount: {
-        total: currentTestCases.length,
+        total: finalCases.length,
         visible: visibleCount,
         hidden: hiddenCount,
       },
@@ -4767,13 +4768,7 @@ async function handleDuplicateQuestion(
     })
   }
 
-  const { data: allMatching, error: findErr } = await supabaseServer
-    .from('Problem')
-    .select('*')
-
-  if (findErr) throw findErr
-
-  let original = (allMatching || []).find((p: any) => p.id === id || p.slug === id)
+  const original = await findQuestionByIdOrSlug(id)
   if (!original) {
     return sendJson(res, 404, {
       success: false,
@@ -4781,8 +4776,6 @@ async function handleDuplicateQuestion(
       message: `Question with identifier "${id}" was not found.`,
     })
   }
-
-  original = await prepareForEdit(original)
 
   // Fetch test cases from ProblemTestCase or TestCase
   let originalCases: any[] = []
@@ -4806,8 +4799,7 @@ async function handleDuplicateQuestion(
   // Generate unique duplicate slug
   const baseSlug = `${original.slug}-copy`
   let duplicateSlug = baseSlug
-  const isSlugTaken = (allMatching || []).some((p: any) => p.slug === duplicateSlug)
-  if (isSlugTaken) {
+  if (await findQuestionByIdOrSlug(duplicateSlug)) {
     duplicateSlug = `${baseSlug}-${Date.now().toString().slice(-4)}`
   }
 
@@ -4954,6 +4946,9 @@ async function handleDuplicateQuestion(
     clientIp
   )
 
+  invalidateCurriculumCache()
+  invalidateJudgeSuiteCache(duplicateSlug)
+
   return sendJson(res, 201, {
     success: true,
     message: `Question duplicated as "${newTitle}".`,
@@ -4984,7 +4979,7 @@ async function handleToggleQuestionStatus(
     })
   }
 
-  let existing = await findQuestionByIdOrSlug(id)
+  const existing = await findQuestionByIdOrSlug(id)
 
   if (!existing) {
     return sendJson(res, 404, {
@@ -5010,8 +5005,6 @@ async function handleToggleQuestionStatus(
       })
     }
   }
-
-  existing = await prepareForEdit(existing)
 
   let nextIsActive: boolean
   let nextStatus: string
@@ -5072,6 +5065,9 @@ async function handleToggleQuestionStatus(
     clientIp
   )
 
+  invalidateCurriculumCache()
+  invalidateJudgeSuiteCache(existing.slug)
+
   return sendJson(res, 200, {
     success: true,
     message: `Question "${existing.title}" is now ${nextStatus}.`,
@@ -5102,7 +5098,7 @@ async function handleRestoreQuestion(
     })
   }
 
-  const existing = withLiveStatus(await findQuestionByIdOrSlug(id))
+  const existing = await findQuestionByIdOrSlug(id)
 
   if (!existing) {
     return sendJson(res, 404, {
@@ -5150,6 +5146,9 @@ async function handleRestoreQuestion(
     clientIp
   )
 
+  invalidateCurriculumCache()
+  invalidateJudgeSuiteCache(existing.slug)
+
   return sendJson(res, 200, {
     success: true,
     message: `Question "${existing.title}" has been restored to draft.`,
@@ -5184,13 +5183,7 @@ async function handleDeleteQuestion(
     })
   }
 
-  const { data: allMatching, error: findErr } = await supabaseServer
-    .from('Problem')
-    .select('id, slug, title, learningUnitId')
-
-  if (findErr) throw findErr
-
-  const existing = (allMatching || []).find((p: any) => p.id === id || p.slug === id)
+  const existing = await findQuestionByIdOrSlug(id)
   if (!existing) {
     return sendJson(res, 404, {
       success: false,
@@ -5199,7 +5192,33 @@ async function handleDeleteQuestion(
     })
   }
 
-  if (!existing.learningUnitId && isBuiltInPracticeSlug(existing.slug)) return sendJson(res, 409, BUILT_IN_DELETE_ERROR)
+  // The app contains this question too, and students would see that version again if the stored one were gone.
+  if (getLearnTopicOf(existing) && isBuiltInLearnSlug(existing.slug)) {
+    const { error: archiveErr } = await supabaseServer
+      .from('Problem')
+      .update({ status: 'ARCHIVED', isActive: false, updatedBy: adminId, updatedAt: new Date().toISOString() })
+      .eq('id', existing.id)
+    if (archiveErr) throw archiveErr
+    invalidateJudgeSuiteCache(existing.slug)
+    invalidateCurriculumCache()
+    await recordAdminAudit(
+      SUPER_ADMIN_EMAIL,
+      adminId,
+      'ARCHIVE_QUESTION',
+      'QUESTION',
+      existing.id,
+      `${existing.title} (${existing.slug})`,
+      { previousStatus: existing.status, newStatus: 'ARCHIVED', requested: 'DELETE' },
+      'SUCCESS',
+      null,
+      clientIp
+    )
+    return sendJson(res, 200, {
+      success: true,
+      message: `"${existing.title}" is one of the original Learn questions, so it was archived instead of deleted. Students no longer see it.`,
+      data: { id: existing.id, slug: existing.slug, title: existing.title, archived: true },
+    })
+  }
 
   // Delete child rows from all tables
   await supabaseServer.from('TestCase').delete().eq('problemId', existing.id)
@@ -5214,6 +5233,8 @@ async function handleDeleteQuestion(
 
   // Unregister from testRepository
   unregisterCustomSuite(existing.slug)
+  invalidateJudgeSuiteCache(existing.slug)
+  invalidateCurriculumCache()
 
   await recordAdminAudit(
     SUPER_ADMIN_EMAIL,
@@ -5302,9 +5323,7 @@ async function handleRunQuestionTests(
       })
     }
 
-    const { data: allMatching, error: pErr } = await supabaseServer.from('Problem').select('id, slug, title, learningUnitId, updatedBy')
-    if (pErr) throw pErr
-    const found = (allMatching || []).find((p: any) => p.id === idOrSlug || p.slug === idOrSlug)
+    const found = await findQuestionByIdOrSlug(idOrSlug)
     if (!found) {
       return sendJson(res, 404, {
         success: false,
@@ -5315,14 +5334,11 @@ async function handleRunQuestionTests(
 
     // Try ProblemTestCase first, fallback to TestCase
     let dbCases: any[] | null = null
-    const builtIn = getBuiltInVersion(found)
-    const { data: ptcCases } = builtIn
-      ? { data: builtIn.testCases }
-      : await supabaseServer
-          .from('ProblemTestCase')
-          .select('*')
-          .eq('problemId', found.id)
-          .order('displayOrder', { ascending: true })
+    const { data: ptcCases } = await supabaseServer
+      .from('ProblemTestCase')
+      .select('*')
+      .eq('problemId', found.id)
+      .order('displayOrder', { ascending: true })
 
     if (ptcCases && ptcCases.length > 0) {
       dbCases = ptcCases.map((tc: any, idx: number) => ({
@@ -5563,7 +5579,7 @@ async function handleRestoreQuestionRevision(
     })
   }
 
-  let question = await findQuestionByIdOrSlug(problemId)
+  const question = await findQuestionByIdOrSlug(problemId)
   if (!question) {
     return sendJson(res, 404, {
       success: false,
@@ -5571,8 +5587,6 @@ async function handleRestoreQuestionRevision(
       message: `Question "${problemId}" was not found.`,
     })
   }
-
-  question = await prepareForEdit(question)
 
   // Load all revisions for question
   const { data: revList, error: revListErr } = await supabaseServer
@@ -5596,9 +5610,7 @@ async function handleRestoreQuestionRevision(
 
   const snapshot = targetRevision.snapshot || {}
   const snapProb = snapshot.problem || {}
-  const snapExamples = Array.isArray(snapshot.examples) ? snapshot.examples : []
-  const snapCases = Array.isArray(snapshot.testCases) ? snapshot.testCases : []
-  const snapStarterCodes = snapshot.starterCodes || {}
+  const { content, keptCurrentTests } = await contentFromSnapshot(question, snapshot)
 
   // 1. Restore Problem row
   const restoredUpdates: Record<string, any> = {
@@ -5611,65 +5623,23 @@ async function handleRestoreQuestionRevision(
     explanation: snapProb.explanation || question.explanation,
     timeLimitMs: snapProb.timeLimitMs || question.timeLimitMs || 2000,
     memoryLimitMb: snapProb.memoryLimitMb || question.memoryLimitMb || 256,
-    examples: snapProb.examples || question.examples,
-    starterCodes: snapStarterCodes,
     updatedBy: adminId,
     updatedAt: new Date().toISOString(),
   }
 
-  const { data: updatedProb, error: probUpdErr } = await supabaseServer
-    .from('Problem')
-    .update(restoredUpdates)
-    .eq('id', question.id)
-    .select()
-    .single()
+  // 2. Save the restored question, its content and a new revision together
+  const { updated: updatedProb, version: nextVer } = await saveQuestion({
+    existing: question,
+    updates: restoredUpdates,
+    content,
+    actorId: adminId,
+    changeSummary: `Restored from revision v${targetRevision.version}`,
+  })
+  const peRows = toExampleRows(question.id, content.examples)
+  const ptcRows = content.testCases
 
-  if (probUpdErr) throw probUpdErr
-
-  // 2. Restore Examples
-  await supabaseServer.from('ProblemExample').delete().eq('problemId', question.id)
-  const peRows = snapExamples.map((ex: any, idx: number) => ({
-    id: `pe-${question.id}-${idx + 1}`,
-    problemId: question.id,
-    input: ex.input || '',
-    expectedOutput: ex.expectedOutput || ex.output || '',
-    explanation: ex.explanation || null,
-    displayOrder: ex.displayOrder || idx + 1,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  }))
-  if (peRows.length > 0) {
-    await supabaseServer.from('ProblemExample').insert(peRows)
-  }
-
-  // 3. Restore Test Cases
-  await supabaseServer.from('ProblemTestCase').delete().eq('problemId', question.id)
-  await supabaseServer.from('TestCase').delete().eq('problemId', question.id)
-
-  const ptcRows = snapCases.map((tc: any, idx: number) => ({
-    id: `ptc-${question.id}-${idx + 1}`,
-    problemId: question.id,
-    input: tc.input,
-    expectedOutput: tc.expectedOutput,
-    isHidden: Boolean(tc.isHidden),
-    displayOrder: tc.displayOrder || tc.testIndex || idx + 1,
-    points: tc.points ?? 10,
-    explanation: tc.explanation || tc.description || null,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  }))
-  await supabaseServer.from('ProblemTestCase').insert(ptcRows)
-
-  const legacyTcRows = snapCases.map((tc: any, idx: number) => ({
-    id: `tc-${question.id}-${idx + 1}`,
-    problemId: question.id,
-    testIndex: tc.testIndex || tc.displayOrder || idx + 1,
-    input: tc.input,
-    expectedOutput: tc.expectedOutput,
-    explanation: tc.explanation || tc.description || null,
-    isHidden: Boolean(tc.isHidden),
-  }))
-  await supabaseServer.from('TestCase').insert(legacyTcRows)
+  invalidateCurriculumCache()
+  invalidateJudgeSuiteCache(question.slug)
 
   registerCustomSuite(question.slug, {
     title: restoredUpdates.title,
@@ -5679,39 +5649,6 @@ async function handleRestoreQuestionRevision(
       expectedOutput: r.expectedOutput,
       isHidden: r.isHidden,
     })),
-  })
-
-  // 4. Restore Starter Code
-  await supabaseServer.from('ProblemStarterCode').delete().eq('problemId', question.id)
-  const pscRows = Object.entries(snapStarterCodes).map(([lang, code]) => ({
-    id: `psc-${question.id}-${lang}`,
-    problemId: question.id,
-    language: lang,
-    code: String(code),
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  }))
-  if (pscRows.length > 0) {
-    await supabaseServer.from('ProblemStarterCode').insert(pscRows)
-  }
-
-  // 5. Insert new restoration revision
-  const maxVer = (revList || []).reduce((max: number, r: any) => Math.max(max, r.version || 0), 0)
-  const nextVer = maxVer + 1
-
-  await supabaseServer.from('ProblemRevision').insert({
-    id: `rev-${question.id}-${nextVer}`,
-    problemId: question.id,
-    version: nextVer,
-    snapshot: {
-      problem: updatedProb,
-      examples: peRows,
-      testCases: ptcRows,
-      starterCodes: snapStarterCodes,
-    },
-    changedBy: adminId,
-    changeSummary: `Restored from revision v${targetRevision.version}`,
-    createdAt: new Date().toISOString(),
   })
 
   await recordAdminAudit(
@@ -5729,12 +5666,14 @@ async function handleRestoreQuestionRevision(
 
   return sendJson(res, 200, {
     success: true,
-    message: `Question "${question.title}" successfully restored from revision v${targetRevision.version}.`,
+    message: `Question "${question.title}" successfully restored from revision v${targetRevision.version}.${
+      keptCurrentTests ? ' That revision has no saved tests, so the current tests were kept.' : ''
+    }`,
     data: {
       ...updatedProb,
       examples: peRows,
       testCases: ptcRows,
-      starterCodes: snapStarterCodes,
+      starterCodes: content.starterCodes,
       restoredFromVersion: targetRevision.version,
       currentVersion: nextVer,
     },
@@ -6669,9 +6608,9 @@ async function handleToggleLearningUnitStatus(
 }
 
 async function handleListBelts(res: ServerResponse) {
-  const [beltsRes, problemsRes] = await Promise.all([
+  const [beltsRes, problems] = await Promise.all([
     supabaseServer.from('Belt').select('*').order('order', { ascending: true }),
-    supabaseServer.from('Problem').select('id, beltId, learningUnitId, isActive, slug, status, approvalStatus, updatedBy'),
+    readAllRows('Problem', 'id, beltId, learningUnitId, isActive, slug, status, approvalStatus'),
   ])
 
   let rawBelts = beltsRes.data || []
@@ -6687,15 +6626,15 @@ async function handleListBelts(res: ServerResponse) {
     }))
   }
 
-  const allProblems = (problemsRes.data || []).map(withLiveStatus)
+  // Strictly isolate Practice Belt counts: exclude LU-linked and beltless/orphaned records
+  const allProblems = problems.filter((p: any) => !p.learningUnitId && Boolean(p.beltId))
 
   const belts = rawBelts.map((b: any) => {
-    // Count problems assigned to this belt
+    // Count problems explicitly assigned to this belt
     const bOrder = b.order
     const beltProbs = allProblems.filter((p: any) =>
       p.beltId === b.id ||
-      p.beltId === `mock-belt-${bOrder}` ||
-      (p.slug && p.slug.startsWith(`belt-${bOrder}-`))
+      p.beltId === `mock-belt-${bOrder}`
     )
 
     let beltPub = 0
@@ -6809,6 +6748,8 @@ async function handleUpdateBelt(
     null,
     clientIp
   )
+
+  invalidateCurriculumCache()
 
   return sendJson(res, 200, {
     success: true,

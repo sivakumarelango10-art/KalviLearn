@@ -1,5 +1,5 @@
 /**
- * KalviLearn — Independent Content Manager API Handler (/api/content-manager)
+ * Sinc Learn — Independent Content Manager API Handler (/api/content-manager)
  *
  * Completely isolated from /api/super-admin.
  * Every endpoint enforces:
@@ -16,27 +16,19 @@ import { authenticateFeedbackRequest, supabaseServer, getPrivilegedServerKeyErro
 import { applyCors, getClientIp, RateLimiter, readJsonBody, PayloadTooLargeError } from './httpSecurity'
 import { formatErrorMessage } from '../lib/errorUtils'
 import { resolveRoute } from './routeResolver'
-import { isBuiltInPracticeSlug, registerCustomSuite, unregisterCustomSuite } from './judge/testRepository'
+import { registerCustomSuite, unregisterCustomSuite, invalidateJudgeSuiteCache } from './judge/testRepository'
+import { invalidateCurriculumCache } from './curriculumHandler'
+import { contentFromSnapshot, loadQuestionContent, saveQuestion, toExampleRows, toTestCaseRows } from './questionContent'
 import { selectEngine } from './judge/engines'
 import { outputsMatch } from './judge/compare'
-import { normalizeLanguage } from './judge/questionId'
+import { isBuiltInLearnSlug, normalizeLanguage } from './judge/questionId'
+import { readAllRows } from './readAllRows'
 import {
   buildBeltOrderMap,
   compareProblemsHierarchically,
   getProblemBeltOrder,
   resolvePublicationStatus,
 } from './questionSorting'
-import { hasUnapprovedEdit } from './practiceContent'
-import {
-  BUILT_IN_DELETE_ERROR,
-  getBuiltInVersion,
-  isShippedSlug,
-  keepLiveVersion,
-  loadTestCaseRows,
-  nextOrderInBelt,
-  prepareForEdit,
-  withLiveStatus,
-} from './practiceEditing'
 import { hasContentPermission, CONTENT_PERMISSION_LIST } from '../lib/contentPermissions'
 import {
   ContentManagerContext,
@@ -460,14 +452,13 @@ async function resolveBeltId(rawBeltId: unknown): Promise<string | null> {
 }
 
 async function handleListBelts(res: ServerResponse) {
-  const [beltsRes, probRes] = await Promise.all([
+  const [beltsRes, problems] = await Promise.all([
     supabaseServer.from('Belt').select('*').order('order', { ascending: true }),
-    supabaseServer.from('Problem').select('id, beltId, learningUnitId, slug, status, isActive, approvalStatus, updatedBy'),
+    readAllRows('Problem', 'id, beltId, learningUnitId, status, isActive, approvalStatus'),
   ])
   if (beltsRes.error) throw beltsRes.error
-  if (probRes.error) throw probRes.error
 
-  const practiceProbs = (probRes.data || []).filter((p: any) => !p.learningUnitId).map(withLiveStatus)
+  const practiceProbs = problems.filter((p: any) => !p.learningUnitId)
   const enriched = (beltsRes.data || []).map((b: any) => {
     const forBelt = practiceProbs.filter((p: any) => p.beltId === b.id)
     let beltPub = 0
@@ -532,20 +523,18 @@ async function findQuestionByIdOrSlug(idOrSlug: string): Promise<any | null> {
 async function handleGetDashboard(ctx: ContentManagerContext, res: ServerResponse) {
   requirePermission(ctx, 'content.dashboard.view')
 
-  const [modRes, unitRes, probRes, auditRes] = await Promise.all([
+  const [modRes, unitRes, allProblems, auditRes] = await Promise.all([
     supabaseServer.from('Module').select('id, title, order, status, isActive, approvalStatus, updatedAt').order('order', { ascending: true }),
     supabaseServer.from('LearningUnit').select('id, moduleId, title, order, status, isActive, approvalStatus, updatedAt, updatedBy').order('order', { ascending: true }),
-    supabaseServer.from('Problem').select('id, title, slug, difficulty, learningUnitId, beltId, status, isActive, approvalStatus, updatedAt, updatedBy, createdBy').order('updatedAt', { ascending: false }),
+    readAllRows('Problem', 'id, title, slug, difficulty, learningUnitId, beltId, subdivision, status, isActive, approvalStatus, updatedAt, updatedBy, createdBy'),
     supabaseServer.from('content_audit_logs').select('*').eq('actor_user_id', ctx.userId).order('created_at', { ascending: false }).limit(20),
   ])
 
   if (modRes.error) throw modRes.error
   if (unitRes.error) throw unitRes.error
-  if (probRes.error) throw probRes.error
 
   const allModules = modRes.data || []
   const allUnits = unitRes.data || []
-  const allProblems = (probRes.data || []).map(withLiveStatus)
 
   // Filter strictly by Content Manager scope
   const visibleUnits: any[] = []
@@ -1506,19 +1495,17 @@ async function handleListQuestions(
     resolvedFilterBeltId = (await resolveBeltId(beltParam)) || beltParam
   }
 
-  const [problemsRes, beltsRes] = await Promise.all([
-    supabaseServer
-      .from('Problem')
-      .select('id, beltId, learningUnitId, order, title, slug, difficulty, subdivision, canonicalProblemId, isActive, status, approvalStatus, timeLimitMs, memoryLimitMb, examples, starterCodes, createdBy, updatedBy, createdAt, updatedAt'),
+  const [allProblems, beltsRes] = await Promise.all([
+    readAllRows(
+      'Problem',
+      'id, beltId, learningUnitId, order, title, slug, difficulty, subdivision, canonicalProblemId, isActive, status, approvalStatus, timeLimitMs, memoryLimitMb, examples, starterCodes, createdBy, updatedBy, createdAt, updatedAt'
+    ),
     supabaseServer
       .from('Belt')
       .select('id, order, name, title'),
   ])
 
-  if (problemsRes.error) throw problemsRes.error
-
   const beltOrderMap = buildBeltOrderMap(beltsRes?.data)
-  const allProblems = (problemsRes.data || []).map(withLiveStatus)
 
   const scopedProblems = []
   for (const p of allProblems) {
@@ -1696,14 +1683,12 @@ async function handleGetQuestion(
     return sendJson(res, 400, { success: false, error: 'Missing Identifier', message: 'Question ID or slug is required.' })
   }
 
-  const row = await findQuestionByIdOrSlug(idOrSlug)
-  if (!row) {
+  const question = await findQuestionByIdOrSlug(idOrSlug)
+  if (!question) {
     return sendJson(res, 404, { success: false, error: 'Question Not Found', message: `Question "${idOrSlug}" not found.` })
   }
 
-  await requireQuestionScope(ctx, row)
-  const builtIn = getBuiltInVersion(row)
-  const question = builtIn?.row ?? row
+  await requireQuestionScope(ctx, question)
 
   let examples: any[] = []
   const { data: peRows } = await supabaseServer
@@ -1712,7 +1697,7 @@ async function handleGetQuestion(
     .eq('problemId', question.id)
     .order('displayOrder', { ascending: true })
 
-  if (!builtIn && peRows && peRows.length > 0) {
+  if (peRows && peRows.length > 0) {
     examples = peRows.map((pe: any, idx: number) => ({
       id: pe.id,
       problemId: pe.problemId,
@@ -1736,13 +1721,11 @@ async function handleGetQuestion(
   }
 
   let rawTestCases: any[] = []
-  const { data: ptcRows } = builtIn
-    ? { data: builtIn.testCases }
-    : await supabaseServer
-        .from('ProblemTestCase')
-        .select('*')
-        .eq('problemId', question.id)
-        .order('displayOrder', { ascending: true })
+  const { data: ptcRows } = await supabaseServer
+    .from('ProblemTestCase')
+    .select('*')
+    .eq('problemId', question.id)
+    .order('displayOrder', { ascending: true })
 
   if (ptcRows && ptcRows.length > 0) {
     rawTestCases = ptcRows.map((tc: any, idx: number) => ({
@@ -1786,7 +1769,7 @@ async function handleGetQuestion(
     .select('*')
     .eq('problemId', question.id)
 
-  if (!builtIn && pscRows && pscRows.length > 0) {
+  if (pscRows && pscRows.length > 0) {
     for (const sc of pscRows) {
       if (sc.language) starterCodes[sc.language] = sc.code || ''
     }
@@ -1870,14 +1853,12 @@ async function handleGetQuestionPreview(
     return sendJson(res, 400, { success: false, error: 'Missing Identifier', message: 'Question ID or slug is required.' })
   }
 
-  const row = await findQuestionByIdOrSlug(idOrSlug)
-  if (!row) {
+  const question = await findQuestionByIdOrSlug(idOrSlug)
+  if (!question) {
     return sendJson(res, 404, { success: false, error: 'Question Not Found', message: `Question "${idOrSlug}" not found.` })
   }
 
-  await requireQuestionScope(ctx, row)
-  const builtIn = getBuiltInVersion(row)
-  const question = builtIn?.row ?? row
+  await requireQuestionScope(ctx, question)
 
   let examples: any[] = []
   const { data: peRows } = await supabaseServer
@@ -1886,7 +1867,7 @@ async function handleGetQuestionPreview(
     .eq('problemId', question.id)
     .order('displayOrder', { ascending: true })
 
-  if (!builtIn && peRows && peRows.length > 0) {
+  if (peRows && peRows.length > 0) {
     examples = peRows.map((pe: any, idx: number) => ({
       label: `Example ${pe.displayOrder || idx + 1}`,
       input: pe.input || '',
@@ -1900,13 +1881,11 @@ async function handleGetQuestionPreview(
   // Strictly public test cases ONLY on preview
   let publicTestCases: any[] = []
   let hiddenCount = 0
-  const { data: ptcCases } = builtIn
-    ? { data: builtIn.testCases }
-    : await supabaseServer
-        .from('ProblemTestCase')
-        .select('id, displayOrder, input, expectedOutput, explanation, isHidden, points')
-        .eq('problemId', question.id)
-        .order('displayOrder', { ascending: true })
+  const { data: ptcCases } = await supabaseServer
+    .from('ProblemTestCase')
+    .select('id, displayOrder, input, expectedOutput, explanation, isHidden, points')
+    .eq('problemId', question.id)
+    .order('displayOrder', { ascending: true })
 
   if (ptcCases && ptcCases.length > 0) {
     hiddenCount = ptcCases.filter((tc: any) => tc.isHidden).length
@@ -2053,8 +2032,10 @@ async function handleCreateQuestion(
     return sendJson(res, 400, { success: false, error: 'Missing Test Cases', message: 'At least one test case is required.' })
   }
 
-  const { data: existingList } = await supabaseServer.from('Problem').select('id, slug')
-  if ((existingList || []).some((p: any) => p.slug === slug) || (!learningUnitId && isShippedSlug(slug))) {
+  // The built-in Learn questions count too: students see them whether or not they have been imported.
+  const { data: sameSlug, error: slugErr } = await supabaseServer.from('Problem').select('id').eq('slug', slug).maybeSingle()
+  if (slugErr) throw slugErr
+  if (sameSlug || isBuiltInLearnSlug(slug)) {
     return sendJson(res, 409, { success: false, error: 'Slug Conflict', message: `A question with slug "${slug}" already exists.` })
   }
 
@@ -2077,7 +2058,6 @@ async function handleCreateQuestion(
   }))
 
   let beltId: string | null = null
-  let defaultOrder = 1
   if (!learningUnitId) {
     const rawBelt = body.beltId !== undefined ? body.beltId : (body as any).belt
     if (rawBelt === undefined || rawBelt === null || (typeof rawBelt === 'string' && !rawBelt.trim())) {
@@ -2102,9 +2082,8 @@ async function handleCreateQuestion(
       })
     }
     beltId = matchedBelt.id
-    defaultOrder = await nextOrderInBelt(matchedBelt.id, matchedBelt.order)
   }
-  const order = typeof body.order === 'number' && !isNaN(body.order) ? body.order : defaultOrder
+  const order = typeof body.order === 'number' && !isNaN(body.order) ? body.order : 1
 
   const { data: createdProb, error: probErr } = await supabaseServer
     .from('Problem')
@@ -2231,6 +2210,9 @@ async function handleCreateQuestion(
     ipAddress: clientIp,
   })
 
+  invalidateCurriculumCache()
+  invalidateJudgeSuiteCache(slug)
+
   return sendJson(res, 201, {
     success: true,
     message: `Question "${title}" created (${finalStatus}).`,
@@ -2264,7 +2246,7 @@ async function handleUpdateQuestion(
     return sendJson(res, 400, { success: false, error: 'Missing Identifier', message: 'Question ID or slug is required.' })
   }
 
-  let existing = withLiveStatus(await findQuestionByIdOrSlug(id))
+  const existing = await findQuestionByIdOrSlug(id)
   if (!existing) {
     return sendJson(res, 404, { success: false, error: 'Question Not Found', message: `Question "${id}" not found.` })
   }
@@ -2354,7 +2336,7 @@ async function handleUpdateQuestion(
 
   if (typeof body.status === 'string') {
     const reqStatus = body.status.trim().toUpperCase()
-    if (reqStatus !== existingStatus || (reqStatus === 'PUBLISHED' && canPublish && hasUnapprovedEdit(existing))) {
+    if (reqStatus !== existingStatus) {
       if (reqStatus === 'PUBLISHED') {
         if (!canPublish) {
           return sendJson(res, 403, {
@@ -2409,37 +2391,21 @@ async function handleUpdateQuestion(
     }
   }
 
-  existing = await prepareForEdit(existing)
-  if (updates.approvalStatus === 'PENDING_REVIEW') await keepLiveVersion(existing)
+  // Content that is not part of this request keeps its stored value
+  const content = await loadQuestionContent(existing)
 
-  // Examples update
-  let currentExamples = existing.examples || []
   if (Array.isArray(body.examples)) {
     requirePermission(ctx, 'content.example.manage')
-    currentExamples = body.examples.map((ex: any, idx: number) => ({
+    content.examples = body.examples.map((ex: any, idx: number) => ({
       label: ex.label || `Example ${idx + 1}`,
       input: ex.input || '',
       output: ex.output || ex.expectedOutput || '',
       explanation: ex.explanation || '',
     }))
-    updates.examples = currentExamples
-
-    await supabaseServer.from('ProblemExample').delete().eq('problemId', existing.id)
-    const peRows = body.examples.map((ex: any, idx: number) => ({
-      id: `pe-${existing.id}-${idx + 1}`,
-      problemId: existing.id,
-      input: ex.input || '',
-      expectedOutput: ex.output || ex.expectedOutput || '',
-      explanation: ex.explanation || null,
-      displayOrder: idx + 1,
-      createdAt: now,
-      updatedAt: now,
-    }))
-    if (peRows.length > 0) await supabaseServer.from('ProblemExample').insert(peRows)
   }
 
   // Test Cases update (preserving hidden cases if caller lacks hidden_test_case.manage)
-  let currentTestCases: any[] = []
+  let testsChanged = false
   if (Array.isArray(body.testCases) && body.testCases.length > 0) {
     requirePermission(ctx, 'content.test_case.manage')
     const canManageHidden = hasContentPermission(ctx.permissions, 'content.hidden_test_case.manage')
@@ -2455,104 +2421,44 @@ async function handleUpdateQuestion(
     let casesToSave = body.testCases
     if (!canManageHidden) {
       // Preserve existing hidden test cases intact
-      const { data: existingPtc } = await supabaseServer.from('ProblemTestCase').select('*').eq('problemId', existing.id)
-      const existingHidden = (existingPtc || []).filter((tc: any) => Boolean(tc.isHidden))
+      const existingHidden = content.testCases.filter((tc: any) => Boolean(tc.isHidden))
       casesToSave = [...body.testCases.filter((tc: any) => !tc.isHidden), ...existingHidden]
     }
 
-    await supabaseServer.from('ProblemTestCase').delete().eq('problemId', existing.id)
-    await supabaseServer.from('TestCase').delete().eq('problemId', existing.id)
-
-    const ptcRows = casesToSave.map((tc: any, idx: number) => ({
-      id: `ptc-${existing.id}-${idx + 1}`,
-      problemId: existing.id,
-      input: tc.input,
-      expectedOutput: tc.expectedOutput,
-      isHidden: Boolean(tc.isHidden),
-      displayOrder: tc.displayOrder || tc.testIndex || idx + 1,
-      points: typeof tc.points === 'number' ? tc.points : 10,
-      explanation: tc.explanation || tc.description || null,
-      createdAt: now,
-      updatedAt: now,
-    }))
-    const { error: casesErr } = await supabaseServer.from('ProblemTestCase').insert(ptcRows)
-    if (casesErr) throw casesErr
-
-    const legacyRows = casesToSave.map((tc: any, idx: number) => ({
-      id: `tc-${existing.id}-${idx + 1}`,
-      problemId: existing.id,
-      testIndex: tc.testIndex || tc.displayOrder || idx + 1,
-      input: tc.input,
-      expectedOutput: tc.expectedOutput,
-      explanation: tc.explanation || tc.description || null,
-      isHidden: Boolean(tc.isHidden),
-    }))
-    await supabaseServer.from('TestCase').insert(legacyRows)
-    currentTestCases = ptcRows
-
-    if ((updates.status || existingStatus) === 'PUBLISHED') {
-      registerCustomSuite(existing.slug, {
-        title: updates.title || existing.title,
-        testCases: ptcRows.map((r: any) => ({
-          testIndex: r.displayOrder,
-          input: r.input,
-          expectedOutput: r.expectedOutput,
-          isHidden: r.isHidden,
-        })),
-      })
-    }
+    content.testCases = toTestCaseRows(existing.id, casesToSave)
+    testsChanged = true
   }
 
   // Starter Code update
-  let currentStarterCodes = existing.starterCodes || {}
   if (body.starterCodes && typeof body.starterCodes === 'object') {
     requirePermission(ctx, 'content.starter_code.manage')
-    currentStarterCodes = { ...body.starterCodes }
-    updates.starterCodes = currentStarterCodes
-
-    await supabaseServer.from('ProblemStarterCode').delete().eq('problemId', existing.id)
-    const pscRows = Object.entries(body.starterCodes).map(([lang, code]) => ({
-      id: `psc-${existing.id}-${lang}`,
-      problemId: existing.id,
-      language: lang,
-      code: String(code),
-      createdAt: now,
-      updatedAt: now,
-    }))
-    if (pscRows.length > 0) await supabaseServer.from('ProblemStarterCode').insert(pscRows)
+    content.starterCodes = { ...(body.starterCodes as Record<string, string>) }
   }
 
-  const { data: updated, error: updErr } = await supabaseServer
-    .from('Problem')
-    .update(updates)
-    .eq('id', existing.id)
-    .select()
-    .single()
-  if (updErr) throw updErr
-
-  const { data: revList } = await supabaseServer.from('ProblemRevision').select('version').eq('problemId', existing.id)
-  const maxVer = (revList || []).reduce((max: number, r: any) => Math.max(max, r.version || 0), 0)
-  const nextVer = maxVer + 1
   const changeSummary = typeof body.changeSummary === 'string' && body.changeSummary.trim()
     ? body.changeSummary.trim()
     : 'Updated question via Content Manager'
 
-  if (currentTestCases.length === 0) currentTestCases = await loadTestCaseRows(existing.id)
-
-  await supabaseServer.from('ProblemRevision').insert({
-    id: `rev-${existing.id}-${nextVer}`,
-    problemId: existing.id,
-    version: nextVer,
-    snapshot: {
-      problem: updated,
-      examples: currentExamples,
-      testCases: currentTestCases,
-      starterCodes: currentStarterCodes,
-    },
-    changedBy: ctx.userId,
+  const { updated, version: nextVer } = await saveQuestion({
+    existing,
+    updates,
+    content,
+    actorId: ctx.userId,
     changeSummary,
-    createdAt: now,
   })
+  const currentTestCases = content.testCases
+
+  if (testsChanged && (updates.status || existingStatus) === 'PUBLISHED') {
+    registerCustomSuite(existing.slug, {
+      title: updates.title || existing.title,
+      testCases: currentTestCases.map((r: any) => ({
+        testIndex: r.displayOrder,
+        input: r.input,
+        expectedOutput: r.expectedOutput,
+        isHidden: r.isHidden,
+      })),
+    })
+  }
 
   await recordContentAudit({
     actorUserId: ctx.userId,
@@ -2572,13 +2478,12 @@ async function handleUpdateQuestion(
   const { sanitized, hiddenCount } = sanitizeTestCasesForContext(ctx, currentTestCases)
   const canSeeHidden = hasContentPermission(ctx.permissions, 'content.hidden_test_case.manage')
 
+  invalidateCurriculumCache()
+  invalidateJudgeSuiteCache(existing.slug)
+
   return sendJson(res, 200, {
     success: true,
-    message: `Question "${updates.title || existing.title}" updated.${
-      updated.status === 'PUBLISHED' && hasUnapprovedEdit(updated)
-        ? ' Students keep the current version until a Super Admin approves this edit.'
-        : ''
-    }`,
+    message: `Question "${updates.title || existing.title}" updated.`,
     data: {
       ...updated,
       testCases: sanitized,
@@ -2603,12 +2508,10 @@ async function handleSubmitQuestionForReview(
   const id = typeof body.id === 'string' ? body.id.trim() : ''
   if (!id) return sendJson(res, 400, { success: false, error: 'Missing Question ID', message: 'Question ID is required.' })
 
-  let existing = await findQuestionByIdOrSlug(id)
+  const existing = await findQuestionByIdOrSlug(id)
   if (!existing) return sendJson(res, 404, { success: false, error: 'Not Found', message: `Question "${id}" not found.` })
 
   await requireQuestionScope(ctx, existing)
-  existing = await prepareForEdit(existing)
-  await keepLiveVersion(existing)
 
   const now = new Date().toISOString()
   const existingStatus = String(existing.status || '').toUpperCase()
@@ -2668,11 +2571,10 @@ async function handleDuplicateQuestion(
     : (typeof body.sourceId === 'string' && body.sourceId.trim() ? body.sourceId.trim() : '')
   if (!sourceId) return sendJson(res, 400, { success: false, error: 'Missing Source ID', message: 'Source question ID is required.' })
 
-  let source = await findQuestionByIdOrSlug(sourceId)
+  const source = await findQuestionByIdOrSlug(sourceId)
   if (!source) return sendJson(res, 404, { success: false, error: 'Not Found', message: `Question "${sourceId}" not found.` })
 
   await requireQuestionScope(ctx, source)
-  source = await prepareForEdit(source)
 
   const newProblemId = `prob-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`
   const newSlug = `${source.slug}-copy-${Math.random().toString(36).substring(2, 6)}`
@@ -2806,7 +2708,7 @@ async function handleToggleQuestionStatus(
     : (typeof body.slug === 'string' && body.slug.trim() ? body.slug.trim() : '')
   if (!id) return sendJson(res, 400, { success: false, error: 'Missing Question ID', message: 'Question ID or slug is required.' })
 
-  let existing = withLiveStatus(await findQuestionByIdOrSlug(id))
+  const existing = await findQuestionByIdOrSlug(id)
   if (!existing) return sendJson(res, 404, { success: false, error: 'Not Found', message: `Question "${id}" not found.` })
 
   await requireQuestionScope(ctx, existing)
@@ -2840,8 +2742,6 @@ async function handleToggleQuestionStatus(
   } else {
     requireAnyPermission(ctx, ['content.question.publish', 'content.question.archive'])
   }
-
-  existing = await prepareForEdit(existing)
 
   const finalStatus = requestedStatus || (nextActive ? 'PUBLISHED' : 'DRAFT')
   const now = new Date().toISOString()
@@ -2886,6 +2786,9 @@ async function handleToggleQuestionStatus(
     ipAddress: clientIp,
   })
 
+  invalidateCurriculumCache()
+  invalidateJudgeSuiteCache(existing.slug)
+
   return sendJson(res, 200, {
     success: true,
     message: `Question "${existing.title}" is now ${finalStatus}.`,
@@ -2905,7 +2808,7 @@ async function handleRestoreQuestion(
     : (typeof body.slug === 'string' && body.slug.trim() ? body.slug.trim() : '')
   if (!id) return sendJson(res, 400, { success: false, error: 'Missing Question ID', message: 'Question ID or slug is required.' })
 
-  const existing = withLiveStatus(await findQuestionByIdOrSlug(id))
+  const existing = await findQuestionByIdOrSlug(id)
   if (!existing) return sendJson(res, 404, { success: false, error: 'Not Found', message: `Question "${id}" not found.` })
 
   await requireQuestionScope(ctx, existing)
@@ -2957,6 +2860,9 @@ async function handleRestoreQuestion(
     ipAddress: clientIp,
   })
 
+  invalidateCurriculumCache()
+  invalidateJudgeSuiteCache(existing.slug)
+
   return sendJson(res, 200, {
     success: true,
     message: `Question "${existing.title}" restored to draft.`,
@@ -2982,7 +2888,6 @@ async function handleDeleteQuestion(
   if (!existing) return sendJson(res, 404, { success: false, error: 'Not Found', message: `Question "${id}" not found.` })
 
   await requireQuestionScope(ctx, existing)
-  if (!existing.learningUnitId && isBuiltInPracticeSlug(existing.slug)) return sendJson(res, 409, BUILT_IN_DELETE_ERROR)
 
   await supabaseServer.from('ProblemExample').delete().eq('problemId', existing.id)
   await supabaseServer.from('ProblemTestCase').delete().eq('problemId', existing.id)
@@ -2993,6 +2898,8 @@ async function handleDeleteQuestion(
   if (delErr) throw delErr
 
   unregisterCustomSuite(existing.slug)
+  invalidateJudgeSuiteCache(existing.slug)
+  invalidateCurriculumCache()
 
   await recordContentAudit({
     actorUserId: ctx.userId,
@@ -3063,10 +2970,7 @@ async function handleRunQuestionTests(
     if (!found) return sendJson(res, 404, { success: false, error: 'Question Not Found', message: `Question "${idOrSlug}" not found.` })
     await requireQuestionScope(ctx, found)
 
-    const builtIn = getBuiltInVersion(found)
-    const { data: ptcCases } = builtIn
-      ? { data: builtIn.testCases }
-      : await supabaseServer.from('ProblemTestCase').select('*').eq('problemId', found.id).order('displayOrder', { ascending: true })
+    const { data: ptcCases } = await supabaseServer.from('ProblemTestCase').select('*').eq('problemId', found.id).order('displayOrder', { ascending: true })
     if (ptcCases && ptcCases.length > 0) {
       rawCases = ptcCases.map((tc: any, idx: number) => ({
         testIndex: tc.displayOrder ?? idx + 1,
@@ -3273,10 +3177,9 @@ async function handleRestoreQuestionRevision(
     return sendJson(res, 400, { success: false, error: 'Missing Parameters', message: 'problemId and revisionId are required.' })
   }
 
-  let question = await findQuestionByIdOrSlug(problemId)
+  const question = await findQuestionByIdOrSlug(problemId)
   if (!question) return sendJson(res, 404, { success: false, error: 'Not Found', message: `Question "${problemId}" not found.` })
   await requireQuestionScope(ctx, question)
-  question = await prepareForEdit(question)
 
   const { data: revList, error: revErr } = await supabaseServer.from('ProblemRevision').select('*').eq('problemId', question.id)
   if (revErr) throw revErr
@@ -3288,14 +3191,12 @@ async function handleRestoreQuestionRevision(
 
   const snapshot = targetRevision.snapshot || {}
   const snapProb = snapshot.problem || {}
-  const snapExamples = Array.isArray(snapshot.examples) ? snapshot.examples : []
-  const snapCases = Array.isArray(snapshot.testCases) ? snapshot.testCases : []
-  const snapStarterCodes = snapshot.starterCodes || {}
+  const { content, keptCurrentTests } = await contentFromSnapshot(question, snapshot)
   const now = new Date().toISOString()
 
-  const { data: updatedProb, error: probUpdErr } = await supabaseServer
-    .from('Problem')
-    .update({
+  const { updated: updatedProb, version: nextVer } = await saveQuestion({
+    existing: question,
+    updates: {
       title: snapProb.title || question.title,
       difficulty: snapProb.difficulty || question.difficulty,
       subdivision: snapProb.subdivision || question.subdivision,
@@ -3305,67 +3206,15 @@ async function handleRestoreQuestionRevision(
       explanation: snapProb.explanation || question.explanation,
       timeLimitMs: snapProb.timeLimitMs || question.timeLimitMs || 2000,
       memoryLimitMb: snapProb.memoryLimitMb || question.memoryLimitMb || 256,
-      examples: snapProb.examples || question.examples,
-      starterCodes: snapStarterCodes,
       updatedBy: ctx.userId,
       updatedAt: now,
-    })
-    .eq('id', question.id)
-    .select()
-    .single()
-  if (probUpdErr) throw probUpdErr
-
-  await supabaseServer.from('ProblemExample').delete().eq('problemId', question.id)
-  const peRows = snapExamples.map((ex: any, idx: number) => ({
-    id: `pe-${question.id}-${idx + 1}`,
-    problemId: question.id,
-    input: ex.input || '',
-    expectedOutput: ex.expectedOutput || ex.output || '',
-    explanation: ex.explanation || null,
-    displayOrder: ex.displayOrder || idx + 1,
-    createdAt: now,
-    updatedAt: now,
-  }))
-  if (peRows.length > 0) await supabaseServer.from('ProblemExample').insert(peRows)
-
-  await supabaseServer.from('ProblemTestCase').delete().eq('problemId', question.id)
-  await supabaseServer.from('TestCase').delete().eq('problemId', question.id)
-  const ptcRows = snapCases.map((tc: any, idx: number) => ({
-    id: `ptc-${question.id}-${idx + 1}`,
-    problemId: question.id,
-    input: tc.input,
-    expectedOutput: tc.expectedOutput,
-    isHidden: Boolean(tc.isHidden),
-    displayOrder: tc.displayOrder || tc.testIndex || idx + 1,
-    points: tc.points ?? 10,
-    explanation: tc.explanation || tc.description || null,
-    createdAt: now,
-    updatedAt: now,
-  }))
-  if (ptcRows.length > 0) await supabaseServer.from('ProblemTestCase').insert(ptcRows)
-
-  const legacyRows = snapCases.map((tc: any, idx: number) => ({
-    id: `tc-${question.id}-${idx + 1}`,
-    problemId: question.id,
-    testIndex: tc.testIndex || tc.displayOrder || idx + 1,
-    input: tc.input,
-    expectedOutput: tc.expectedOutput,
-    explanation: tc.explanation || tc.description || null,
-    isHidden: Boolean(tc.isHidden),
-  }))
-  if (legacyRows.length > 0) await supabaseServer.from('TestCase').insert(legacyRows)
-
-  const maxVer = (revList || []).reduce((max: number, r: any) => Math.max(max, r.version || 0), 0)
-  const nextVer = maxVer + 1
-  await supabaseServer.from('ProblemRevision').insert({
-    id: `rev-${question.id}-${nextVer}`,
-    problemId: question.id,
-    version: nextVer,
-    snapshot: { problem: updatedProb, examples: peRows, testCases: ptcRows, starterCodes: snapStarterCodes },
-    changedBy: ctx.userId,
+    },
+    content,
+    actorId: ctx.userId,
     changeSummary: `Restored from revision v${targetRevision.version}`,
-    createdAt: now,
   })
+  const peRows = toExampleRows(question.id, content.examples)
+  const ptcRows = content.testCases
 
   await recordContentAudit({
     actorUserId: ctx.userId,
@@ -3381,11 +3230,16 @@ async function handleRestoreQuestionRevision(
     ipAddress: clientIp,
   })
 
+  invalidateCurriculumCache()
+  invalidateJudgeSuiteCache(question.slug)
+
   const { sanitized } = sanitizeTestCasesForContext(ctx, ptcRows)
   return sendJson(res, 200, {
     success: true,
-    message: `Question "${question.title}" restored from v${targetRevision.version}.`,
-    data: { ...updatedProb, examples: peRows, testCases: sanitized, starterCodes: snapStarterCodes },
+    message: `Question "${question.title}" restored from v${targetRevision.version}.${
+      keptCurrentTests ? ' That revision has no saved tests, so the current tests were kept.' : ''
+    }`,
+    data: { ...updatedProb, examples: peRows, testCases: sanitized, starterCodes: content.starterCodes },
   })
 }
 

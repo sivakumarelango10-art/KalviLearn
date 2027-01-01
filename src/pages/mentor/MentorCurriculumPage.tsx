@@ -6,7 +6,7 @@ import {
   AlertTriangle,
   Loader2,
 } from 'lucide-react'
-import { getPracticeBank, usePracticeContentVersion } from '@/data/practiceBank'
+import problemsData from '@/data/problems.json'
 import { useAuth } from '@/contexts/AuthContext'
 import {
   BeltMetric,
@@ -24,10 +24,8 @@ export const MentorCurriculumPage: React.FC = () => {
   const [totalStudents, setTotalStudents] = useState<number>(0)
   const [isLoading, setIsLoading] = useState(true)
 
-  usePracticeContentVersion()
-  const belts = getPracticeBank()
   const totalProblemsCount = getActiveProblemsCount()
-  const totalBeltsCount = belts.length
+  const totalBeltsCount = problemsData.length
 
   useEffect(() => {
     let isMounted = true
@@ -157,11 +155,11 @@ export const MentorCurriculumPage: React.FC = () => {
           </p>
         </div>
 
-        {belts.map((belt) => {
+        {problemsData.map((belt) => {
           const isExpanded = expandedBelt === belt.order
           const archiveEnabled = isPracticeArchiveEnabled()
           const beltProblems = archiveEnabled
-            ? belt.problems.filter((p) => p.isActive !== false)
+            ? belt.problems.filter((p: any) => p.isActive !== false)
             : belt.problems
 
           return (

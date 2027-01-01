@@ -5,10 +5,11 @@ import { fetchContentManagerProfile, ContentManagerProfile } from '@/lib/content
 import { ContentManagerProvider } from '@/contexts/ContentManagerContext'
 
 export const ContentManagerProtectedRoute: React.FC = () => {
-  const { user, isLoading } = useAuth()
+  const { user, isLoading, logout } = useAuth()
   const location = useLocation()
   const [profile, setProfile] = useState<ContentManagerProfile | null>(null)
   const [checked, setChecked] = useState(false)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -32,7 +33,7 @@ export const ContentManagerProtectedRoute: React.FC = () => {
     return () => {
       active = false
     }
-  }, [user?.id, user?.role])
+  }, [user?.id, user?.role, attempt])
 
   if (isLoading || (user && !checked)) {
     return (
@@ -52,6 +53,36 @@ export const ContentManagerProtectedRoute: React.FC = () => {
     if (user.role === 'SUPERADMIN') return <Navigate to="/super-admin/dashboard" replace />
     if (user.role === 'CAMPUS_MANAGER' || user.role === 'ADMIN') return <Navigate to="/campus/dashboard" replace />
     if (user.role === 'MENTOR') return <Navigate to="/mentor" replace />
+    if (user.role === 'CONTENT_MANAGER') {
+      // /dashboard sends content managers back here, so redirecting would loop forever
+      return (
+        <div
+          role="alert"
+          className="min-h-screen bg-[#000000] text-slate-300 flex flex-col items-center justify-center gap-4 px-6 text-center text-sm"
+        >
+          <h1 className="text-lg font-semibold text-white">We couldn't verify your Content Manager access</h1>
+          <p className="max-w-md">
+            Try again in a moment. If this keeps happening, ask a Super Admin to check that your access is still active.
+          </p>
+          <div className="flex gap-3">
+            <button
+              type="button"
+              onClick={() => setAttempt((n) => n + 1)}
+              className="px-4 py-2 rounded-lg bg-[#ED2A2B] text-white font-medium hover:opacity-90"
+            >
+              Try again
+            </button>
+            <button
+              type="button"
+              onClick={() => logout()}
+              className="px-4 py-2 rounded-lg border border-slate-600 font-medium hover:bg-slate-900"
+            >
+              Sign out
+            </button>
+          </div>
+        </div>
+      )
+    }
     return <Navigate to="/dashboard" replace />
   }
 

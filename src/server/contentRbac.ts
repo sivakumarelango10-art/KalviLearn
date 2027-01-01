@@ -1,5 +1,5 @@
 /**
- * KalviLearn Server-Side Content Manager Authorization & Audit Enforcement
+ * Sinc Learn Server-Side Content Manager Authorization & Audit Enforcement
  *
  * Simplified Fixed-Profile Model:
  * 1. Valid Supabase Auth JWT + live `public.users` row (`role = 'CONTENT_MANAGER'`, `status = 'ACTIVE'`).
@@ -10,7 +10,7 @@
 
 import { supabaseServer } from './feedbackAuth'
 import type { AuthenticatedUser } from './feedbackAuth'
-import { resetPracticeContentCache } from './practiceContent'
+import { getLearnTopicOf } from '../lib/learnQuestions'
 import {
   ContentPermission,
   ContentScopeType,
@@ -276,18 +276,17 @@ export async function requireLearningUnitScope(
   return moduleId
 }
 
-export async function canAccessQuestion(
-  _ctx: ContentManagerContext,
-  _question: { id?: string; learningUnitId?: string | null; beltId?: string | null }
-): Promise<boolean> {
-  return true
+type QuestionPlace = { id?: string; learningUnitId?: string | null; beltId?: string | null; subdivision?: string | null }
+
+/** Practice and lesson questions are open to Content Managers. The Learn Coding topics are managed by the Super Admin only. */
+export async function canAccessQuestion(_ctx: ContentManagerContext, question: QuestionPlace): Promise<boolean> {
+  return !getLearnTopicOf(question)
 }
 
-export async function requireQuestionScope(
-  _ctx: ContentManagerContext,
-  _question: { id?: string; learningUnitId?: string | null; beltId?: string | null }
-): Promise<void> {
-  // Unified fixed capability grants access to both Practice and Learn Coding questions
+export async function requireQuestionScope(ctx: ContentManagerContext, question: QuestionPlace): Promise<void> {
+  if (!(await canAccessQuestion(ctx, question))) {
+    throw new PermissionDeniedError('Learn Coding questions are managed by the Super Admin.')
+  }
 }
 
 export function sanitizeTestCasesForContext(
@@ -327,8 +326,6 @@ export async function recordContentAudit(params: {
   changeSummary?: string | null
   ipAddress?: string | null
 }): Promise<void> {
-  // Called after every content change, so the judge does not keep using what it looked up before.
-  resetPracticeContentCache()
   try {
     const id = `caudit-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`
     await supabaseServer.from('content_audit_logs').insert({

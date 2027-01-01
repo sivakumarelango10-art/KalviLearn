@@ -3,8 +3,8 @@
  *
  * Responsibilities:
  * - Idempotency tracking & replay protection via teamsync_webhook_events
- * - Locates corresponding KalviLearn feedback_reports via public_reference or teamsync_id
- * - Validates status transitions using KalviLearn's lifecycle state machine
+ * - Locates corresponding Sinc Learn feedback_reports via public_reference or teamsync_id
+ * - Validates status transitions using Sinc Learn's lifecycle state machine
  * - Normalizes and synchronizes priorities, assignments, and resolutions
  * - Idempotently persists and sanitizes TeamSync comments
  * - Maintains comprehensive, auditable event logs in feedback_audit_logs
@@ -59,7 +59,7 @@ export interface WebhookProcessResult {
 }
 
 /**
- * Normalizes external TeamSync status values to KalviLearn lifecycle statuses.
+ * Normalizes external TeamSync status values to Sinc Learn lifecycle statuses.
  */
 export function mapTeamSyncStatus(rawStatus?: unknown): ValidStatus | null {
   if (typeof rawStatus !== 'string') return null
@@ -106,7 +106,7 @@ export function mapTeamSyncStatus(rawStatus?: unknown): ValidStatus | null {
 }
 
 /**
- * Normalizes external TeamSync priority values to KalviLearn priority domain.
+ * Normalizes external TeamSync priority values to Sinc Learn priority domain.
  */
 export function mapTeamSyncPriority(rawPriority?: unknown): ValidPriority | null {
   if (typeof rawPriority !== 'string') return null
@@ -275,7 +275,7 @@ export async function processTeamSyncWebhook(
     console.warn('Idempotency check query warning:', err)
   }
 
-  // 3. Locate Target KalviLearn Feedback Report
+  // 3. Locate Target Sinc Learn Feedback Report
   let targetReport: any = null
 
   if (sourceReferenceId && sourceReferenceId.startsWith('FB-')) {
@@ -321,7 +321,7 @@ export async function processTeamSyncWebhook(
       eventType: rawEventType,
       ticketId: ticketId || undefined,
       reference: sourceReferenceId || undefined,
-      reason: 'No matching KalviLearn feedback report found.',
+      reason: 'No matching Sinc Learn feedback report found.',
       durationMs: Date.now() - startTime,
     })
 
@@ -333,7 +333,7 @@ export async function processTeamSyncWebhook(
       ticket_number: ticketNumber,
       payload: rawPayload,
       status: 'UNMAPPED_TICKET',
-      error: 'No matching KalviLearn feedback report found.',
+      error: 'No matching Sinc Learn feedback report found.',
       processed_at: new Date().toISOString(),
     })
 
@@ -341,7 +341,7 @@ export async function processTeamSyncWebhook(
       success: false,
       statusCode: 202,
       code: 'UNKNOWN_EXTERNAL_TICKET',
-      message: 'No corresponding KalviLearn feedback report was found for this TeamSync ticket.',
+      message: 'No corresponding Sinc Learn feedback report was found for this TeamSync ticket.',
       eventId,
       unmapped: true,
     }
@@ -422,7 +422,7 @@ export async function processTeamSyncWebhook(
         success: false,
         statusCode: 422,
         code: 'ILLEGAL_STATUS_TRANSITION',
-        message: `Transition from current status '${targetReport.status}' to '${targetStatus}' is prohibited by KalviLearn lifecycle rules.`,
+        message: `Transition from current status '${targetReport.status}' to '${targetStatus}' is prohibited by Sinc Learn lifecycle rules.`,
         eventId,
       }
     }

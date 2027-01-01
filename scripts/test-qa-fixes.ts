@@ -225,26 +225,26 @@ try {
     return null
   }
 
-  // 2.1: A normal page title receives the KalviLearn suffix
+  // 2.1: A normal page title receives the Sinc Learn suffix
   document.title = ''
   act(() => {
     testRoot!.render(React.createElement(TitleTester, { title: 'Super Admin Dashboard' }))
   })
   assert.strictEqual(
     document.title,
-    'Super Admin Dashboard — KalviLearn',
-    'A normal page title must receive the KalviLearn suffix'
+    'Super Admin Dashboard — Sinc Learn',
+    'A normal page title must receive the Sinc Learn suffix'
   )
 
   // 2.2: An already-suffixed title does not receive a duplicate suffix
   act(() => {
     testRoot!.render(
-      React.createElement(TitleTester, { title: 'Super Admin Dashboard — KalviLearn' })
+      React.createElement(TitleTester, { title: 'Super Admin Dashboard — Sinc Learn' })
     )
   })
   assert.strictEqual(
     document.title,
-    'Super Admin Dashboard — KalviLearn',
+    'Super Admin Dashboard — Sinc Learn',
     'An already-suffixed title must not receive a duplicate suffix'
   )
 
@@ -254,7 +254,7 @@ try {
   })
   assert.strictEqual(
     document.title,
-    'Campus Management — KalviLearn',
+    'Campus Management — Sinc Learn',
     'Leading and trailing whitespace must be trimmed before appending suffix'
   )
 
@@ -264,7 +264,7 @@ try {
   })
   assert.strictEqual(
     document.title,
-    'Campus Management — KalviLearn',
+    'Campus Management — Sinc Learn',
     'Empty title must preserve existing document title without mutating'
   )
 
@@ -273,7 +273,7 @@ try {
   })
   assert.strictEqual(
     document.title,
-    'Campus Management — KalviLearn',
+    'Campus Management — Sinc Learn',
     'Whitespace-only title must preserve existing document title without mutating'
   )
 
@@ -283,7 +283,7 @@ try {
   })
   assert.strictEqual(
     document.title,
-    'Questions Management — KalviLearn',
+    'Questions Management — Sinc Learn',
     'Changing the title prop must update document.title via real useEffect'
   )
 
@@ -294,7 +294,7 @@ try {
   })
   assert.strictEqual(
     document.title,
-    'Questions Management — KalviLearn',
+    'Questions Management — Sinc Learn',
     'Actual React unmount must preserve document title without unexpected reset'
   )
 } finally {

@@ -203,6 +203,9 @@ export function installSyntheticSupabaseInterceptor() {
         return chain
       },
       then(onfulfilled: any, onrejected: any) {
+        if (table === 'Problem') {
+          return Promise.resolve({ data: null, error: null, count: 501 }).then(onfulfilled, onrejected)
+        }
         if (table === 'students' || table === 'mentor_students') {
           const studentRows = [
             {

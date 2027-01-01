@@ -9,7 +9,7 @@ import { calculateAuthoritativeStreak } from './streak'
 
 /**
  * Fetches all student progress, solved problem slugs, best code, and submissions from Supabase.
- * Enables seamless cross-device persistence when opening Kalvi Learn on any computer, phone, or browser.
+ * Enables seamless cross-device persistence when opening Sinc Learn on any computer, phone, or browser.
  */
 export async function fetchUserProgressFromCloud(userId: string): Promise<UserState | null> {
   if (!userId) return null

@@ -1,7 +1,16 @@
 import { codingTestCases } from '../data/codingTestCases'
 import * as practiceModule from '../data/serverTestCases'
 import { resolveLearnServerSuite } from '../../../server/learn/coding/hidden/index'
-import { lookupDbQuestion, resetPracticeContentCache } from '../practiceContent'
+import { supabaseServer, hasPrivilegedServerKey } from '../feedbackAuth'
+import { isOpenToStudents } from '../practiceVisibility'
+import { isStoredLearnQuestion } from '../studentLearn'
+import { getLearnLanguages, getLearnTopicOf, learnQuestionId } from '../../lib/learnQuestions'
+import {
+  getSupportedLanguagesForQuestion,
+  isPythonOnlyQuestion,
+  normalizeLanguage,
+  type SupportedLanguage,
+} from './questionId'
 
 /**
  * Authoritative, server-only judge test repository for BOTH question banks:
@@ -34,8 +43,10 @@ export interface QuestionSuite {
   testCases: JudgeCase[]
   visibleCount: number
   hiddenCount: number
-  /** True when an admin's version from the database is used instead of the shipped tests. */
+  /** Tests come from the database, where admins choose how many there are (the built-in practice bank always has 3 + 7). */
   fromDatabase?: boolean
+  /** Set for stored Learn questions, where admins choose the languages. */
+  languages?: SupportedLanguage[]
 }
 
 interface RawSuite {
@@ -51,12 +62,10 @@ const customBank: Record<string, RawSuite> = {}
 
 export function registerCustomSuite(slug: string, suite: RawSuite): void {
   customBank[slug] = suite
-  resetPracticeContentCache()
 }
 
 export function unregisterCustomSuite(slug: string): void {
   delete customBank[slug]
-  resetPracticeContentCache()
 }
 
 export function getCustomSuite(slug: string): RawSuite | undefined {
@@ -96,12 +105,42 @@ function has(source: QuestionSource, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(BANKS[source], key)
 }
 
-/** One of the practice problems that ship with the app. */
-export function isBuiltInPracticeSlug(slug: string): boolean {
-  return has('practice', slug)
+export type ResolveFailure = 'not_found' | 'ambiguous' | 'db_unavailable'
+
+// Bounded in-memory judge suite cache for database-resolved test cases
+interface JudgeCacheEntry {
+  suite: QuestionSuite
+  timestamp: number
+}
+const judgeSuiteCache = new Map<string, JudgeCacheEntry>()
+const PROBLEM_COLUMNS =
+  'id, slug, title, isActive, status, canonicalProblemId, beltId, learningUnitId, subdivision, starterCodes'
+const JUDGE_CACHE_TTL_MS = 60 * 1000 // 60 seconds TTL
+
+/**
+ * Authoritatively invalidates judge suite cache.
+ * Called whenever test cases or questions are modified in admin portals.
+ */
+export function invalidateJudgeSuiteCache(slugOrId?: string): void {
+  if (slugOrId) {
+    const raw = slugOrId.trim()
+    judgeSuiteCache.delete(raw)
+    const normalized = raw.startsWith('practice:')
+      ? raw.slice('practice:'.length)
+      : raw.startsWith('coding:')
+        ? raw.slice('coding:'.length)
+        : raw
+    judgeSuiteCache.delete(normalized)
+    // A question is also cached under its id.
+    for (const [key, entry] of judgeSuiteCache) if (entry.suite.key === normalized) judgeSuiteCache.delete(key)
+  } else {
+    judgeSuiteCache.clear()
+  }
 }
 
-export type ResolveFailure = 'not_found' | 'ambiguous'
+export function getJudgeSuiteCacheSize(): number {
+  return judgeSuiteCache.size
+}
 
 export function resolveQuestion(identifier: string): { suite: QuestionSuite } | { error: ResolveFailure } {
   const id = (identifier || '').trim()
@@ -196,29 +235,185 @@ export function getServerTests(identifier: string): QuestionSuite | null {
 }
 
 /**
- * Resolution used by Run and Submit. Practice questions that an admin has edited, added or hidden in the database
- * take precedence over the shipped tests; if the database cannot be read, the shipped tests are used.
+ * Asynchronous authoritative resolution path for the code judge.
+ *
+ * Inversion Hierarchy:
+ * 0. Coding ids exist only in the built-in bank, so they never depend on the database.
+ * 1. Checks bounded in-memory LRU cache (TTL 60s) for rapid execution.
+ * 2. Queries authoritative database records in Supabase (Problem + ProblemTestCase).
+ * 3. Enforces Critical Fallback Rule:
+ *    If a question has authoritative database records, use them. If the database query
+ *    encounters an infrastructure error, return `{ error: 'db_unavailable' }` instead of
+ *    silently falling back to outdated static files.
+ * 4. Only if the question is confirmed absent from the database, or is stored there without any tests,
+ *    does it resolve against the built-in tests.
+ * Learn questions follow the same rules. A learn: id never reaches a Practice question, and a stored Learn question is
+ * always reported as one, so solving it earns no Practice credit.
  */
 export async function resolveQuestionAsync(
   identifier: string
 ): Promise<{ suite: QuestionSuite } | { error: ResolveFailure }> {
-  const memoryResult = resolveQuestion(identifier)
-  // Learn > Coding questions only exist in the app.
-  if ('suite' in memoryResult && (memoryResult.suite.source === 'coding' || memoryResult.suite.source === 'learn')) {
-    return memoryResult
+  const id = (identifier || '').trim()
+  let learnId = /^learn:(?:(?<topic>[^:]+):)?(?<slug>[^:]+)$/.exec(id)?.groups
+  if (/^(coding:|coding-)/.test(id)) {
+    const builtIn = resolveQuestion(id)
+    if ('suite' in builtIn && builtIn.suite.source === 'coding') return builtIn
+    if ('suite' in builtIn && builtIn.suite.source === 'learn') learnId = { slug: builtIn.suite.key }
   }
-  const slug = (identifier || '').trim().replace(/^(custom|practice):/, '')
-  if (!slug || slug.includes(':')) return memoryResult
+  // A learn: id names the topic too, and it has to be the right one.
+  const isWanted = (suite: QuestionSuite) =>
+    !learnId || (suite.source === 'learn' && (!learnId.topic || suite.questionId === learnQuestionId(learnId.topic, suite.key)))
 
-  const isBuiltIn = isBuiltInPracticeSlug(slug)
-  const found = await lookupDbQuestion(slug, isBuiltIn)
-  if (found.state === 'hidden') return { error: 'not_found' }
-  if (found.state === 'live') {
-    // Course-unit questions stay "custom": they never count towards Practice progress.
-    const source = found.isPractice ? 'practice' : 'custom'
-    return { suite: { ...toSuite(source, found.slug, found), fromDatabase: true } }
+  const targetSlug = learnId
+    ? learnId.slug
+    : id.startsWith('custom:')
+      ? id.slice('custom:'.length)
+      : id.startsWith('practice:')
+        ? id.slice('practice:'.length)
+        : id
+
+  // 1. Check LRU / memory cache
+  const cached = judgeSuiteCache.get(targetSlug) || judgeSuiteCache.get(id)
+  if (cached && Date.now() - cached.timestamp < JUDGE_CACHE_TTL_MS && isWanted(cached.suite)) {
+    return { suite: cached.suite }
   }
-  return isBuiltIn ? resolveQuestion(`practice:${slug}`) : memoryResult
+
+  // If privileged database access is not configured in this environment (e.g. offline dev without service key),
+  // fallback to static memory resolution
+  if (!hasPrivilegedServerKey() && !(supabaseServer as any)?.__isMocked) {
+    return resolveQuestion(identifier)
+  }
+
+  // 2. Query persistent database
+  try {
+    let problem: any = null
+    const { data: bySlug, error: slugErr } = await supabaseServer
+      .from('Problem')
+      .select(PROBLEM_COLUMNS)
+      .eq('slug', targetSlug)
+      .maybeSingle()
+
+    if (slugErr) {
+      console.warn(`[testRepository] Error querying Problem by slug "${targetSlug}":`, slugErr.message)
+      // Return controlled infrastructure error rather than silently falling back to outdated static data
+      return { error: 'db_unavailable' }
+    }
+
+    if (bySlug) {
+      // A Practice question that happens to share the slug does not replace the Learn question.
+      problem = learnId && !isStoredLearnQuestion(bySlug) ? null : bySlug
+    } else if (!learnId) {
+      const { data: byId, error: idErr } = await supabaseServer
+        .from('Problem')
+        .select(PROBLEM_COLUMNS)
+        .eq('id', targetSlug)
+        .maybeSingle()
+
+      if (idErr) {
+        console.warn(`[testRepository] Error querying Problem by id "${targetSlug}":`, idErr.message)
+        return { error: 'db_unavailable' }
+      }
+      problem = byId
+    }
+
+    if (problem) {
+      const learnTopic = getLearnTopicOf(problem)
+      const isLearn = isStoredLearnQuestion(problem)
+      if (!isOpenToStudents(problem, !isLearn && has('practice', problem.slug)) || (isLearn && !learnTopic)) {
+        return { error: 'not_found' }
+      }
+      const learnDetails: Partial<QuestionSuite> = learnTopic
+        ? { questionId: learnQuestionId(learnTopic.slug, problem.slug), languages: getLearnLanguages(problem.starterCodes) }
+        : {}
+
+      // Query authoritative test cases from ProblemTestCase
+      const { data: ptcCases, error: ptcErr } = await supabaseServer
+        .from('ProblemTestCase')
+        .select('displayOrder, input, expectedOutput, isHidden')
+        .eq('problemId', problem.id)
+        .order('displayOrder', { ascending: true })
+
+      if (ptcErr) {
+        console.warn(`[testRepository] Error querying ProblemTestCase for "${problem.id}":`, ptcErr.message)
+        return { error: 'db_unavailable' }
+      }
+
+      let testCases: JudgeCase[] | null = null
+      if (ptcCases && ptcCases.length > 0) {
+        testCases = ptcCases.map((tc: any, i: number) => ({
+          testIndex: tc.displayOrder ?? i + 1,
+          input: tc.input,
+          expectedOutput: tc.expectedOutput,
+          isHidden: Boolean(tc.isHidden),
+        }))
+      } else {
+        // Fallback to legacy TestCase table if ProblemTestCase not yet migrated
+        const { data: legacyCases, error: tcErr } = await supabaseServer
+          .from('TestCase')
+          .select('testIndex, input, expectedOutput, isHidden')
+          .eq('problemId', problem.id)
+          .order('testIndex', { ascending: true })
+
+        if (tcErr) {
+          console.warn(`[testRepository] Error querying legacy TestCase for "${problem.id}":`, tcErr.message)
+          return { error: 'db_unavailable' }
+        }
+
+        if (legacyCases && legacyCases.length > 0) {
+          testCases = legacyCases.map((tc: any, i: number) => ({
+            testIndex: tc.testIndex ?? i + 1,
+            input: tc.input,
+            expectedOutput: tc.expectedOutput,
+            isHidden: Boolean(tc.isHidden),
+          }))
+        }
+      }
+
+      if (testCases && testCases.length > 0) {
+        const rawSuite: RawSuite = {
+          title: problem.title,
+          testCases,
+        }
+        const suite: QuestionSuite = {
+          ...toSuite(learnTopic ? 'learn' : 'practice', problem.slug, rawSuite),
+          ...learnDetails,
+          fromDatabase: true,
+        }
+        // Cache in memory for subsequent rapid evaluation
+        judgeSuiteCache.set(problem.slug, { suite, timestamp: Date.now() })
+        judgeSuiteCache.set(problem.id, { suite, timestamp: Date.now() })
+        return isWanted(suite) ? { suite } : { error: 'not_found' }
+      }
+
+      // Stored without tests: use the built-in tests of the same question, if there are any.
+      const builtIn = resolveQuestion(learnTopic ? `learn:${problem.slug}` : problem.slug)
+      if ('error' in builtIn) return builtIn
+      const suite = { ...builtIn.suite, ...learnDetails }
+      return isWanted(suite) ? { suite } : { error: 'not_found' }
+    }
+  } catch (err: any) {
+    console.warn(`[testRepository] Exception querying database for question "${identifier}":`, err)
+    return { error: 'db_unavailable' }
+  }
+
+  // 3. Fallback to static memory suite for questions not yet migrated to DB or synthetic test fixtures
+  return resolveQuestion(identifier)
+}
+
+/** Why this question cannot be answered in this language, or null when it can. */
+export function getLanguageProblem(questionId: string, language: string, suite?: QuestionSuite | null): string | null {
+  const allowed = suite?.languages ?? getSupportedLanguagesForQuestion(questionId)
+  const wanted = normalizeLanguage(language)
+  if (wanted && allowed.includes(wanted)) return null
+  if (isPythonOnlyQuestion(questionId) && allowed.join() === 'python') return 'This question only supports Python.'
+  const names: Record<string, string> = { nodejs: 'JavaScript', cpp: 'C++', java: 'Java', python: 'Python' }
+  return `${names[language] || language} isn't available for this question yet.`
+}
+
+/** The same check before a question has been looked up. Only Learn questions limit their languages. */
+export async function findLanguageProblem(questionId: string, language: string): Promise<string | null> {
+  const resolved = questionId.startsWith('learn:') ? await resolveQuestionAsync(questionId) : null
+  return getLanguageProblem(questionId, language, resolved && 'suite' in resolved ? resolved.suite : null)
 }
 
 export async function getServerTestsAsync(identifier: string): Promise<QuestionSuite | null> {

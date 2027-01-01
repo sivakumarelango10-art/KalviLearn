@@ -274,7 +274,7 @@ export function getActiveUserId(): string | null {
 
 /**
  * Merges cloud progress from Supabase into local storage.
- * Ensures that opening Kalvi Learn on any new device instantly restores all solved problems,
+ * Ensures that opening Sinc Learn on any new device instantly restores all solved problems,
  * best code, XP, and past submissions without overwriting recent local updates.
  */
 export function hydrateStateFromCloud(cloudState: UserState) {

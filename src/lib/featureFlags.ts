@@ -1,5 +1,5 @@
 /**
- * Feature Flags Configuration for KalviLearn
+ * Feature Flags Configuration for Sinc Learn
  */
 
 // In-memory runtime override (useful for testing or dynamic toggling)

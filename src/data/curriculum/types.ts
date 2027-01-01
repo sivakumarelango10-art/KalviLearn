@@ -16,7 +16,6 @@ export interface LanguageProblem {
   description: string
   inputFormat: string
   outputFormat: string
-  constraints?: string
   explanation?: string
   exampleExplanation?: string
   examples?: Array<{

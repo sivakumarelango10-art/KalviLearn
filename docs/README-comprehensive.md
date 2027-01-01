@@ -1,4 +1,4 @@
-# KalviLearn — Platform Documentation
+# Sinc Learn — Platform Documentation
 
 > A role-based learning and coding platform for students, mentors, campus teams, content managers, and platform administrators.
 
@@ -33,7 +33,7 @@
 
 ## Platform overview
 
-KalviLearn is a web application that combines structured learning, coding practice, progress tracking, and role-specific academic administration. Its codebase contains a React single-page application, server-side API handlers, Supabase-backed services, a PostgreSQL data model managed through Prisma, and a coding evaluation/sandbox workflow.
+Sinc Learn is a web application that combines structured learning, coding practice, progress tracking, and role-specific academic administration. Its codebase contains a React single-page application, server-side API handlers, Supabase-backed services, a PostgreSQL data model managed through Prisma, and a coding evaluation/sandbox workflow.
 
 The application is divided into role-specific portals. Access to protected areas is handled by route guards and the corresponding server-side authorization logic. The exact records and permissions available to a user depend on their account role and assigned campus or content scope.
 
@@ -342,7 +342,7 @@ The checked-in `.env.example` documents the following variable names. Values bel
 | `TEAMSYNC_API_URL` | TeamSync API base URL |
 | `TEAMSYNC_API_KEY` | Server-side TeamSync API key |
 | `TEAMSYNC_WEBHOOK_SECRET` | Secret used to validate TeamSync webhooks |
-| `KALVILEARN_WEBHOOK_URL` | KalviLearn webhook receiver URL |
+| `KALVILEARN_WEBHOOK_URL` | Sinc Learn webhook receiver URL |
 | `KALVILEARN_WEBHOOK_SECRET` | Server-side webhook secret |
 
 ### Important configuration guidance

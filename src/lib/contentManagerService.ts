@@ -311,7 +311,7 @@ export async function fetchCmQuestions(params: {
   status?: string
   belt?: string
   beltId?: string
-  questionType?: 'PRACTICE' | 'LEARN_CODING' | 'ALL'
+  questionType?: 'PRACTICE' | 'LEARN_CODING' | 'LEARN_TOPIC' | 'ALL'
   learningUnitId?: string
   onlyLearningUnits?: boolean
   onlyBelts?: boolean

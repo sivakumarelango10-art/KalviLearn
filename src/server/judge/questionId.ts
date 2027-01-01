@@ -106,6 +106,11 @@ export function isPythonOnlyQuestion(questionSlug: string): boolean {
 
 import learnQuestionLanguages from './learnQuestionLanguages.json'
 
+/** Whether the app itself contains this Learn question (in this topic, when one is given). */
+export function isBuiltInLearnSlug(slug: string, topicSlug?: string): boolean {
+  return Object.prototype.hasOwnProperty.call(learnQuestionLanguages, topicSlug ? `${topicSlug}:${slug}` : slug)
+}
+
 export function getSupportedLanguagesForQuestion(questionSlug: string): SupportedLanguage[] {
   if (!questionSlug) return ['python', 'nodejs', 'java', 'cpp']
 

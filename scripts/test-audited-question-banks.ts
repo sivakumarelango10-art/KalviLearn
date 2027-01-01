@@ -100,12 +100,12 @@ console.log('Test 1: Learn total = 480 questions & per-topic counts (20 per topi
 }
 
 // --------------------------------------------------------------------------
-// TEST 2: No Duplicates Between Learn (950) and Active Practice (58)
+// TEST 2: No Duplicates Between Learn (950) and Active Practice (59)
 // --------------------------------------------------------------------------
-console.log('\nTest 2: No duplicate statements between Learn and active Practice (58)')
+console.log('\nTest 2: No duplicate statements between Learn and active Practice (59)')
 {
   const activePractice = problemsData.flatMap((b) => b.problems.filter((p: any) => p.isActive !== false))
-  assert.strictEqual(activePractice.length, 58, `Expected 58 active practice problems, got ${activePractice.length}`)
+  assert.strictEqual(activePractice.length, 59, `Expected 59 active practice problems, got ${activePractice.length}`)
 
   const normalizeText = (text: string) =>
     (text || '').toLowerCase().replace(/[^a-z0-9]/g, '')
@@ -240,36 +240,36 @@ console.log('\nTest 5: 54 weak-test questions have differentiating hidden test c
 // --------------------------------------------------------------------------
 // TEST 6: Practice Active Count & Feature Flag Switching
 // --------------------------------------------------------------------------
-console.log('\nTest 6: Practice active count = 58; carry-over and canonical deduplication work')
+console.log('\nTest 6: Practice active count = 59; carry-over and canonical deduplication work')
 {
-  // 6A. Default mode: PRACTICE_ARCHIVE_ENABLED = false (all 500 problems shown)
+  // 6A. Default mode: PRACTICE_ARCHIVE_ENABLED = false (all 501 problems shown)
   setPracticeArchiveEnabled(false)
-  assert.strictEqual(getActiveProblemsCount(), 500, `getActiveProblemsCount() must return 500 when flag is false`)
-  assert.strictEqual(pythonCurriculum.belts.flatMap((b) => b.problems).length, 500)
+  assert.strictEqual(getActiveProblemsCount(), 501, `getActiveProblemsCount() must return 501 when flag is false`)
+  assert.strictEqual(pythonCurriculum.belts.flatMap((b) => b.problems).length, 501)
   assert.strictEqual(isPracticeProblemActive('belt-3-q5-rotate-left-v1'), true, 'All problems active when flag is false')
   assert.strictEqual(mapToCanonicalPracticeSlug('belt-3-q5-rotate-left-v1'), 'belt-3-q5-rotate-left-v1')
-  console.log('  ✓ Default mode (flag false): Practice shows all 500 problems as today.')
+  console.log('  ✓ Default mode (flag false): Practice shows all 501 problems as today.')
 
-  // 6B. Enabled mode: PRACTICE_ARCHIVE_ENABLED = true (58 active benchmark problems)
+  // 6B. Enabled mode: PRACTICE_ARCHIVE_ENABLED = true (59 active benchmark problems)
   setPracticeArchiveEnabled(true)
-  assert.strictEqual(getActiveProblemsCount(), 58, `getActiveProblemsCount() must return 58 when flag is true`)
+  assert.strictEqual(getActiveProblemsCount(), 59, `getActiveProblemsCount() must return 59 when flag is true`)
 
   const pyProblems = pythonCurriculum.belts.flatMap((b) => b.problems)
   const javaProblems = javaCurriculum.belts.flatMap((b) => b.problems)
   const nodeProblems = nodejsCurriculum.belts.flatMap((b) => b.problems)
   const cppProblems = cppCurriculum.belts.flatMap((b) => b.problems)
 
-  assert.strictEqual(pyProblems.length, 58, `Python curriculum must have 58 active problems`)
-  assert.strictEqual(javaProblems.length, 58, `Java curriculum must have 58 active problems`)
-  assert.strictEqual(nodeProblems.length, 58, `Node.js curriculum must have 58 active problems`)
-  assert.strictEqual(cppProblems.length, 58, `C++ curriculum must have 58 active problems`)
+  assert.strictEqual(pyProblems.length, 59, `Python curriculum must have 59 active problems`)
+  assert.strictEqual(javaProblems.length, 59, `Java curriculum must have 59 active problems`)
+  assert.strictEqual(nodeProblems.length, 59, `Node.js curriculum must have 59 active problems`)
+  assert.strictEqual(cppProblems.length, 59, `C++ curriculum must have 59 active problems`)
 
   // Check archived duplicates count in catalog
   const allProblems = problemsData.flatMap((b) => b.problems)
-  assert.strictEqual(allProblems.length, 500, `Total problems in catalog must remain 500`)
+  assert.strictEqual(allProblems.length, 501, `Total problems in catalog must remain 501`)
   const activeCount = allProblems.filter((p: any) => p.isActive !== false).length
   const archivedCount = allProblems.filter((p: any) => p.isActive === false).length
-  assert.strictEqual(activeCount, 58, `Active problems count must be 58`)
+  assert.strictEqual(activeCount, 59, `Active problems count must be 59`)
   assert.strictEqual(archivedCount, 442, `Archived problems count must be 442`)
 
   // Check canonical mapping of archived problem

@@ -85,7 +85,7 @@ export const CampusDashboardPage: React.FC = () => {
   }
 
   useEffect(() => {
-    document.title = 'Campus Dashboard — KalviLearn'
+    document.title = 'Campus Dashboard — Sinc Learn'
     loadData()
     const unsubscribe = subscribeToCampusUpdates(() => {
       loadData(false)
@@ -157,12 +157,12 @@ export const CampusDashboardPage: React.FC = () => {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 animate-page-enter">
 
-      {/* ── WELCOME HERO BANNER (Kalvi Learn Design System) ───────────────── */}
+      {/* ── WELCOME HERO BANNER (Sinc Learn Design System) ───────────────── */}
       <section
         aria-label="Campus Welcome Banner"
         className="bg-gradient-to-br from-neutral-900 via-neutral-900 to-neutral-800 text-white rounded-3xl p-6 sm:p-8 shadow-md border border-neutral-800 relative overflow-hidden"
       >
-        {/* Subtle Kalvi red ambient glow on top-right */}
+        {/* Subtle brand red ambient glow on top-right */}
         <div
           className="absolute right-0 top-0 translate-x-12 -translate-y-12 w-80 h-80 bg-[#ED2A2B]/15 rounded-full blur-3xl pointer-events-none"
           aria-hidden="true"
@@ -172,7 +172,7 @@ export const CampusDashboardPage: React.FC = () => {
           <div className="space-y-3 max-w-xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-white/10 text-white border border-white/15">
               <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-pulse" />
-              <span>Kalvi Learn Campus Management</span>
+              <span>Sinc Learn Campus Management</span>
             </div>
             <div className="space-y-1">
               <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white break-words">

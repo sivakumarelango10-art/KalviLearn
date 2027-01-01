@@ -11,9 +11,9 @@ const API_ROUTES: Array<{ match: (url: string) => boolean; module: string }> = [
   { match: (u) => u.startsWith('/api/feedback'), module: '/src/server/feedbackHandler.ts' },
   { match: (u) => u.startsWith('/api/integrations/teamsync/webhooks'), module: '/src/server/teamSyncWebhookHandler.ts' },
   { match: (u) => u.startsWith('/api/integrations/teamsync'), module: '/src/server/teamSyncHandler.ts' },
-  { match: (u) => u.startsWith('/api/practice'), module: '/src/server/practiceHandler.ts' },
   { match: (u) => u.startsWith('/api/submit'), module: '/src/server/submitHandler.ts' },
   { match: (u) => u.startsWith('/api/execute'), module: '/src/server/apiHandler.ts' },
+  { match: (u) => u.startsWith('/api/curriculum'), module: '/src/server/curriculumHandler.ts' },
 ]
 
 /**
@@ -58,6 +58,7 @@ function apiPlugin(): Plugin {
   return {
     name: 'api-server-middleware',
     async configureServer(server) {
+      process.env.ALLOW_TEST_AUTH_TOKENS = '1'
       await startSandboxWorkerBuild()
       server.middlewares.use(middleware(server))
     },
