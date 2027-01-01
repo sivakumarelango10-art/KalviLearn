@@ -3,18 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Sinc Learn</title>
-    <meta name="description" content="Sinc Learn — Learn. Practice. Code. Grow." />
+    <!-- seo:start (replaced per page by scripts/prerender.ts) -->
+    <title data-seo>Sinc Learn</title>
+    <!-- seo:end -->
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     
-    <!-- Google Fonts: Inter for clean academic/tech typography -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <!-- Inter is self-hosted in src/styles/index.css. Not preloaded: on slow connections that delays the first paint. -->
 
     <!-- Global Crash Guardian: Recovers from stale chunk errors, network failures, or cached bundle collisions -->
     <script>
@@ -60,11 +58,11 @@
       
   </head>
   <body class="bg-white text-neutral-900 antialiased selection:bg-red-50 selection:text-red-700">
-    <div id="root">
+    <div id="root"><!-- app:start -->
       <!-- Instantaneous Brand Splash Loader (Replaced automatically when React mounts) -->
       <div id="initial-loader" class="kalvi-preloader" style="min-height:100vh;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#ffffff;font-family:'Inter',system-ui,sans-serif;padding:16px;">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px;">
-          <img src="/sinc-logo.png" alt="" width="40" height="40" />
+          <img src="/sinc-logo.webp" alt="" width="40" height="40" />
           <span style="font-size:22px;font-weight:800;color:#111827;letter-spacing:-0.5px;">Sinc <span style="color:#ED2A2B;">Learn</span></span>
         </div>
         <div style="display:flex;align-items:center;gap:8px;color:#9ca3af;font-size:12px;font-weight:500;">
@@ -73,7 +71,8 @@
         </div>
         
       </div>
-    </div>
+    <!-- app:end --></div>
+    <noscript>Sinc Learn needs JavaScript to run. <a href="/about">Read about Sinc Learn</a>, a product of <a href="https://sincommunity.in">SINC</a>.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

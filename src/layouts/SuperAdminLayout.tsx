@@ -5,6 +5,7 @@ import {
   ShieldCheck, BookOpen, History, LogOut, Menu, X, FileCheck,
   type LucideIcon,
 } from 'lucide-react'
+import { SincAttribution } from '@/components/common/SincAttribution'
 import { useAuth } from '@/contexts/AuthContext'
 
 type SuperAdminNavItem = { label: string; path: string; icon: LucideIcon; disabled?: boolean }
@@ -29,7 +30,7 @@ export const SuperAdminLayout: React.FC = () => {
     <aside className="flex h-full w-[264px] shrink-0 flex-col border-r border-white/[0.08] bg-[#080808] text-slate-300">
       <div className="flex h-[72px] items-center justify-between border-b border-white/[0.07] px-5">
         <Link to="/super-admin/dashboard" className="flex min-w-0 items-center gap-3" onClick={() => setMobileOpen(false)}>
-          <img src="/sinc-logo.png" alt="" width={256} height={256} className="h-8 w-8 shrink-0 object-contain" />
+          <img src="/sinc-logo.webp" alt="" width={160} height={160} className="h-8 w-8 shrink-0 object-contain" />
           <span className="min-w-0 leading-tight">
             <span className="block text-sm font-extrabold tracking-tight text-white">Sinc Admin</span>
             <span className="mt-0.5 block text-[10px] font-bold uppercase tracking-[0.16em] text-[#ED2A2B]">Super Admin</span>
@@ -64,6 +65,7 @@ export const SuperAdminLayout: React.FC = () => {
           className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-400 transition hover:bg-white/[0.05] hover:text-white">
           <LogOut className="h-4 w-4" /> Sign Out
         </button>
+        <SincAttribution tone="dark" className="mt-2" />
       </div>
     </aside>
   )

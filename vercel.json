@@ -3,6 +3,7 @@
   "framework": "vite",
   "buildCommand": "sh -c 'unset npm_config_cache_dir pnpm_config_cache_dir; npm run build'",
   "outputDirectory": "dist",
+  "trailingSlash": false,
   "rewrites": [
     {
       "source": "/api/campus/(.*)",
@@ -17,8 +18,8 @@
       "destination": "/api/content-manager?__subpath=$1"
     },
     {
-      "source": "/((?!api/|assets/|.*\\.[a-zA-Z0-9]+$).*)",
-      "destination": "/index.html"
+      "source": "/:section(dashboard|learn|practice|revise|profile|mentor|campus|super-admin|content-manager|student|admin|auth)/:path*",
+      "destination": "/app.html"
     }
   ],
   "headers": [
@@ -117,6 +118,24 @@
         {
           "key": "Referrer-Policy",
           "value": "strict-origin-when-cross-origin"
+        }
+      ]
+    },
+    {
+      "source": "/:section(dashboard|learn|practice|revise|profile|mentor|campus|super-admin|content-manager|student|admin|auth)/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
         }
       ]
     }

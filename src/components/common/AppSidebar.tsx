@@ -10,6 +10,7 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import { BrandLogo } from './BrandLogo'
+import { SincAttribution } from './SincAttribution'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/contexts/AuthContext'
 
@@ -147,6 +148,8 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ className, onCloseMobile
           </Link>
         </div>
       )}
+
+      <SincAttribution className="px-4 pb-3" />
     </aside>
   )
 }

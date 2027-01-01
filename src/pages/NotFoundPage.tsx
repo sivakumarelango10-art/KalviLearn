@@ -57,7 +57,7 @@ export const NotFoundPage: React.FC = () => {
             className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white text-xs sm:text-sm font-semibold shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:ring-offset-2"
           >
             <Home className="w-4 h-4" />
-            <span>Go to Dashboard</span>
+            <span>{user ? 'Go to Dashboard' : 'Go to Login'}</span>
           </Link>
 
           <button

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react'
+import React from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { AuthLayout } from '@/layouts/AuthLayout'
 import { LoginCard } from '@/features/auth/components/LoginCard'
@@ -41,10 +41,6 @@ export const LoginPage: React.FC = () => {
       targetDestination = stateFrom
     }
   }
-
-  useEffect(() => {
-    document.title = 'Sinc Learn — Login'
-  }, [])
 
   // If already authorized, proceed to preserved destination or role home
   if (user && !accessDenied) {

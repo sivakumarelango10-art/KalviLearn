@@ -13,7 +13,7 @@ interface BrandLogoProps {
 /**
  * Official Sinc Learn Brand Logo Component
  *
- * Mark: three figures joined in a red swirl (public/sinc-logo.png)
+ * Mark: three figures joined in a red swirl (public/sinc-logo.webp)
  * Wordmark: "Sinc" (Red #ED2A2B) + "Learn" (Black #111827)
  */
 export const BrandLogo: FC<BrandLogoProps> = ({
@@ -61,10 +61,10 @@ export const BrandLogo: FC<BrandLogoProps> = ({
       role="img"
     >
       <img
-        src="/sinc-logo.png"
+        src="/sinc-logo.webp"
         alt=""
-        width={256}
-        height={256}
+        width={160}
+        height={160}
         className={cn('flex-shrink-0 object-contain', currentSize.icon, iconClassName)}
       />
 

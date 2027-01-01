@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import {
   Zap,
   Flame,
@@ -7,6 +8,7 @@ import {
 import { getUserState, subscribeProgress, UserState } from '@/lib/progress'
 import { useAuth } from '@/contexts/AuthContext'
 import { GrowthMentorCard } from '@/components/student/GrowthMentorCard'
+import { SINC } from '@/config/site'
 
 export const ProfilePage: React.FC = () => {
   const { user } = useAuth()
@@ -87,6 +89,27 @@ export const ProfilePage: React.FC = () => {
           The Sinc Practice Arena provides a full-featured Monaco editor with copy, paste, and developer shortcut support (<code className="text-neutral-200">Ctrl+C / Ctrl+V / Ctrl+X</code>) alongside comprehensive automated test case evaluation.
         </p>
       </div>
+
+      {/* Application information */}
+      <section className="bg-white rounded-2xl p-6 border border-neutral-200/80 shadow-sm space-y-2 text-xs text-neutral-600 leading-relaxed">
+        <h2 className="font-bold text-sm text-neutral-900">About Sinc Learn</h2>
+        <p>
+          Sinc Learn is a product of{' '}
+          <a href={SINC.url} target="_blank" rel="noopener" className="font-semibold text-neutral-900 hover:underline">
+            SINC
+          </a>
+          , developed and maintained by the SINC Team.
+        </p>
+        <p>
+          <Link to="/about" className="font-semibold text-neutral-900 hover:underline">
+            More about the platform
+          </Link>
+          <span aria-hidden="true"> · </span>
+          <a href={`mailto:${SINC.email}`} className="font-semibold text-neutral-900 hover:underline">
+            {SINC.email}
+          </a>
+        </p>
+      </section>
     </div>
   )
 }

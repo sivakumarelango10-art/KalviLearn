@@ -6,8 +6,10 @@
   "scripts": {
     "lint": "tsc -b",
     "dev": "vite",
-    "build": "tsc -b && vite build && npm run build:sandbox-worker && npm run build:api && npm run build:submit && npm run build:feedback && npm run build:teamsync && npm run build:teamsync-webhook && npm run build:campus && npm run build:super-admin && npm run build:content-manager && npm run build:curriculum && npm run check:bundle && npm run check:api-startup",
+    "build": "tsc -b && vite build && npm run build:seo && npm run build:sandbox-worker && npm run build:api && npm run build:submit && npm run build:feedback && npm run build:teamsync && npm run build:teamsync-webhook && npm run build:campus && npm run build:super-admin && npm run build:content-manager && npm run build:curriculum && npm run check:bundle && npm run check:api-startup",
     "build:sandbox-worker": "esbuild src/server/sandboxWorker.ts --bundle --platform=node --format=esm --target=node18 --external:pyodide --outfile=api/_sandbox-worker.mjs",
+    "build:seo": "npx tsx --tsconfig tsconfig.app.json scripts/prerender.ts",
+    "test:seo": "npx tsx --tsconfig tsconfig.app.json scripts/test-seo.ts",
     "build:api": "esbuild src/server/apiHandler.ts --bundle --platform=node --format=esm --target=node18 --outfile=api/execute.js",
     "build:submit": "esbuild src/server/submitHandler.ts --bundle --platform=node --format=esm --target=node18 --outfile=api/submit.js",
     "build:feedback": "esbuild src/server/feedbackHandler.ts --bundle --platform=node --format=esm --target=node18 --outfile=api/feedback.js",
@@ -78,6 +80,7 @@
     "verify:curriculum:live": "npx tsx scripts/verify-supabase-curriculum-live.ts"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^6.0.2",
     "@monaco-editor/react": "^4.7.0",
     "@prisma/client": "^6.19.3",
     "@supabase/supabase-js": "^2.115.0",

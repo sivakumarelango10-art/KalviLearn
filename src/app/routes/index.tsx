@@ -95,14 +95,6 @@ const NotFoundPage = lazyWithRetry(
   () => import('@/pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })),
   'NotFoundPage'
 )
-const PrivacyPolicyPage = lazyWithRetry(
-  () => import('@/pages/PrivacyPolicyPage').then((m) => ({ default: m.PrivacyPolicyPage })),
-  'PrivacyPolicyPage'
-)
-const TermsAndConditionsPage = lazyWithRetry(
-  () => import('@/pages/TermsAndConditionsPage').then((m) => ({ default: m.TermsAndConditionsPage })),
-  'TermsAndConditionsPage'
-)
 const MentorDashboardPage = lazyWithRetry(
   () => import('@/pages/mentor/MentorDashboardPage').then((m) => ({ default: m.MentorDashboardPage })),
   'MentorDashboardPage'
@@ -229,14 +221,21 @@ export const router = createBrowserRouter([
     element: withSuspense(<AuthCallbackPage />),
     errorElement: <RouteErrorBoundary />,
   },
+  // Prerendered pages (scripts/prerender.ts). Route-level `lazy` lets main.tsx wait for the page before mounting, so
+  // the static HTML is never replaced by a loading spinner.
+  {
+    path: '/about',
+    lazy: async () => ({ Component: (await import('@/pages/AboutPage')).AboutPage }),
+    errorElement: <RouteErrorBoundary />,
+  },
   {
     path: '/privacy-policy',
-    element: withSuspense(<PrivacyPolicyPage />),
+    lazy: async () => ({ Component: (await import('@/pages/PrivacyPolicyPage')).PrivacyPolicyPage }),
     errorElement: <RouteErrorBoundary />,
   },
   {
     path: '/terms-and-conditions',
-    element: withSuspense(<TermsAndConditionsPage />),
+    lazy: async () => ({ Component: (await import('@/pages/TermsAndConditionsPage')).TermsAndConditionsPage }),
     errorElement: <RouteErrorBoundary />,
   },
   {
@@ -302,10 +301,6 @@ export const router = createBrowserRouter([
           {
             path: 'profile',
             element: withSuspense(<ProfilePage />),
-          },
-          {
-            path: '*',
-            element: withSuspense(<NotFoundPage />),
           },
         ],
       },

@@ -2,6 +2,9 @@ import React, { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, FileText, Mail, MapPin } from 'lucide-react'
 import { BrandLogo } from '@/components/common/BrandLogo'
+import { PublicBreadcrumb } from '@/components/common/PublicBreadcrumb'
+import { PublicFooter } from '@/components/common/PublicFooter'
+import { SINC } from '@/config/site'
 
 /**
  * Sinc Learn — Terms & Conditions Page
@@ -9,7 +12,6 @@ import { BrandLogo } from '@/components/common/BrandLogo'
  */
 export const TermsAndConditionsPage: React.FC = () => {
   useEffect(() => {
-    document.title = 'Sinc Learn — Terms & Conditions'
     window.scrollTo(0, 0)
   }, [])
 
@@ -34,6 +36,7 @@ export const TermsAndConditionsPage: React.FC = () => {
 
       {/* Main Document Content */}
       <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+        <PublicBreadcrumb current="Terms & Conditions" />
         <article className="bg-white border border-neutral-200/90 rounded-3xl p-6 sm:p-12 shadow-sm space-y-8 animate-in fade-in duration-200">
           {/* Document Header */}
           <div className="border-b border-neutral-200/80 pb-6 space-y-3">
@@ -47,7 +50,7 @@ export const TermsAndConditionsPage: React.FC = () => {
             </h1>
 
             <p className="text-xs sm:text-sm text-neutral-500 font-medium">
-              Last Updated: September 4, 2026
+              Last Updated: January 1, 2027
             </p>
           </div>
 
@@ -59,7 +62,7 @@ export const TermsAndConditionsPage: React.FC = () => {
                 1. Acceptance of Terms
               </h2>
               <p>
-                By accessing, browsing, registering for, or using Sinc Learn (&quot;the Platform&quot;), you acknowledge that you have read, understood, and agreed to be bound by these Terms &amp; Conditions. If you do not agree to these terms, you must discontinue using the Platform immediately.
+                By accessing, browsing, registering for, or using Sinc Learn (&quot;the Platform&quot;), you acknowledge that you have read, understood, and agreed to be bound by these Terms &amp; Conditions. Sinc Learn is a product of SINC and is developed and maintained by the SINC Team. If you do not agree to these terms, you must discontinue using the Platform immediately.
               </p>
             </section>
 
@@ -189,10 +192,15 @@ export const TermsAndConditionsPage: React.FC = () => {
               </p>
 
               <div className="space-y-2 pt-1 text-xs sm:text-sm text-neutral-800">
-                <div className="font-bold text-neutral-900">Sinc Learn</div>
+                <div className="font-bold text-neutral-900">
+                  Sinc Learn, a product of{' '}
+                  <a href={SINC.url} target="_blank" rel="noopener" className="hover:underline">
+                    SINC
+                  </a>
+                </div>
                 <div className="flex items-center gap-2 text-neutral-600">
                   <Mail className="w-4 h-4 text-[#ED2A2B] flex-shrink-0" />
-                  <span>Email: <a href="mailto:codingplatform10@gmail.com" className="font-medium text-neutral-900 hover:underline">codingplatform10@gmail.com</a></span>
+                  <span>Email: <a href={`mailto:${SINC.email}`} className="font-medium text-neutral-900 hover:underline">{SINC.email}</a></span>
                 </div>
                 <div className="flex items-center gap-2 text-neutral-600">
                   <MapPin className="w-4 h-4 text-[#ED2A2B] flex-shrink-0" />
@@ -221,6 +229,8 @@ export const TermsAndConditionsPage: React.FC = () => {
           </div>
         </article>
       </main>
+
+      <PublicFooter />
     </div>
   )
 }

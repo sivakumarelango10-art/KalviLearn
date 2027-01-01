@@ -1,0 +1,7 @@
+# Signed-in areas are kept out of search with an X-Robots-Tag: noindex header (see vercel.json). They are not
+# disallowed here because a crawler that cannot fetch a page never sees its noindex.
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://learn.sincommunity.in/sitemap.xml
